@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f2f2ef">
 <title>Atlas of Biology</title>
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -16,8 +17,10 @@
 <link rel="alternate" type="text/markdown" href="overview.md" title="Atlas of Biology overview">
 </head>
 <body>
+  <a class="skip-link" href="#main">Skip to content</a>
 <!-- written by tools/site.mjs from the subject.js manifests: edit those, then run it -->
   <header><a class="home" href="../">Atlas</a><span><a href="../concepts/">Concepts</a></span></header>
+  <main id="main">
   <section class="hero">
     <h1>Biology, taken apart.</h1>
     <p>Living machines and random motion, driven by physics and chemistry</p>
@@ -27,17 +30,17 @@
     <div class="card-slot"><a class="card" href="diffusion/">
       <div class="no"><span>No. 01</span><span>explorer</span></div>
       <h2>Across the membrane</h2><i>random walks balance without a pump</i>
-      <img src="img/diffusion.jpg" alt="A cell membrane with channels between outside and inside, solute molecules bouncing through to balance both sides">
+      <img src="img/diffusion.jpg" width="900" height="800" decoding="async" fetchpriority="high" alt="A cell membrane with channels between outside and inside, solute molecules bouncing through to balance both sides">
     </a><div class="card-tools"><button type="button" data-card-remix="biology/diffusion" data-card-grammar="explorer">Remix</button><button type="button" data-card-embed="biology/diffusion">Embed</button><a href="diffusion/?present">Slides</a></div></div>
     <div class="card-slot"><a class="card" href="action-potential/">
       <div class="no"><span>No. 02</span><span>machine</span></div>
       <h2>Na⁺ rush and K⁺ reset</h2><i>how voltage-gated pores fire a nerve impulse</i>
-      <img src="img/action-potential.jpg" alt="A phospholipid bilayer with voltage-gated Na+ and K+ channels alongside the Hodgkin–Huxley action potential spike and conductance curves">
+      <img src="img/action-potential.jpg" width="900" height="800" decoding="async" alt="A phospholipid bilayer with voltage-gated Na+ and K+ channels alongside the Hodgkin–Huxley action potential spike and conductance curves">
     </a><div class="card-tools"><button type="button" data-card-remix="biology/action-potential" data-card-grammar="machine">Remix</button><button type="button" data-card-embed="biology/action-potential">Embed</button><a href="action-potential/?present">Slides</a></div></div>
     <div class="card-slot"><a class="card" href="leaf-section/">
       <div class="no"><span>No. 03</span><span>machine</span></div>
       <h2>From 2D histology slide to 3D living leaf</h2><i>palisade light capture, spongy air spaces and guard-cell stomata</i>
-      <img src="img/leaf-section.jpg" alt="A 2D biology leaf histology slide cut at 110 µm with black pochè walls that extrudes into 3D palisade columns, vascular tubes, and guard-cell stoma">
+      <img src="img/leaf-section.jpg" width="900" height="800" decoding="async" loading="lazy" alt="A 2D biology leaf histology slide cut at 110 µm with black pochè walls that extrudes into 3D palisade columns, vascular tubes, and guard-cell stoma">
     </a><div class="card-tools"><button type="button" data-card-remix="biology/leaf-section" data-card-grammar="machine">Remix</button><button type="button" data-card-embed="biology/leaf-section">Embed</button><a href="leaf-section/?present">Slides</a></div></div>
   </section>
   <h2 class="section">Populations</h2>
@@ -45,12 +48,12 @@
     <div class="card-slot"><a class="card" href="growth/">
       <div class="no"><span>No. 04</span><span>machine</span></div>
       <h2>One cell to a crowded dish</h2><i>doubling meets a limit</i>
-      <img src="img/growth.jpg" alt="A Petri dish filling with dividing bacteria alongside the S-shaped logistic curve and the runaway exponential">
+      <img src="img/growth.jpg" width="900" height="800" decoding="async" loading="lazy" alt="A Petri dish filling with dividing bacteria alongside the S-shaped logistic curve and the runaway exponential">
     </a><div class="card-tools"><button type="button" data-card-remix="biology/growth" data-card-grammar="machine">Remix</button><button type="button" data-card-embed="biology/growth">Embed</button><a href="growth/?present">Slides</a></div></div>
     <div class="card-slot"><a class="card" href="lotka-volterra/">
       <div class="no"><span>No. 05</span><span>explorer</span></div>
       <h2>Foxes, rabbits and the loop of life</h2><i>predator–prey waves and Volterra’s principle</i>
-      <img src="img/lotka-volterra.jpg" alt="A phase portrait with a closed counterclockwise orbit around (R*, F*) alongside coupled prey and predator oscillation curves">
+      <img src="img/lotka-volterra.jpg" width="900" height="800" decoding="async" loading="lazy" alt="A phase portrait with a closed counterclockwise orbit around (R*, F*) alongside coupled prey and predator oscillation curves">
     </a><div class="card-tools"><button type="button" data-card-remix="biology/lotka-volterra" data-card-grammar="explorer">Remix</button><button type="button" data-card-embed="biology/lotka-volterra">Embed</button><a href="lotka-volterra/?present">Slides</a></div></div>
   </section>
   <h2 class="section">Biochemistry</h2>
@@ -58,7 +61,7 @@
     <div class="card-slot"><a class="card" href="enzyme/">
       <div class="no"><span>No. 06</span><span>machine</span></div>
       <h2>Lock, key and saturation</h2><i>how active-site turnover caps reaction speed</i>
-      <img src="img/enzyme.jpg" alt="A globular blue enzyme with a catalytic cleft surrounded by amber substrate and green product beads, alongside the Michaelis–Menten saturation curve">
+      <img src="img/enzyme.jpg" width="900" height="800" decoding="async" loading="lazy" alt="A globular blue enzyme with a catalytic cleft surrounded by amber substrate and green product beads, alongside the Michaelis–Menten saturation curve">
     </a><div class="card-tools"><button type="button" data-card-remix="biology/enzyme" data-card-grammar="machine">Remix</button><button type="button" data-card-embed="biology/enzyme">Embed</button><a href="enzyme/?present">Slides</a></div></div>
   </section>
   <h2 class="section">Genetics and information</h2>
@@ -66,9 +69,10 @@
     <div class="card-slot"><a class="card" href="central-dogma/">
       <div class="no"><span>No. 07</span><span>machine</span></div>
       <h2>Three letters a codon</h2><i>DNA to mRNA to polypeptide on the ribosome</i>
-      <img src="img/central-dogma.jpg" alt="A DNA double helix transcribed into a 5-codon mRNA strand decoded by a 3D ribosome and tRNA adaptors into Met–Phe–Gly–Asp">
+      <img src="img/central-dogma.jpg" width="900" height="800" decoding="async" loading="lazy" alt="A DNA double helix transcribed into a 5-codon mRNA strand decoded by a 3D ribosome and tRNA adaptors into Met–Phe–Gly–Asp">
     </a><div class="card-tools"><button type="button" data-card-remix="biology/central-dogma" data-card-grammar="machine">Remix</button><button type="button" data-card-embed="biology/central-dogma">Embed</button><a href="central-dogma/?present">Slides</a></div></div>
   </section>
+  </main>
   <div class="shelf-toast" id="shelf-toast" role="status" aria-live="polite"></div>
   <script>
     document.addEventListener('click', async e => {

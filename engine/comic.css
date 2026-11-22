@@ -203,6 +203,8 @@
   color: var(--ink, var(--strong, #1F1B16));
   cursor: pointer;
 }
-.atlas-comic-turn-btn:hover {
-  background: var(--stays-wash, #F8EACB);
+@media (hover: hover) and (pointer: fine) {
+  .atlas-comic-turn-btn:hover {
+    background: var(--stays-wash, #F8EACB);
+  }
 }

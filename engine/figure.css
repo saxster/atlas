@@ -17,8 +17,8 @@
 
 /* Manual / Auto & Cutaway pill bars */
 .mode { position: relative; isolation: isolate; display: inline-flex; align-self: flex-start; border: 1px solid var(--faint); border-radius: 999px; padding: 2px; background: var(--card); }
-.mode-pill { position: absolute; left: 0; top: 0; z-index: -1; border-radius: 999px; background: var(--hi); pointer-events: none; }
-.mode[data-ready] .mode-pill { transition: transform 200ms var(--ease-out), width 200ms var(--ease-out), height 200ms var(--ease-out); }
+.mode-pill { position: absolute; inset: 0; z-index: -1; border-radius: 999px; background: var(--hi); pointer-events: none; clip-path: var(--pill-clip, inset(0 100% 0 0 round 999px)); }
+.mode[data-ready] .mode-pill { transition: clip-path var(--atlas-dur-fast, 140ms) var(--atlas-ease, var(--ease-out)); }
 @media (prefers-reduced-motion: reduce) { .mode[data-ready] .mode-pill { transition: none; } }
 .mode button { position: relative; border: 0; background: none; padding: 6px 14px; border-radius: 999px; font: 500 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); cursor: pointer; transition: color 150ms ease-out, scale 120ms var(--ease-out); }
 .mode button[aria-pressed="true"] { background: var(--hi); color: var(--card); }
@@ -37,9 +37,19 @@
 .step.done { color: var(--muted); }
 .step.done .n { background: var(--muted); color: var(--card); border-color: var(--muted); }
 .step.running { color: var(--card); background: var(--hi); border-color: var(--hi); }
-.step.next { animation: pulse 1.6s ease-in-out infinite; }
-@keyframes pulse { 0%, 100% { box-shadow: var(--lift), 0 0 0 0 rgba(229, 72, 77, 0); } 50% { box-shadow: var(--lift), 0 0 0 5px rgba(229, 72, 77, .18); } }
-@media (prefers-reduced-motion: reduce) { .step.next { animation: none; outline: 2px solid var(--red); } }
+.step.next { position: relative; }
+.step.next::after {
+  content: ''; position: absolute; inset: -3px; border-radius: inherit;
+  border: 1.5px solid var(--red); pointer-events: none;
+  animation: stepRing 1.6s ease-in-out infinite;
+}
+@keyframes stepRing {
+  0%, 100% { transform: scale(1); opacity: 0.48; }
+  50% { transform: scale(1.03, 1.12); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .step.next::after { animation: none; opacity: 1; border-width: 2px; }
+}
 .again { align-self: flex-start; border: 0; background: none; padding: 4px 0; font: 500 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .again.strong { color: var(--red-ink); }
 
@@ -77,8 +87,8 @@
 .predict .letter { font: 500 12px var(--mono); color: var(--muted); }
 /* the states must outrank the plain button rule above */
 .predict .choices button.picked { border-color: var(--hi); box-shadow: inset 0 0 0 1px var(--hi); }
-.predict .choices button.right { border-color: var(--green-ink); background: #eef7f1; box-shadow: inset 0 0 0 1px var(--green-ink); }
-.predict .choices button.wrong { border-color: var(--red-ink); background: #fdf0f0; box-shadow: inset 0 0 0 1px var(--red-ink); }
+.predict .choices button.right { border-color: var(--green-ink); background: var(--right-bg, #eef7f1); box-shadow: inset 0 0 0 1px var(--green-ink); }
+.predict .choices button.wrong { border-color: var(--red-ink); background: var(--wrong-bg, #fcefef); box-shadow: inset 0 0 0 1px var(--red-ink); }
 .predict .choices button.right::after { content: 'answer'; margin-left: auto; font: 500 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--green-ink); }
 .predict .choices button.wrong::after { content: 'your guess'; margin-left: auto; font: 500 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--red-ink); }
 .why { font: 14px/1.5 var(--sans); color: var(--text); padding: 10px 12px; border-radius: 8px; background: var(--card); box-shadow: var(--lift); }
@@ -93,7 +103,7 @@ div.chart > svg.chart { margin-top: 0; }
 .chart .frame { fill: none; stroke: var(--faint); }
 .chart .grid { stroke: var(--faint); stroke-width: .6; stroke-dasharray: 2 3; }
 .chart .zero { stroke: var(--faint); }
-.chart .area { fill: #dadad6; stroke: none; }
+.chart .area { fill: var(--surface-bar, #dadad6); stroke: none; }
 .chart .curve { fill: none; stroke: var(--hi); stroke-width: 1.6; }
 .chart .curve.red { stroke: var(--red-ink, #b8343a); }
 .chart .curve.blue { stroke: #3d63a8; }
@@ -102,7 +112,7 @@ div.chart > svg.chart { margin-top: 0; }
 .chart .curve.faint { stroke: var(--mid); stroke-width: 1.2; stroke-dasharray: 4 3; }
 .chart .total { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
 .chart .trend { fill: none; stroke: var(--red-ink); stroke-width: 1.6; stroke-dasharray: 4 3; }
-.chart .bar { fill: #dadad6; stroke: var(--mid); stroke-width: .8; }
+.chart .bar { fill: var(--surface-bar, #dadad6); stroke: var(--mid); stroke-width: .8; }
 .chart .mask { fill: var(--page); }
 .chart .mark { fill: var(--hi); }
 /* Josh Comeau asymmetric tactile pushbuttons (snappy 250ms hover lift, instant 34ms press, cushioned 500ms release) */
@@ -132,9 +142,9 @@ div.chart > svg.chart { margin-top: 0; }
 .chart .cursor { fill: var(--lit); stroke: var(--page); stroke-width: 2; }
 .chart .tangent { stroke: var(--green-ink, #236b43); stroke-width: 1.5; stroke-dasharray: 3 2; }
 .chart .live-path { stroke: var(--red-ink, #b8343a); stroke-width: 1.8; }
-.chart .wf-total { fill: #dadad6; stroke: var(--hi); stroke-width: 1; }
-.chart .wf-up { fill: #eef7f1; stroke: var(--green-ink); stroke-width: 1; }
-.chart .wf-down { fill: #fcefef; stroke: var(--red-ink); stroke-width: 1; }
+.chart .wf-total { fill: var(--surface-bar, #dadad6); stroke: var(--hi); stroke-width: 1; }
+.chart .wf-up { fill: var(--right-bg, #eef7f1); stroke: var(--green-ink); stroke-width: 1; }
+.chart .wf-down { fill: var(--wrong-bg, #fcefef); stroke: var(--red-ink); stroke-width: 1; }
 .chart .wf-carry { stroke: var(--mid); stroke-width: .9; stroke-dasharray: 3 2; }
 .chart .sk-node { fill: var(--hi); }
 .chart .sk-node.focal { fill: var(--red-ink); }

@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f2f2ef">
 <title>Atlas of Mathematics</title>
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -16,8 +17,10 @@
 <link rel="alternate" type="text/markdown" href="overview.md" title="Atlas of Mathematics overview">
 </head>
 <body>
+  <a class="skip-link" href="#main">Skip to content</a>
 <!-- written by tools/site.mjs from the subject.js manifests: edit those, then run it -->
   <header><a class="home" href="../">Atlas</a><span><a href="../concepts/">Concepts</a></span></header>
+  <main id="main">
   <section class="hero">
     <h1>Mathematics, taken apart.</h1>
     <p>Each idea as a figure you can turn over and take apart</p>
@@ -27,7 +30,7 @@
     <div class="card-slot"><a class="card" href="unit-circle/">
       <div class="no"><span>No. 01</span><span>8 pages</span></div>
       <h2>The unit circle</h2><i>sine and cosine as shadows</i>
-      <img src="img/unit-circle.jpg" alt="A point on a circle lit from the side, its shadow on a screen showing its height, the sine">
+      <img src="img/unit-circle.jpg" width="900" height="800" decoding="async" fetchpriority="high" alt="A point on a circle lit from the side, its shadow on a screen showing its height, the sine">
     </a><div class="card-tools"><button type="button" data-card-remix="maths/unit-circle" data-card-grammar="book">Remix</button><button type="button" data-card-embed="maths/unit-circle">Embed</button><a href="unit-circle/?present">Slides</a></div></div>
   </section>
   <h2 class="section">Calculus</h2>
@@ -35,12 +38,12 @@
     <div class="card-slot"><a class="card" href="calculus/">
       <div class="no"><span>No. 02</span><span>6 pages</span></div>
       <h2>Slope and area</h2><i>derivatives, Riemann sums and the Fundamental Theorem</i>
-      <img src="img/calculus.jpg" alt="Blue midpoint Riemann rectangles under the red parabola f(x) = ½x² from x = 0 to 3">
+      <img src="img/calculus.jpg" width="900" height="800" decoding="async" alt="Blue midpoint Riemann rectangles under the red parabola f(x) = ½x² from x = 0 to 3">
     </a><div class="card-tools"><button type="button" data-card-remix="maths/calculus" data-card-grammar="book">Remix</button><button type="button" data-card-embed="maths/calculus">Embed</button><a href="calculus/?present">Slides</a></div></div>
     <div class="card-slot"><a class="card" href="cross-sections/">
       <div class="no"><span>No. 03</span><span>machine</span></div>
       <h2>From 2D base circle to 3D cross-section dome</h2><i>Cavalieri’s slice integral ∫ A(x) dx and pochè cutaways</i>
-      <img src="img/cross-sections.jpg" alt="A 2D textbook base circle x² + z² = R² extruding 20 semicircular 3D cross-sections and sliced horizontally in black pochè">
+      <img src="img/cross-sections.jpg" width="900" height="800" decoding="async" loading="lazy" alt="A 2D textbook base circle x² + z² = R² extruding 20 semicircular 3D cross-sections and sliced horizontally in black pochè">
     </a><div class="card-tools"><button type="button" data-card-remix="maths/cross-sections" data-card-grammar="machine">Remix</button><button type="button" data-card-embed="maths/cross-sections">Embed</button><a href="cross-sections/?present">Slides</a></div></div>
   </section>
   <h2 class="section">Linear algebra</h2>
@@ -48,12 +51,12 @@
     <div class="card-slot"><a class="card" href="linear-algebra/">
       <div class="no"><span>No. 04</span><span>6 pages</span></div>
       <h2>Linear transformations</h2><i>matrices as grid moves, area scale and eigenvectors</i>
-      <img src="img/linear-algebra.jpg" alt="A 2D coordinate grid and unit square stretched into a parallelogram of area det(A) = ad − bc by basis columns Aî and Aĵ">
+      <img src="img/linear-algebra.jpg" width="900" height="800" decoding="async" loading="lazy" alt="A 2D coordinate grid and unit square stretched into a parallelogram of area det(A) = ad − bc by basis columns Aî and Aĵ">
     </a><div class="card-tools"><button type="button" data-card-remix="maths/linear-algebra" data-card-grammar="book">Remix</button><button type="button" data-card-embed="maths/linear-algebra">Embed</button><a href="linear-algebra/?present">Slides</a></div></div>
     <div class="card-slot"><a class="card" href="matrix-sandbox/">
       <div class="no"><span>No. 05</span><span>sandbox</span></div>
       <h2>The 2×2 matrix sandbox</h2><i>drag basis columns, type a matrix and test probes</i>
-      <img src="img/matrix-sandbox.jpg" alt="Interactive 2×2 matrix board with draggable red Aî and blue Aĵ basis columns, amber determinant parallelogram, and green eigenvector lines">
+      <img src="img/matrix-sandbox.jpg" width="900" height="800" decoding="async" loading="lazy" alt="Interactive 2×2 matrix board with draggable red Aî and blue Aĵ basis columns, amber determinant parallelogram, and green eigenvector lines">
     </a><div class="card-tools"><button type="button" data-card-remix="maths/matrix-sandbox" data-card-grammar="sandbox">Remix</button><button type="button" data-card-embed="maths/matrix-sandbox">Embed</button><a href="matrix-sandbox/?present">Slides</a></div></div>
   </section>
   <h2 class="section">Differential equations and waves</h2>
@@ -61,12 +64,12 @@
     <div class="card-slot"><a class="card" href="differential-equations/">
       <div class="no"><span>No. 06</span><span>6 pages</span></div>
       <h2>Differential equations</h2><i>slope fields, phase portraits, spirals and saddles</i>
-      <img src="img/differential-equations.jpg" alt="A 2D slope field of arrows for dy/dt = y − t with a red integral curve threading through a draggable initial value dot">
+      <img src="img/differential-equations.jpg" width="900" height="800" decoding="async" loading="lazy" alt="A 2D slope field of arrows for dy/dt = y − t with a red integral curve threading through a draggable initial value dot">
     </a><div class="card-tools"><button type="button" data-card-remix="maths/differential-equations" data-card-grammar="book">Remix</button><button type="button" data-card-embed="maths/differential-equations">Embed</button><a href="differential-equations/?present">Slides</a></div></div>
     <div class="card-slot"><a class="card" href="fourier/">
       <div class="no"><span>No. 07</span><span>6 pages</span></div>
       <h2>Fourier series</h2><i>spinning epicycles, spectrum and the Gibbs ears</i>
-      <img src="img/fourier.jpg" alt="Five chained rotating epicycle circles drawing a square wave alongside its target step function">
+      <img src="img/fourier.jpg" width="900" height="800" decoding="async" loading="lazy" alt="Five chained rotating epicycle circles drawing a square wave alongside its target step function">
     </a><div class="card-tools"><button type="button" data-card-remix="maths/fourier" data-card-grammar="book">Remix</button><button type="button" data-card-embed="maths/fourier">Embed</button><a href="fourier/?present">Slides</a></div></div>
   </section>
   <h2 class="section">Multivariable and vector calculus</h2>
@@ -74,9 +77,10 @@
     <div class="card-slot"><a class="card" href="multivariable/">
       <div class="no"><span>No. 08</span><span>6 pages</span></div>
       <h2>Multivariable calculus</h2><i>surfaces, gradients, saddles, divergence and curl</i>
-      <img src="img/multivariable.jpg" alt="A 3D blue paraboloid dome sliced by a constant-y plane showing the red partial-derivative parabola and amber tangent vector">
+      <img src="img/multivariable.jpg" width="900" height="800" decoding="async" loading="lazy" alt="A 3D blue paraboloid dome sliced by a constant-y plane showing the red partial-derivative parabola and amber tangent vector">
     </a><div class="card-tools"><button type="button" data-card-remix="maths/multivariable" data-card-grammar="book">Remix</button><button type="button" data-card-embed="maths/multivariable">Embed</button><a href="multivariable/?present">Slides</a></div></div>
   </section>
+  </main>
   <div class="shelf-toast" id="shelf-toast" role="status" aria-live="polite"></div>
   <script>
     document.addEventListener('click', async e => {

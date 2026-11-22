@@ -1,14 +1,21 @@
 /* Atlas of Physics: shared tokens (Anatomy light theme). */
+@property --cc-split { syntax: '<number>'; inherits: false; initial-value: 0.5; }
 :root {
   --page: #f2f2ef; --card: #fbfbfa; --text: #57575a; --strong: #18181a; --muted: #68686d;
   --hi: #26262a; --mid: #8a8a8f; --lo: #b4b4b8; --faint: #d4d4d6; --lit: #000;
   --red: #e5484d; --red-ink: #b8343a; --green-ink: #236b43;
   --accent: #ef6a4c; --accent-mid: #c95940; --accent-deep: #9e3f2a; --accent-soft: #fce4df; --accent-ink: #b5381f; --accent-on: #ffffff;
   --ink-line: rgba(35, 30, 22, 0.82); --ink-side: #e0d9ca;
+  --surface-hover: #efefe9; --surface-area: #ecece8; --surface-bar: #dadad6;
+  --right-bg: #eef7f1; --wrong-bg: #fcefef;
+  --inset-bar: max(14px, env(safe-area-inset-bottom, 0px));
+  --inset-page: max(24px, env(safe-area-inset-bottom, 0px));
+  --inset-panel: max(18px, env(safe-area-inset-bottom, 0px));
   --serif: 'EB Garamond', Georgia, serif; --sans: 'Inter', system-ui, sans-serif; --mono: 'JetBrains Mono', ui-monospace, monospace;
   --display-font: var(--serif);
   --atlas-r-ctl: 10px; --atlas-r-chip: 8px; --atlas-r-card: 14px; --atlas-r-pill: 999px;
-  --atlas-ease: var(--ease-out); --atlas-dur: 260ms;
+  --atlas-dur-fast: 140ms; --atlas-dur-ui: 240ms; --atlas-dur-panel: 320ms;
+  --atlas-ease: var(--ease-out); --atlas-ease-bouncy: cubic-bezier(0.34, 1.56, 0.64, 1); --atlas-dur: var(--atlas-dur-ui);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1); --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1); --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --lift: inset 0 1px 0 0 #fff, 0 0 0 1px #0000000f, 0 1px 1px -.5px #0000000a, 0 3px 3px -1.5px #0000000a, 0 6px 6px -3px #0000000a, 0 12px 12px -6px #0000000a, 0 24px 24px -12px #0000000a;
 }
@@ -20,6 +27,16 @@ button, a, [role="button"], input, select, summary { touch-action: manipulation;
 button, [role="button"] { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 @media (pointer: coarse) { input, select, textarea { font-size: 16px; } }
 :focus-visible { outline: 2px solid var(--hi); outline-offset: 3px; }
+h1, h2, h3, .fig-title, .sheet h1, .plate h1, .takes-title { text-wrap: balance; }
+[id] { scroll-margin-top: 72px; }
+.skip-link {
+  position: fixed; left: 12px; top: -120px; z-index: 200;
+  padding: 9px 14px; border-radius: var(--atlas-r-pill, 999px);
+  background: var(--strong, #18181a); color: var(--card, #fbfbfa);
+  font: 600 12px/1 var(--mono); text-decoration: none;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+}
+.skip-link:focus { top: 12px; }
 
 /* Page to page: a soft crossfade, under the book opening from its card and closing into it (engine/cover.js). */
 @view-transition { navigation: auto; }
@@ -121,9 +138,12 @@ html[data-quirk="wild"] .chip::after {
 .voicebar button[aria-pressed="true"] { background: var(--strong, #18181a); color: var(--card, #fffdf6); }
 .swatch-label { font: 500 10.5px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-right: 2px; }
 .swatch-btn {
-  width: 20px; height: 20px; border-radius: 50%; padding: 0; cursor: pointer;
+  position: relative; width: 20px; height: 20px; border-radius: 50%; padding: 0; cursor: pointer;
   background: var(--sw, var(--accent)); border: 1.5px solid var(--ink-line, #231e16);
-  transition: transform 120ms var(--ease-out), box-shadow 120ms;
+  transition: transform var(--atlas-dur-fast, 140ms) var(--ease-out);
+}
+@media (pointer: coarse) {
+  .swatch-btn::after { content: ""; position: absolute; inset: -12px; }
 }
 .swatch-btn[aria-pressed="true"] {
   box-shadow: 0 0 0 2px var(--page, #f2efe7), 0 0 0 3.5px var(--strong, #231e16);
@@ -147,9 +167,18 @@ html[data-type="technical"] { --display-font: var(--mono); }
 html[data-radius="sharp"] { --atlas-r-ctl: 2px; --atlas-r-chip: 2px; --atlas-r-card: 4px; --atlas-r-pill: 4px; --ink-r: 4px; }
 html[data-radius="soft"] { --atlas-r-ctl: 10px; --atlas-r-chip: 8px; --atlas-r-card: 14px; --atlas-r-pill: 999px; --ink-r: 12px; }
 html[data-radius="round"] { --atlas-r-ctl: 18px; --atlas-r-chip: 999px; --atlas-r-card: 20px; --atlas-r-pill: 999px; --ink-r: 20px; }
-html[data-motion="spring"] { --atlas-ease: cubic-bezier(0.34, 1.56, 0.64, 1); --atlas-dur: 360ms; }
-html[data-motion="smooth"] { --atlas-ease: cubic-bezier(0.2, 0, 0, 1); --atlas-dur: 240ms; }
-html[data-motion="instant"] { --atlas-ease: linear; --atlas-dur: 0ms; }
+html[data-motion="spring"] {
+  --atlas-ease: cubic-bezier(0.23, 1, 0.32, 1); --atlas-ease-bouncy: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --atlas-dur-fast: 140ms; --atlas-dur: 240ms; --atlas-dur-ui: 240ms; --atlas-dur-panel: 320ms;
+}
+html[data-motion="smooth"] {
+  --atlas-ease: cubic-bezier(0.2, 0, 0, 1); --atlas-ease-bouncy: cubic-bezier(0.2, 0, 0, 1);
+  --atlas-dur-fast: 120ms; --atlas-dur: 220ms; --atlas-dur-ui: 220ms; --atlas-dur-panel: 280ms;
+}
+html[data-motion="instant"] {
+  --atlas-ease: linear; --atlas-ease-bouncy: linear;
+  --atlas-dur-fast: 0ms; --atlas-dur: 0ms; --atlas-dur-ui: 0ms; --atlas-dur-panel: 0ms;
+}
 html[data-motion="instant"] *, html[data-motion="instant"] *::before, html[data-motion="instant"] *::after {
   transition-duration: 0ms !important; animation-duration: 0ms !important;
 }
@@ -281,13 +310,20 @@ html[data-motion="instant"] *, html[data-motion="instant"] *::before, html[data-
   background-size: 16px 16px;
 }
 .ps-body[data-ps-theme="paper"] { background-color: #f7f5f0; color: #231e16; }
-.ps-body[data-ps-theme="sepia"] { --page: #efe6d2; --card: #f7f0df; --strong: #2c2216; --text: #4c3e2b; --muted: #705f48; --faint: #d5c7ab; background-color: #efe6d2; color: #2c2216; }
+.ps-body[data-ps-theme="sepia"] {
+  --page: #efe6d2; --card: #f7f0df; --strong: #2c2216; --text: #4c3e2b; --muted: #705f48; --faint: #d5c7ab;
+  --surface-hover: #e5dac2; --surface-area: #e5dac2; --surface-bar: #d9cbb0; --right-bg: #e4efe3; --wrong-bg: #f6e2dc;
+  background-color: #efe6d2; color: #2c2216;
+}
 .ps-body[data-ps-theme="dark"] {
+  color-scheme: dark;
   --page: #18181b; --card: #222226; --strong: #f4f4f2; --text: #d4d4d0; --muted: #a1a1aa; --faint: #38383e; --hi: #f4f4f2; --atlas-ink: #f4f4f2;
+  --surface-hover: #2d2d34; --surface-area: #2a2a30; --surface-bar: #32323a;
+  --right-bg: rgba(35, 107, 67, 0.24); --wrong-bg: rgba(184, 52, 58, 0.24);
   background-color: #18181b; color: #f4f4f2;
   background-image: radial-gradient(rgba(255, 255, 255, 0.12) 1px, transparent 1px);
 }
-.ps-viewport { width: 100%; margin-inline: auto; transition: max-width var(--atlas-dur, 240ms) var(--atlas-ease, ease-out); }
+.ps-viewport { width: 100%; margin-inline: auto; }
 .ps-body[data-ps-device="phone"] .ps-viewport {
   max-width: 390px; padding: 12px; border: 1.5px solid var(--faint, #d4d4d6);
   border-radius: 18px; background: var(--page, #f2f2ef); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.10);
@@ -300,7 +336,7 @@ html[data-motion="instant"] *, html[data-motion="instant"] *::before, html[data-
 
 /* 4. Inverted-Polarity Inline-Expanding Floating Control Dock (diegetic.js) */
 .atlas-dock {
-  position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+  position: fixed; left: 50%; bottom: var(--inset-bar, max(14px, env(safe-area-inset-bottom, 0px))); transform: translateX(-50%);
   z-index: 45; max-width: calc(100vw - 20px); display: flex; align-items: center; gap: 4px; flex-wrap: nowrap;
   overflow-x: auto; scrollbar-width: none; padding: 6px 8px; border-radius: var(--atlas-r-pill, 999px);
   background: #1b1917; color: #f5f3ee; border: 1px solid rgba(255, 255, 255, 0.14);
@@ -414,8 +450,9 @@ html.render .atlas-orb * { animation: none !important; }
 /* 7. 2D Axis-Locked Space Deck Navigator (diegetic.js) */
 .sd-viewport {
   border: 1px solid var(--faint, #d4d4d6); border-radius: var(--atlas-r-card, 14px);
-  background: var(--card, #fbfbfa); overflow: hidden; display: flex; flex-direction: column; outline: none;
+  background: var(--card, #fbfbfa); overflow: hidden; display: flex; flex-direction: column;
 }
+.sd-viewport:focus-visible { outline: 2px solid var(--hi); outline-offset: 2px; }
 .sd-hud {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
   padding: 9px 12px; border-bottom: 1px solid var(--faint, #d4d4d6);
@@ -425,9 +462,13 @@ html.render .atlas-orb * { animation: none !important; }
 .sd-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
 .sd-nav { display: inline-flex; gap: 4px; }
 .sd-nav button {
-  appearance: none; width: 26px; height: 24px; border-radius: var(--atlas-r-chip, 8px);
+  appearance: none; min-width: 28px; min-height: 26px; border-radius: var(--atlas-r-chip, 8px);
   border: 1px solid var(--faint, #d4d4d6); background: var(--page, #f2f2ef);
   color: var(--strong, #18181a); font: 600 12px/1 var(--mono); cursor: pointer;
+}
+@media (pointer: coarse) {
+  .sd-nav { gap: 8px; }
+  .sd-nav button { min-width: 44px; min-height: 44px; }
 }
 .sd-stage {
   position: relative; height: 230px; overflow: hidden; cursor: grab; touch-action: none;
@@ -440,10 +481,11 @@ html.render .atlas-orb * { animation: none !important; }
 }
 .sd-track {
   position: absolute; left: 50%; top: 50%; display: flex; flex-direction: column; gap: 14px;
-  transition: transform var(--atlas-dur, 260ms) var(--atlas-ease, cubic-bezier(0.23, 1, 0.32, 1));
+  transition: transform var(--atlas-dur-fast, 140ms) var(--atlas-ease, cubic-bezier(0.23, 1, 0.32, 1));
   will-change: transform;
 }
-.sd-viewport.is-dragging .sd-track { transition: none; }
+.sd-viewport.is-dragging .sd-track,
+.sd-viewport.is-key-nav .sd-track { transition: none; }
 .sd-row { display: flex; gap: 14px; }
 .sd-card {
   width: 204px; height: 124px; flex: none; padding: 11px 12px; border-radius: var(--atlas-r-card, 14px);
@@ -521,7 +563,7 @@ html.render .atlas-ov-root { display: none !important; }
 .atlas-ov-pin.is-active { transform: translate(-50%, -50%) scale(1.18); box-shadow: 0 0 0 3px var(--strong, #18181a); }
 .atlas-ov-pop {
   position: absolute; right: 12px; bottom: 12px; width: min(330px, calc(100% - 24px));
-  max-height: calc(100% - 68px); overflow-y: auto; pointer-events: auto;
+  max-height: calc(100% - 68px); overflow-y: auto; overscroll-behavior: contain; pointer-events: auto;
   background: var(--card, #fffdf6); color: var(--strong, #18181a);
   border: 1px solid var(--faint, #d4d4d6); border-radius: var(--atlas-r-card, 14px);
   padding: 12px; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.16);
@@ -585,7 +627,7 @@ html.render .atlas-ov-root { display: none !important; }
 .prs-acts button[aria-pressed="true"] { background: var(--strong, #18181a); color: var(--card, #fffdf6); border-color: var(--strong, #18181a); }
 .prs-acts button:disabled { opacity: 0.4; cursor: default; }
 .prs-notes {
-  position: fixed; left: 20px; bottom: 86px; width: min(480px, calc(100vw - 40px)); max-height: 50vh; overflow-y: auto;
+  position: fixed; left: 20px; bottom: 86px; width: min(480px, calc(100vw - 40px)); max-height: 50vh; overflow-y: auto; overscroll-behavior: contain;
   pointer-events: auto; background: var(--card, #fffdf6); color: var(--text, #453f34);
   border: 1px solid var(--faint, #d4d4d6); border-radius: var(--atlas-r-card, 14px);
   padding: 14px 16px; box-shadow: 0 14px 36px rgba(0, 0, 0, 0.18);
@@ -642,6 +684,95 @@ html.render .prs-acts { display: none; }
 .takes-note { margin: 0; font: 400 12.5px/1.4 var(--sans); color: var(--text, #453f34); }
 .takes-card-foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .takes-pick { width: 100%; padding: 8px 12px; text-align: center; }
+
+/* Discrete entry transitions (@starting-style) + ?inspect Guides + STEM charts + tactile & stress helpers */
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.render) .atlas-ov-pop,
+  html:not(.render) .prs-notes,
+  html:not(.render) .atlas-receipt {
+    transition: opacity var(--atlas-dur-fast, 140ms) var(--atlas-ease, var(--ease-out)),
+                transform var(--atlas-dur-fast, 140ms) var(--atlas-ease, var(--ease-out));
+    @starting-style { opacity: 0; transform: translateY(6px); }
+  }
+}
+
+.atlas-ov-acts button[aria-pressed="true"] {
+  background: var(--accent, #ef6a4c); color: var(--accent-on, #ffffff); border-color: var(--accent, #ef6a4c);
+}
+.atlas-gridlines-overlay {
+  position: fixed; inset: 0; pointer-events: none; z-index: 95;
+}
+.atlas-gl-guide { position: fixed; pointer-events: none; border: 1px dashed rgba(35, 107, 67, 0.72); }
+.atlas-gl-guide.is-drift { border-color: rgba(184, 52, 58, 0.88); background: rgba(184, 52, 58, 0.08); }
+.atlas-gl-tick {
+  position: fixed; pointer-events: none; padding: 2px 5px; border-radius: 4px;
+  background: var(--strong, #18181a); color: var(--card, #fbfbfa); font: 600 10px/1 var(--mono);
+}
+
+.chart .slope-line { fill: none; stroke: var(--hi, #26262a); stroke-width: 1.8; }
+.chart .slope-line.is-accent { stroke: var(--accent, #ef6a4c); stroke-width: 2.2; }
+.chart .slope-dot { fill: var(--card, #fbfbfa); stroke: var(--hi, #26262a); stroke-width: 1.8; }
+.chart .slope-dot.is-accent { stroke: var(--accent, #ef6a4c); }
+.chart .slope-lab { font: 500 11px var(--sans); fill: var(--strong, #18181a); }
+.chart .slope-val { font: 500 10.5px var(--mono); fill: var(--muted, #68686d); font-variant-numeric: tabular-nums; }
+.chart .waffle-cell { stroke: var(--card, #fbfbfa); stroke-width: 1.2; }
+.chart .waffle-cell.is-empty { fill: var(--surface-area, #ecece8); }
+.chart .brush-band { fill: var(--surface-hover, #efefe9); }
+.chart .brush-sel { fill: color-mix(in srgb, var(--accent, #ef6a4c) 18%, transparent); stroke: var(--accent, #ef6a4c); stroke-width: 1.2; }
+.chart .brush-handle { fill: var(--card, #fbfbfa); stroke: var(--strong, #18181a); stroke-width: 1.6; cursor: ew-resize; }
+.chart .brush-hit { fill: transparent; cursor: crosshair; }
+
+.htc-btn {
+  position: relative; overflow: hidden; isolation: isolate;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; padding: 9px 16px; border-radius: var(--atlas-r-pill, 999px);
+  border: 1.5px solid var(--strong, #18181a); background: var(--card, #fbfbfa); color: var(--strong, #18181a);
+  font: 600 12px/1 var(--mono); cursor: pointer;
+}
+.htc-fill {
+  position: absolute; inset: 0; z-index: -1; background: var(--accent, #ef6a4c);
+  transform-origin: 0 50%; transform: scaleX(var(--htc-p, 0)); pointer-events: none;
+}
+.htc-btn.is-confirmed { background: var(--green-ink, #236b43); border-color: var(--green-ink, #236b43); color: #fff; }
+
+.rd-wrap {
+  display: inline-flex; align-items: center; font: 600 22px/1 var(--mono);
+  font-variant-numeric: tabular-nums; color: var(--strong, #18181a);
+}
+.rd-col { position: relative; display: inline-block; height: 1.15em; width: 0.68em; overflow: hidden; vertical-align: middle; }
+.rd-strip {
+  display: flex; flex-direction: column; transform: translateY(calc(var(--rd-d, 0) * -10%));
+  transition: transform var(--atlas-dur-ui, 240ms) var(--atlas-ease, cubic-bezier(0.23, 1, 0.32, 1));
+}
+.rd-digit { height: 1.15em; display: grid; place-items: center; }
+
+.prail-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
+.prail-main {
+  min-width: 0; max-width: 100%; padding: 12px; border-radius: var(--atlas-r-card, 14px);
+  border: 1px solid var(--faint, #d4d4d6); background: var(--card, #fbfbfa);
+}
+.prail-thumbs { display: flex; gap: 6px; overflow-x: auto; padding: 2px; min-width: 0; max-width: 100%; }
+.prail-thumb {
+  min-height: 44px; padding: 7px 12px; border-radius: var(--atlas-r-chip, 8px);
+  border: 1px solid var(--faint, #d4d4d6); background: var(--page, #f2f2ef); color: var(--strong, #18181a);
+  font: 500 11.5px/1.2 var(--mono); cursor: pointer; white-space: nowrap;
+}
+.prail-thumb[aria-selected="true"] { background: var(--strong, #18181a); color: var(--card, #fbfbfa); border-color: var(--strong, #18181a); }
+
+.stress-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px; }
+.stress-banner {
+  padding: 10px 14px; border-radius: var(--atlas-r-ctl, 10px);
+  border: 1px dashed var(--mid, #8a8a8f); background: var(--page, #f2f2ef);
+  font: 500 12px/1.4 var(--sans); color: var(--strong, #18181a);
+  overflow-wrap: anywhere;
+}
+.stress-list { display: grid; gap: 8px; list-style: none; padding: 0; margin: 0; min-width: 0; max-width: 100%; }
+.stress-item {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; min-width: 0; max-width: 100%;
+  padding: 9px 12px; border-radius: var(--atlas-r-ctl, 10px); border: 1px solid var(--faint, #d4d4d6); background: var(--card, #fbfbfa);
+}
+.stress-item-label { flex: 1 1 160px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stress-empty { text-align: center; padding: 24px 16px; border-radius: var(--atlas-r-card, 14px); border: 1px dashed var(--faint, #d4d4d6); color: var(--muted, #68686d); }
 
 /* BEGIN GENERATED: draft-roles */
 /* Generated by tools/build-standard.mjs from engine/draft_standard.json. */

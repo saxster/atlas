@@ -549,7 +549,96 @@ export function scoreTargets(targets, query) {
   return scored.slice(0, SUGGEST_MAX);
 }
 
-function assemblePackage(primary, matchedBy, supportingKits = []) {
+export const PLAYBOOKS = Object.freeze({
+  polish: Object.freeze({
+    title: 'Craft & Motion Polish',
+    steps: [
+      'Use critically damped compositor motion (`SPRING_PRESETS.snappy` / `--atlas-dur-fast`) and GPU `clip-path`/`transform`; never animate `width`, `height`, or `box-shadow`.',
+      'Gate `:hover` rules inside `@media (hover: hover) and (pointer: fine)` and add `viewport-fit=cover` + `100dvh` fallbacks for mobile.',
+      'Run `npx atlas ui-lint` and `npx atlas gridlines` (or toggle Guides in `?inspect`) to fix optical ink-edge drift and contrast issues.',
+    ],
+  }),
+  distill: Object.freeze({
+    title: 'Subtract Slop & Distill Focus',
+    steps: [
+      'Strip decorative header emojis, trailing `→` ornaments on primary buttons, ALL-CAPS spacer metadata, and redundant wrapper cards.',
+      'Keep one primary focal figure/model paired with minimal tactile controls (`holdToConfirm`, `rollDigits`, `previewRail`) and balanced headings.',
+      'Verify via `npx atlas ui-lint --strict` and test `?stress=empty,single` to ensure sparse states remain intentional.',
+    ],
+  }),
+  audit: Object.freeze({
+    title: 'Empirical Multi-Lane Audit',
+    steps: [
+      '1. `npx atlas check` — verify pure `model.js` and independent `checks.mjs` assertions.',
+      '2. `npx atlas ui-lint` & `npx atlas critic --gridlines --tap --narrow` — verify 0 static errors, optical alignment, >=44px mobile tap targets, and 320px safety.',
+      '3. `npx atlas perf` & `?stress=worst,empty,single,rtl` — check median-of-3 FCP/CLS/longTask/FPS budgets and stress resilience.',
+      '4. `npx atlas gate --finish --evidence .atlas/evidence.json` — emit structured verification evidence.',
+    ],
+  }),
+});
+
+export function dealVoice({ register = null, historyPath = null, exclude = [] } = {}) {
+  const manifestPath = path.join(HERE, 'engine', 'voices.json');
+  const rawManifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  const allVoices = Object.entries(rawManifest.voices || {}).map(([id, v]) => ({ id, ...v }));
+  const excl = new Set((Array.isArray(exclude) ? exclude : [exclude]).filter(Boolean).map(String));
+  const regNum = register !== null && register !== undefined && register !== '' ? Number(register) : null;
+
+  let candidates = regNum && Number.isFinite(regNum)
+    ? allVoices.filter(v => Number(v.register) === regNum)
+    : allVoices;
+  if (!candidates.length) candidates = allVoices;
+  const filtered = candidates.filter(v => !excl.has(v.id));
+  if (filtered.length) candidates = filtered;
+
+  let history = [];
+  if (historyPath && fs.existsSync(historyPath)) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(historyPath, 'utf8'));
+      if (Array.isArray(parsed)) history = parsed.map(String);
+    } catch {}
+  }
+
+  let best = candidates[0];
+  let bestLastSeen = Infinity;
+  for (const v of candidates) {
+    const idx = history.lastIndexOf(v.id);
+    if (idx < bestLastSeen) {
+      bestLastSeen = idx;
+      best = v;
+    }
+  }
+
+  const nextHistory = [...history, best.id].slice(-24);
+  if (historyPath) {
+    fs.mkdirSync(path.dirname(path.resolve(historyPath)), { recursive: true });
+    fs.writeFileSync(path.resolve(historyPath), JSON.stringify(nextHistory, null, 2) + '\n');
+  }
+
+  const target = TARGETS.find(t => t.slug === best.id);
+  const pkg = target ? assemblePackage(target, `dealt least-recently-used voice (register ${best.register})`) : null;
+  const header = [
+    `# Dealt Creator Voice: \`${best.id}\` (Register ${best.register})`,
+    '',
+    `- **Label:** ${best.label}`,
+    `- **Summary:** ${best.summary}`,
+    `- **Surface:** medium \`${best.medium}\` · quirk \`${best.quirk}\` · feel \`${best.feel}\` · paper \`${best.paper}\` · accent \`${best.accent}\``,
+    '',
+  ].join('\n');
+
+  return {
+    matched: true,
+    exitCode: 0,
+    id: best.id,
+    register: best.register,
+    voice: best,
+    history: nextHistory,
+    package: pkg,
+    markdown: pkg ? `${header}\n${pkg.markdown}` : header,
+  };
+}
+
+function assemblePackage(primary, matchedBy, supportingKits = [], { intent = null } = {}) {
   const templates = {};
   if (primary.templateDir && primary.templateFiles) {
     const dir = path.join(HERE, primary.templateDir);
@@ -605,8 +694,14 @@ function assemblePackage(primary, matchedBy, supportingKits = []) {
     '## Verification Workflow',
     '1. `npx atlas check <subject>/<id>` — verifies `model.js` purity and runs `checks.mjs`',
     '2. `npx atlas stills shots <subject>/<id>` — renders desktop (1440×900) and phone (390×844) mid-dwell stills',
-    '3. `npx atlas critic <subject>/<id> [--intersections]` — checks frame jumps, label overlaps, 3D framing/occlusion/mesh clashes, and SVG/page clipping',
+    '3. `npx atlas critic <subject>/<id> [--intersections] [--gridlines] [--tap] [--narrow]` — checks jumps, labels, 3D framing/meshes, optical ink-edge alignment & SVG/viewport clipping',
+    '4. `npx atlas ui-lint` & `npx atlas perf` — static craft lint and median-of-3 browser perf gate',
   );
+  const playbookId = intent ? String(intent).trim().toLowerCase() : null;
+  const playbook = playbookId && PLAYBOOKS[playbookId] ? { id: playbookId, ...PLAYBOOKS[playbookId] } : null;
+  if (playbook) {
+    lines.push('', `## Intent Playbook (\`${playbook.id}\`: ${playbook.title})`, ...playbook.steps.map(s => `- ${s}`));
+  }
   return {
     matched: true,
     exitCode: 0,
@@ -618,12 +713,24 @@ function assemblePackage(primary, matchedBy, supportingKits = []) {
     modules: primary.modules,
     templates,
     voiceDoc: primary.voiceDoc || null,
+    ...(playbook ? { playbook } : {}),
     markdown: lines.join('\n'),
   };
 }
 
-export function boot(queryOrSlug = '', { list = false, json = false } = {}) {
+export function boot(queryOrSlug = '', { list = false, json = false, intent = null } = {}) {
   const q = String(queryOrSlug || '').trim();
+  const playbookId = intent ? String(intent).trim().toLowerCase() : null;
+  const playbook = playbookId && PLAYBOOKS[playbookId] ? { id: playbookId, ...PLAYBOOKS[playbookId] } : null;
+
+  if (!q && !list && playbook) {
+    return {
+      matched: true,
+      exitCode: 0,
+      playbook,
+      markdown: [`# Atlas Intent Playbook: ${playbook.title} (\`${playbook.id}\`)`, '', ...playbook.steps.map(s => `- ${s}`)].join('\n'),
+    };
+  }
   if (list || !q) {
     const grammars = TARGETS.filter(t => t.kind === 'grammar');
     const kits = TARGETS.filter(t => t.kind === 'kit');
@@ -639,11 +746,15 @@ export function boot(queryOrSlug = '', { list = false, json = false } = {}) {
       '',
       '## Creator Voices (`npx atlas boot <voice>` — see `docs/voices/catalog.md`)',
       ...voices.map(v => `- **${v.slug.padEnd(23)}** [${v.register}] — ${v.summary} (triggers: ${v.triggers.join(', ')})`),
+      '',
+      '## Intent Playbooks (`--intent polish|distill|audit`) & Voice Dealer (`--deal`)',
+      '- `npx atlas boot --deal [--register 1..5]` — deal least-recently-used Creator Voice without recent repeats',
     ];
     const payload = {
       matched: false,
       exitCode: 0,
       targets: TARGETS.map(({ slug, kind, register, summary, triggers }) => ({ slug, kind, ...(register ? { register } : {}), summary, triggers })),
+      playbooks: Object.keys(PLAYBOOKS),
       markdown: lines.join('\n'),
     };
     return payload;
@@ -652,7 +763,7 @@ export function boot(queryOrSlug = '', { list = false, json = false } = {}) {
   const slugNorm = q.toLowerCase().replace(/^@saxster\/atlas\//, '').replace(/\.js$/, '');
   const exact = TARGETS.find(t => t.slug.toLowerCase() === slugNorm);
   if (exact) {
-    return assemblePackage(exact, `exact slug: ${exact.slug}`);
+    return assemblePackage(exact, `exact slug: ${exact.slug}`, [], { intent });
   }
 
   const qWords = words(q);
@@ -672,15 +783,16 @@ export function boot(queryOrSlug = '', { list = false, json = false } = {}) {
       g.target,
       `trigger fired: "${g.hits[0]}"`,
       [...firedKits, ...firedVoices].map(x => x.target),
+      { intent },
     );
   }
   if (firedGrammars.length === 0 && firedKits.length === 1 && firedVoices.length === 0) {
     const k = firedKits[0];
-    return assemblePackage(k.target, `trigger fired: "${k.hits[0]}"`);
+    return assemblePackage(k.target, `trigger fired: "${k.hits[0]}"`, [], { intent });
   }
   if (firedGrammars.length === 0 && firedKits.length === 0 && firedVoices.length === 1) {
     const v = firedVoices[0];
-    return assemblePackage(v.target, `trigger fired: "${v.hits[0]}"`);
+    return assemblePackage(v.target, `trigger fired: "${v.hits[0]}"`, [], { intent });
   }
 
   const candidates = scoreTargets(TARGETS, q);

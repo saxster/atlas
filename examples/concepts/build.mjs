@@ -56,7 +56,7 @@ if (problems.length) { for (const p of problems) console.log('FAIL', p); process
 const chips = c => c.shownIn.length
   ? c.shownIn.map(r => `<a href="${targets[r].href}"><span class="subj">${esc(NAMES[r.split('/')[0]])}</span>${esc(targets[r].label)}</a>`).join('')
   : '<span class="none">not shown yet</span>';
-const row = c => `      <li class="${c.shownIn.length ? '' : 'unshown'}" id="${c.id}"><div class="e">${c.formula}</div><div class="m"><div class="n">${esc(c.name)}<span class="home">${esc(NAMES[c.subject])}</span></div><div class="chips">${chips(c)}<button type="button" class="concept-remix" data-concept-remix="${esc(c.id)}" data-concept-name="${esc(c.name)}">Remix</button></div></div></li>`;
+const row = c => `      <li class="${c.shownIn.length ? '' : 'unshown'}" id="${c.id}"><div class="e" translate="no">${c.formula}</div><div class="m"><div class="n">${esc(c.name)}<span class="home">${esc(NAMES[c.subject])}</span></div><div class="chips">${chips(c)}<button type="button" class="concept-remix" data-concept-remix="${esc(c.id)}" data-concept-name="${esc(c.name)}">Remix</button></div></div></li>`;
 
 const threads = THREADS.map(t => `  <section class="group thread" id="thread-${t.id}">
     <h3>${esc(t.name)}</h3>
@@ -78,7 +78,8 @@ const html = `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f2f2ef">
 <title>Concepts · Atlas</title>
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -89,6 +90,7 @@ const html = `<!doctype html>
 <script type="module" src="../../engine/search.js"></script>
 </head>
 <body>
+  <a class="skip-link" href="#main">Skip to content</a>
 <!-- written by concepts/build.mjs from concepts/*.js: edit those, then run it -->
   <header><a href="../">Atlas</a><span>${shown} of ${total} ideas have a figure</span></header>
   <section class="hero">
@@ -105,7 +107,7 @@ const html = `<!doctype html>
     </div>
   </section>
   <nav><div class="in"><a href="#threads">Threads</a>${bySubject.map(b => `<a href="#${b.subject}">${esc(NAMES[b.subject])}</a>`).join('')}<a href="../physics/equations/">AP equation sheets</a></div></nav>
-  <main>
+  <main id="main">
   <h2 class="part" id="threads">Threads</h2>
 ${threads}
   <h2 class="part">By subject</h2>

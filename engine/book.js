@@ -355,6 +355,11 @@ export function startBook(chapter) {
   PAGES.forEach((p, i) => {
     const b = document.createElement('button');
     b.setAttribute('aria-label', `Page ${i + 1}: ${p.title}`);
+    const tip = document.createElement('span');
+    tip.className = 'dot-tip';
+    tip.setAttribute('aria-hidden', 'true');
+    tip.textContent = p.title;
+    b.appendChild(tip);
     b.onclick = () => goto(i);
     $('dots').appendChild(b);
   });

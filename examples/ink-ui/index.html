@@ -2,7 +2,8 @@
 <html lang="en" data-quirk="slightly-quirky">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f2efe7">
 <title>Corner Atelier · An interface drawn in ink · Atlas</title>
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -30,7 +31,7 @@
     padding: 0 20px 96px;
     margin: 0;
   }
-  .ink-nav, .ink-hero, .ink-stage, .ink-studio, .ink-patterns, .ink-about {
+  .ink-nav, .ink-hero, .ink-stage, .ink-studio, .ink-patterns, .ink-voices, .ink-states, .ink-craft-lab, .ink-about {
     position: relative;
     z-index: 1;
     max-width: 1320px;
@@ -491,11 +492,18 @@
   .st-pin-chip { display: inline-flex; align-items: center; gap: 5px; font: 600 10.5px/1 var(--mono); padding: 4px 8px; border-radius: 999px; color: #fff; background: var(--accent-ink, #b5381f); }
   .st-pin-chip.err { background: #b8343a; }
   .st-pin-chip.ok { background: #236b43; }
-  @media (max-width: 680px) { .state-row { grid-template-columns: 1fr; } }
-  html.render .ink-studio, html.render .ink-patterns, html.render .ink-voices, html.render .ink-states { display: none; }
+  .ink-craft-lab { margin-top: 28px; display: grid; gap: 20px; }
+  .ink-craft-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+  .ink-craft-full { grid-column: 1 / -1; }
+  .ink-craft-stack { display: grid; gap: 14px; }
+  .ink-craft-grid > *, .ink-patterns-grid > *, .ink-studio > *, #stress-stage { min-width: 0; max-width: 100%; }
+  .ink-studio-sub, .ink-card code { overflow-wrap: anywhere; }
+  .ink-craft-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  @media (max-width: 680px) { .state-row { grid-template-columns: minmax(0, 1fr); } }
+  html.render .ink-studio, html.render .ink-patterns, html.render .ink-voices, html.render .ink-states, html.render .ink-craft-lab { display: none; }
   @media (max-width: 1100px) {
-    .ink-hero { grid-template-columns: 1fr; gap: 18px; }
-    .ink-studio, .ink-patterns-grid { grid-template-columns: 1fr; }
+    .ink-hero { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+    .ink-studio, .ink-patterns-grid, .ink-craft-grid { grid-template-columns: minmax(0, 1fr); }
     .bento-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   @media (max-width: 600px) {
@@ -505,8 +513,8 @@
     .ink-nav-links a:not(.ink-btn) { display: none; }
     .ink-nav-links .ink-btn { white-space: nowrap; padding: 7px 12px; font-size: 11px; }
     .ink-stage { padding: 12px; border-radius: 18px; }
-    .studio-grid, .studio-slider-row { grid-template-columns: 1fr; }
-    .bento-grid, .ink-about { grid-template-columns: 1fr; }
+    .studio-grid, .studio-slider-row { grid-template-columns: minmax(0, 1fr); }
+    .bento-grid, .ink-about { grid-template-columns: minmax(0, 1fr); }
   }
 </style>
 <script type="importmap">
@@ -522,8 +530,9 @@
 </script>
 </head>
 <body>
+  <a class="skip-link" href="#sheet">Skip to demo</a>
   <nav class="ink-nav" aria-label="Page navigation">
-    <a class="ink-brand" href="../">☕ Corner Atelier <span class="ink-badge">DEMO</span></a>
+    <a class="ink-brand" href="../"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9h10v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4V9z"/><path d="M15 10h2a2 2 0 0 1 0 4h-2"/><path d="M8 5c0-1 1-1.5 1-2.5M12 5c0-1 1-1.5 1-2.5"/></svg> Corner Atelier <span class="ink-badge">Demo</span></a>
     <div class="ink-nav-links">
       <a href="#sheet">The demo</a>
       <a href="#token-studio">Tokens</a>
@@ -539,9 +548,9 @@
       <p>Corner Atelier shows what hand-inked 2.5D illustrations can do inside a real interface. The pictures are the controls: stamp the card, pick a cup, watch the kettle count down — backed by a pure checked model, WCAG-clamped brand tokens, and full keyboard accessibility.</p>
       <div class="ink-cta-row">
         <a class="ink-btn" href="./atelier-ink-ui.html" download="atelier-ink-ui.html">Get the HTML</a>
-        <a class="ink-btn secondary" href="../">All Atlas subjects →</a>
+        <a class="ink-btn secondary" href="../">All Atlas subjects</a>
       </div>
-      <div class="ink-meta" id="hero-meta">24 WIDGETS · 24 LIVE FIGURES · ANY BRAND COLOUR</div>
+      <div class="ink-meta" id="hero-meta">24 interactive widgets across 24 ink plates · WCAG-clamped accents</div>
     </div>
   </header>
 
@@ -621,6 +630,43 @@
       <h2>Component State Previews Matrix</h2>
       <p class="ink-studio-sub">Core Atlas interactive primitives across Default, Active, Disabled, Correct, Wrong, and <code>390px</code> / Dark surfaces.</p>
       <div id="state-previews-host"></div>
+    </div>
+  </section>
+
+  <section class="ink-craft-lab" id="craft-lab" aria-label="UI Craft and Stress Lab">
+    <div class="ink-craft-grid">
+      <div class="ink-card bento-card ink-craft-stack">
+        <h2>STEM Comparison Charts &amp; Range Brush</h2>
+        <p class="ink-studio-sub">Zero-dependency SVG builders: <code>slopeChart</code> (collision-separated endpoints), Hamilton-conserved <code>waffleChart</code>, and keyboard/pointer <code>brushChart</code>.</p>
+        <div id="craft-slope-host"></div>
+        <div id="craft-waffle-host"></div>
+        <div id="craft-brush-host"></div>
+        <p class="ink-studio-sub" id="craft-brush-out" aria-live="polite">Window: 20% – 75% (indices 2 – 9)</p>
+      </div>
+      <div class="ink-card bento-card ink-craft-stack">
+        <h2>Tactile Controls &amp; Preview Rail</h2>
+        <p class="ink-studio-sub">Critically damped <code>holdToConfirm</code>, rolling odometer digits (<code>rollDigits</code>), and roving-tab <code>previewRail</code>.</p>
+        <div class="ink-craft-row">
+          <div id="craft-hold-host"></div>
+          <div class="ink-craft-row">
+            <div id="craft-digits-host"></div>
+            <button type="button" class="ink-btn secondary" id="craft-digit-step">+1 batch</button>
+          </div>
+        </div>
+        <div id="craft-rail-host"></div>
+      </div>
+      <div class="ink-card bento-card ink-craft-full" id="stress-lab">
+        <h2>Layout Stress &amp; Pluralization Lab</h2>
+        <p class="ink-studio-sub">Switch presets or append <code>?stress=worst</code>, <code>?stress=empty</code>, <code>?stress=single</code>, or <code>?stress=rtl</code>.</p>
+        <div class="stress-bar" id="stress-bar" role="group" aria-label="Stress mode presets">
+          <button type="button" class="studio-btn" data-stress-mode="demo" aria-pressed="true">Demo</button>
+          <button type="button" class="studio-btn" data-stress-mode="worst" aria-pressed="false">Worst-case</button>
+          <button type="button" class="studio-btn" data-stress-mode="empty" aria-pressed="false">Empty (0)</button>
+          <button type="button" class="studio-btn" data-stress-mode="single" aria-pressed="false">Single (1)</button>
+          <button type="button" class="studio-btn" data-stress-mode="rtl" aria-pressed="false">RTL mirror</button>
+        </div>
+        <div id="stress-stage"></div>
+      </div>
     </div>
   </section>
 

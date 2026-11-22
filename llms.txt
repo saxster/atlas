@@ -33,7 +33,8 @@ npx atlas check examples/<subject>/<id>
 
 ## CLI & MCP Tooling
 
-- `npx atlas mcp`: local stdio MCP server exposing `atlas_boot`, `atlas_voices`, `atlas_list_examples`, `atlas_search_concepts`, `atlas_check`, `atlas_gate`, `atlas_svg_lint`, `atlas_critic`, and `atlas_stills`.
+- `npx atlas mcp`: local stdio MCP server exposing `atlas_boot`, `atlas_voices`, `atlas_list_examples`, `atlas_search_concepts`, `atlas_check`, `atlas_gate`, `atlas_svg_lint`, `atlas_critic`, `atlas_stills`, `atlas_corpus_stats`, `atlas_ui_lint`, and `atlas://catalog.json`.
+- `npx atlas gridlines`, `npx atlas ui-lint`, `npx atlas perf`, `npx atlas gate --finish`, `npx atlas boot --deal`: optical alignment probes, static UI/anti-slop linting, median-of-3 perf budgets, bounded finish gates, and least-recently-used voice dealing.
 - `npx atlas takes <figure>` & `npx atlas slides <figure> --pdf deck.pdf`: synchronized 3-take exploration boards and 16:9 presentation slide PDFs.
 - URL modes on any figure: `?voice=<id>`, `?present`, `?inspect`, `?reviewData=<base64url>`, `?embed`, `?calm`, `?render`.
 
@@ -46,9 +47,9 @@ npx atlas check examples/<subject>/<id>
 - **Atlas of Mathematics** (`examples/maths/` · `examples/maths/overview.md`): 8 figures/chapters — trigonometry, calculus, linear algebra, differential equations and Fourier series
 - **Atlas of Physics** (`examples/physics/` · `examples/physics/overview.md`): 18 figures/chapters —
 - **Atlas of Statistics** (`examples/statistics/` · `examples/statistics/overview.md`): 5 figures/chapters — probability, sampling and inference
-- **Corner Atelier** (`examples/ink-ui/`): 24 live 2.5D ink widgets, Theme Studio, Voice Gallery, State Matrix, Floating Dock, Split Compare, Span Timeline, Orbs & Space Deck.
+- **Corner Atelier** (`examples/ink-ui/`): 24 live 2.5D ink widgets, Theme Studio, Voice Gallery, State Matrix, Floating Dock, Split Compare, Span Timeline, Orbs & Space Deck, plus UI Craft & Stress Lab.
 - **Concepts & Threads** (`examples/concepts/`): cross-subject concept ledger & spatial thread board.
-- **Full Catalog** (`examples/catalog.md`): machine-readable table of all subjects, grammars, and URLs.
+- **Full Catalog & Discovery**: `examples/catalog.md`, `catalog.json`, and `.well-known/skills/index.json`.
 
 ## Docs
 

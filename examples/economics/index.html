@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f2f2ef">
 <title>Atlas of Economics</title>
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -16,8 +17,10 @@
 <link rel="alternate" type="text/markdown" href="overview.md" title="Atlas of Economics overview">
 </head>
 <body>
+  <a class="skip-link" href="#main">Skip to content</a>
 <!-- written by tools/site.mjs from the subject.js manifests: edit those, then run it -->
   <header><a class="home" href="../">Atlas</a><span><a href="../concepts/">Concepts</a></span></header>
+  <main id="main">
   <section class="hero">
     <h1>Economics, taken apart.</h1>
     <p>Money and markets as machines you can step through</p>
@@ -27,7 +30,7 @@
     <div class="card-slot"><a class="card" href="compound/">
       <div class="no"><span>No. 01</span><span>machine</span></div>
       <h2>₹1,000 a month at 8 %</h2><i>how interest earns interest</i>
-      <img src="img/compound.jpg" alt="Twenty columns of coins, one per year, each taller than the last, with the interest part stacked on the savings">
+      <img src="img/compound.jpg" width="900" height="800" decoding="async" fetchpriority="high" alt="Twenty columns of coins, one per year, each taller than the last, with the interest part stacked on the savings">
     </a><div class="card-tools"><button type="button" data-card-remix="economics/compound" data-card-grammar="machine">Remix</button><button type="button" data-card-embed="economics/compound">Embed</button><a href="compound/?present">Slides</a></div></div>
   </section>
   <h2 class="section">Microeconomics</h2>
@@ -35,12 +38,12 @@
     <div class="card-slot"><a class="card" href="market/">
       <div class="no"><span>No. 02</span><span>machine</span></div>
       <h2>Where supply meets demand</h2><i>marginal cost, market clearing and surplus</i>
-      <img src="img/market.jpg" alt="Total Cost C(Q) on the left linked to Supply = Marginal Cost crossing Demand at Q* = 40, P* = ₹50 with shaded consumer and producer surplus">
+      <img src="img/market.jpg" width="900" height="800" decoding="async" alt="Total Cost C(Q) on the left linked to Supply = Marginal Cost crossing Demand at Q* = 40, P* = ₹50 with shaded consumer and producer surplus">
     </a><div class="card-tools"><button type="button" data-card-remix="economics/market" data-card-grammar="machine">Remix</button><button type="button" data-card-embed="economics/market">Embed</button><a href="market/?present">Slides</a></div></div>
     <div class="card-slot"><a class="card" href="isoquant/">
       <div class="no"><span>No. 03</span><span>machine</span></div>
       <h2>From 2D isoquant map to 3D production mountain</h2><i>Cobb–Douglas contours, the vertical budget wall and MRTS = w/r</i>
-      <img src="img/isoquant.jpg" alt="A 2D isoquant and isocost tangency chart that extrudes into a 3D Cobb–Douglas production mountain sliced horizontally at Q* = 60 in black pochè">
+      <img src="img/isoquant.jpg" width="900" height="800" decoding="async" loading="lazy" alt="A 2D isoquant and isocost tangency chart that extrudes into a 3D Cobb–Douglas production mountain sliced horizontally at Q* = 60 in black pochè">
     </a><div class="card-tools"><button type="button" data-card-remix="economics/isoquant" data-card-grammar="machine">Remix</button><button type="button" data-card-embed="economics/isoquant">Embed</button><a href="isoquant/?present">Slides</a></div></div>
   </section>
   <h2 class="section">Trade and production</h2>
@@ -48,7 +51,7 @@
     <div class="card-slot"><a class="card" href="ppf/">
       <div class="no"><span>No. 04</span><span>machine</span></div>
       <h2>Why trade helps even when one side is better at everything</h2><i>opportunity cost, the PPF and comparative advantage</i>
-      <img src="img/ppf.jpg" alt="Two solo Production Possibility Frontiers linked to a kinked joint World PPF at (60 cloth, 100 grain) with post-trade consumption outside both solo frontiers">
+      <img src="img/ppf.jpg" width="900" height="800" decoding="async" loading="lazy" alt="Two solo Production Possibility Frontiers linked to a kinked joint World PPF at (60 cloth, 100 grain) with post-trade consumption outside both solo frontiers">
     </a><div class="card-tools"><button type="button" data-card-remix="economics/ppf" data-card-grammar="machine">Remix</button><button type="button" data-card-embed="economics/ppf">Embed</button><a href="ppf/?present">Slides</a></div></div>
   </section>
   <h2 class="section">Macroeconomics</h2>
@@ -56,9 +59,10 @@
     <div class="card-slot"><a class="card" href="multiplier/">
       <div class="no"><span>No. 05</span><span>machine</span></div>
       <h2>How ₹100 of spending becomes ₹400 of income</h2><i>re-spending rounds, savings leakages and the Keynesian Cross</i>
-      <img src="img/multiplier.jpg" alt="Geometric cascade of spending rounds ΔG·c^k beside a Keynesian Cross staircase converging to 4× total income at ₹400 Cr">
+      <img src="img/multiplier.jpg" width="900" height="800" decoding="async" loading="lazy" alt="Geometric cascade of spending rounds ΔG·c^k beside a Keynesian Cross staircase converging to 4× total income at ₹400 Cr">
     </a><div class="card-tools"><button type="button" data-card-remix="economics/multiplier" data-card-grammar="machine">Remix</button><button type="button" data-card-embed="economics/multiplier">Embed</button><a href="multiplier/?present">Slides</a></div></div>
   </section>
+  </main>
   <div class="shelf-toast" id="shelf-toast" role="status" aria-live="polite"></div>
   <script>
     document.addEventListener('click', async e => {

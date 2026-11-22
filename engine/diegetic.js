@@ -24,16 +24,24 @@ export function wireModeBar(barEl) {
     pill = document.createElement('span');
     pill.className = 'mode-pill';
     pill.setAttribute('aria-hidden', 'true');
-    pill.style.cssText = 'position:absolute;left:0;top:0;z-index:-1;pointer-events:none';
+    pill.style.cssText = 'position:absolute;inset:0;z-index:-1;pointer-events:none';
     barEl.prepend(pill);
   }
   const sync = () => {
     const btn = barEl.querySelector('button[aria-pressed="true"]');
     if (!btn) { pill.style.opacity = '0'; return; }
     pill.style.opacity = '';
-    pill.style.width = `${btn.offsetWidth}px`;
-    pill.style.height = `${btn.offsetHeight}px`;
-    pill.style.transform = `translate(${btn.offsetLeft}px, ${btn.offsetTop}px)`;
+    const bw = barEl.clientWidth;
+    const bh = barEl.clientHeight;
+    if (bw > 0 && bh > 0) {
+      const top = Math.max(0, btn.offsetTop);
+      const left = Math.max(0, btn.offsetLeft);
+      const right = Math.max(0, bw - (btn.offsetLeft + btn.offsetWidth));
+      const bottom = Math.max(0, bh - (btn.offsetTop + btn.offsetHeight));
+      pill.style.clipPath = `inset(${top}px ${right}px ${bottom}px ${left}px round 999px)`;
+    } else {
+      pill.style.clipPath = 'inset(0px round 999px)';
+    }
   };
   sync();
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(sync).observe(barEl);
@@ -598,6 +606,7 @@ export function bindCompareCurtain(rootEl, { onChange = null } = {}) {
   }
   const stage = rootEl.classList?.contains('cc-stage') ? rootEl : rootEl.querySelector?.('.cc-stage');
   const handle = stage?.querySelector?.('.cc-handle');
+  const beforeLayer = stage?.querySelector?.('.cc-before');
   if (!stage || !handle) return { setSplit() {}, getSplit: () => 0.5, destroy() {} };
 
   let split = clamp(parseFloat(stage.style.getPropertyValue('--cc-split')) || 0.5, 0, 1);
@@ -607,6 +616,7 @@ export function bindCompareCurtain(rootEl, { onChange = null } = {}) {
     split = clamp(Number(next), 0, 1);
     const pct = Math.round(split * 100);
     stage.style.setProperty('--cc-split', split.toFixed(4));
+    if (beforeLayer) beforeLayer.style.clipPath = `inset(0 ${((1 - split) * 100).toFixed(2)}% 0 0)`;
     handle.setAttribute('aria-valuenow', String(pct));
     handle.setAttribute('aria-valuetext', `${pct}%`);
     onChange?.(split);
@@ -1007,12 +1017,23 @@ export function showActionReceipt(anchorEl, {
 
   let timer = null;
   const clearTimer = () => { if (timer !== null) { clearTimeout(timer); timer = null; } };
-  const dismiss = () => { clearTimer(); el.remove(); };
   const armTimer = () => {
     clearTimer();
-    if (durationMs > 0) timer = setTimeout(dismiss, durationMs);
+    if (durationMs > 0 && !(typeof document !== 'undefined' && document.hidden)) {
+      timer = setTimeout(dismiss, durationMs);
+    }
   };
+  const onVisChange = () => {
+    if (typeof document !== 'undefined' && document.hidden) clearTimer();
+    else armTimer();
+  };
+  function dismiss() {
+    clearTimer();
+    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisChange);
+    el.remove();
+  }
   armTimer();
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisChange);
 
   el.addEventListener('pointerenter', clearTimer);
   el.addEventListener('pointerleave', armTimer);
@@ -1086,7 +1107,7 @@ export function mountSpaceDeck(containerEl, {
   const rowsMarkup = rows.map((r, ri) => {
     const colStyle = r.color ? `--sd-row-col:${esc(r.color)}` : '';
     const cardsHtml = (r.items || []).map((it, ci) => {
-      const thumb = it.img ? `<img class="sd-thumb" src="${esc(it.img)}" alt="" loading="lazy">` : '';
+      const thumb = it.img ? `<img class="sd-thumb" src="${esc(it.img)}" width="56" height="56" alt="" loading="lazy" decoding="async">` : '';
       return `<div class="sd-card" data-sd-row="${ri}" data-sd-col="${ci}" style="${colStyle}">` +
         thumb +
         `<div class="sd-card-meta"><span class="sd-card-k">${esc(it.kicker || r.label)}</span>` +
@@ -1177,6 +1198,7 @@ export function mountSpaceDeck(containerEl, {
 
   const onDown = e => {
     if (e.button !== undefined && e.button !== 0) return;
+    vp.classList.remove('is-key-nav');
     drag = {
       id: e.pointerId,
       x0: e.clientX,
@@ -1270,6 +1292,7 @@ export function mountSpaceDeck(containerEl, {
   }
 
   const onClick = e => {
+    vp.classList.remove('is-key-nav');
     const zBtn = e.target.closest?.('[data-sd-zoom-act]');
     if (zBtn && vp.contains(zBtn)) {
       setZoom(zoom + (zBtn.dataset.sdZoomAct === 'in' ? 0.12 : -0.12));
@@ -1291,10 +1314,10 @@ export function mountSpaceDeck(containerEl, {
     if (e.shiftKey && (e.code === 'Digit0' || e.key === ')')) { e.preventDefault(); setZoom(1.0); return; }
     if (e.shiftKey && (e.code === 'Digit1' || e.key === '!')) { e.preventDefault(); setZoom(0.72); return; }
     if (e.shiftKey && (e.code === 'Digit2' || e.key === '@')) { e.preventDefault(); setZoom(1.12); return; }
-    if (e.key === 'ArrowLeft') { e.preventDefault(); step(0, -1); }
-    else if (e.key === 'ArrowRight') { e.preventDefault(); step(0, 1); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); step(-1, 0); }
-    else if (e.key === 'ArrowDown') { e.preventDefault(); step(1, 0); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); vp.classList.add('is-key-nav'); step(0, -1); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); vp.classList.add('is-key-nav'); step(0, 1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); vp.classList.add('is-key-nav'); step(-1, 0); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); vp.classList.add('is-key-nav'); step(1, 0); }
     else if (e.key === 'Enter' || e.key === ' ') {
       const it = activeItem();
       if (!it) return;
@@ -1327,6 +1350,239 @@ export function mountSpaceDeck(containerEl, {
       vp.removeEventListener('click', onClick);
       vp.removeEventListener('keydown', onKey);
       vp.remove();
+    },
+  };
+}
+
+// ---------- 7. Tactile Controls: holdToConfirm, rollDigits, previewRail ----------
+export function holdToConfirm({
+  id = '',
+  label = 'Hold to confirm',
+  confirmedLabel = 'Confirmed',
+  holdMs = 700,
+  className = '',
+} = {}) {
+  const idAttr = id ? ` id="${esc(id)}"` : '';
+  const cls = className ? ` ${esc(className)}` : '';
+  const ms = Math.max(120, Math.round(Number(holdMs) || 700));
+  return `<button type="button" class="htc-btn${cls}"${idAttr} data-htc data-htc-ms="${ms}" data-htc-label="${esc(label)}" data-htc-done="${esc(confirmedLabel)}" aria-label="${esc(label)}">` +
+    `<span class="htc-fill" aria-hidden="true"></span>` +
+    `<span class="htc-label">${esc(label)}</span>` +
+    `</button>`;
+}
+
+export function bindHoldToConfirm(rootEl, { holdMs = null, onConfirm = null, onCancel = null } = {}) {
+  const btn = rootEl?.matches?.('[data-htc], .htc-btn') ? rootEl : rootEl?.querySelector?.('[data-htc], .htc-btn');
+  if (!btn || typeof document === 'undefined') {
+    return { reset() {}, isConfirmed: () => false, destroy() {} };
+  }
+  const durMs = Math.max(120, Math.round(Number(holdMs ?? btn.dataset?.htcMs) || 700));
+  const baseLabel = btn.dataset?.htcLabel || btn.querySelector('.htc-label')?.textContent || 'Hold to confirm';
+  const doneLabel = btn.dataset?.htcDone || 'Confirmed';
+  const lblEl = btn.querySelector('.htc-label');
+  let rafId = null;
+  let startTime = 0;
+  let confirmed = false;
+
+  const setProg = p => btn.style.setProperty('--htc-p', String(clamp(p, 0, 1).toFixed(4)));
+  const cancelLoop = () => {
+    if (rafId !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+  };
+  const reset = () => {
+    cancelLoop();
+    confirmed = false;
+    btn.classList.remove('is-confirmed');
+    setProg(0);
+    if (lblEl) lblEl.textContent = baseLabel;
+  };
+  const complete = () => {
+    cancelLoop();
+    confirmed = true;
+    setProg(1);
+    btn.classList.add('is-confirmed');
+    if (lblEl) lblEl.textContent = doneLabel;
+    onConfirm?.();
+  };
+  const beginHold = () => {
+    if (confirmed || rafId !== null) return;
+    startTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const tick = now => {
+      const p = (now - startTime) / durMs;
+      if (p >= 1) { complete(); return; }
+      setProg(p);
+      rafId = requestAnimationFrame(tick);
+    };
+    if (typeof requestAnimationFrame === 'function') rafId = requestAnimationFrame(tick);
+    else complete();
+  };
+  const abortHold = () => {
+    if (confirmed || rafId === null) return;
+    cancelLoop();
+    setProg(0);
+    onCancel?.();
+  };
+
+  const onKeyDown = e => {
+    if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); beginHold(); }
+  };
+  const onKeyUp = e => {
+    if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); abortHold(); }
+  };
+
+  btn.addEventListener('pointerdown', beginHold);
+  btn.addEventListener('pointerup', abortHold);
+  btn.addEventListener('pointerleave', abortHold);
+  btn.addEventListener('pointercancel', abortHold);
+  btn.addEventListener('blur', abortHold);
+  btn.addEventListener('keydown', onKeyDown);
+  btn.addEventListener('keyup', onKeyUp);
+
+  return {
+    reset,
+    isConfirmed: () => confirmed,
+    destroy() {
+      cancelLoop();
+      btn.removeEventListener('pointerdown', beginHold);
+      btn.removeEventListener('pointerup', abortHold);
+      btn.removeEventListener('pointerleave', abortHold);
+      btn.removeEventListener('pointercancel', abortHold);
+      btn.removeEventListener('blur', abortHold);
+      btn.removeEventListener('keydown', onKeyDown);
+      btn.removeEventListener('keyup', onKeyUp);
+    },
+  };
+}
+
+function buildDigitCols(str) {
+  const stack = '0123456789'.split('').map(n => `<span class="rd-digit">${n}</span>`).join('');
+  return [...str].map(ch => {
+    if (ch >= '0' && ch <= '9') {
+      return `<span class="rd-col" aria-hidden="true"><span class="rd-strip" style="--rd-d:${ch}">${stack}</span></span>`;
+    }
+    return `<span class="rd-sep" aria-hidden="true">${esc(ch)}</span>`;
+  }).join('');
+}
+
+function formatRollString(value, { decimals = 0, pad = 0, unit = '' } = {}) {
+  const numVal = Number(value);
+  const fixed = Number.isFinite(numVal) ? numVal.toFixed(decimals) : '0';
+  const [intPart, fracPart] = fixed.split('.');
+  const sign = intPart.startsWith('-') ? '-' : '';
+  const absInt = (sign ? intPart.slice(1) : intPart).padStart(pad, '0');
+  return `${sign}${absInt}${fracPart !== undefined ? `.${fracPart}` : ''}${unit ? ` ${unit}` : ''}`;
+}
+
+export function rollDigits(value = 0, {
+  decimals = 0,
+  pad = 2,
+  unit = '',
+  label = 'Value',
+  id = '',
+} = {}) {
+  const formatted = formatRollString(value, { decimals, pad, unit });
+  const idAttr = id ? ` id="${esc(id)}"` : '';
+  return `<span class="rd-wrap"${idAttr} role="status" aria-live="polite" data-rd-decimals="${decimals}" data-rd-pad="${pad}" data-rd-unit="${esc(unit)}" data-rd-label="${esc(label)}" aria-label="${esc(label)}: ${esc(formatted)}">` +
+    `<span class="rd-sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">${esc(formatted)}</span>` +
+    `${buildDigitCols(formatted)}</span>`;
+}
+
+export function updateRollDigits(rootEl, nextValue, opts = {}) {
+  if (!rootEl) return '';
+  const wrap = rootEl.classList?.contains('rd-wrap') ? rootEl : rootEl.querySelector?.('.rd-wrap');
+  if (!wrap) return '';
+  const decimals = opts.decimals ?? (Number(wrap.dataset?.rdDecimals) || 0);
+  const pad = opts.pad ?? (Number(wrap.dataset?.rdPad) || 0);
+  const unit = opts.unit ?? (wrap.dataset?.rdUnit || '');
+  const label = opts.label ?? (wrap.dataset?.rdLabel || 'Value');
+  const formatted = formatRollString(nextValue, { decimals, pad, unit });
+  const digits = [...formatted].filter(c => c >= '0' && c <= '9');
+  const strips = [...wrap.querySelectorAll('.rd-strip')];
+  wrap.setAttribute('aria-label', `${label}: ${formatted}`);
+  const sr = wrap.querySelector('.rd-sr');
+  if (sr) sr.textContent = formatted;
+  if (strips.length === digits.length && wrap.querySelectorAll('.rd-sep').length === [...formatted].filter(c => c < '0' || c > '9').length) {
+    strips.forEach((st, i) => st.style.setProperty('--rd-d', digits[i]));
+  } else {
+    const keepSr = sr ? sr.outerHTML : '';
+    wrap.innerHTML = `${keepSr}${buildDigitCols(formatted)}`;
+  }
+  return formatted;
+}
+
+export function previewRail(items = [], {
+  initial = 0,
+  label = 'Preview frames',
+  id = '',
+} = {}) {
+  const list = Array.isArray(items) && items.length ? items : [{ id: 'item-0', label: 'Frame 1', title: 'Frame 1', bodyHtml: '<p>Empty frame</p>' }];
+  const curIdx = clamp(Math.round(Number(initial) || 0), 0, list.length - 1);
+  const active = list[curIdx];
+  const idAttr = id ? ` id="${esc(id)}"` : '';
+  const tabs = list.map((it, i) => (
+    `<button type="button" class="prail-thumb" role="tab" data-prail-idx="${i}" aria-selected="${i === curIdx}">${esc(it.label || it.title || `Item ${i + 1}`)}</button>`
+  )).join('');
+  return `<div class="prail-wrap"${idAttr} data-prail-index="${curIdx}">` +
+    `<div class="prail-main" role="tabpanel" aria-live="polite">` +
+    (active.title ? `<strong>${esc(active.title)}</strong>` : '') +
+    `${active.bodyHtml || `<p>${esc(active.summary || '')}</p>`}` +
+    `</div>` +
+    `<div class="prail-thumbs" role="tablist" aria-label="${esc(label)}">${tabs}</div>` +
+    `</div>`;
+}
+
+export function bindPreviewRail(rootEl, { items = [], onSelect = null } = {}) {
+  const wrap = rootEl?.classList?.contains('prail-wrap') ? rootEl : rootEl?.querySelector?.('.prail-wrap');
+  if (!wrap || typeof document === 'undefined') {
+    return { select() {}, getIndex: () => 0, destroy() {} };
+  }
+  const mainEl = wrap.querySelector('.prail-main');
+  const tabs = () => [...wrap.querySelectorAll('.prail-thumb[data-prail-idx]')];
+  let cur = Math.max(0, Math.min(Math.max(0, tabs().length - 1), Number(wrap.dataset?.prailIndex) || 0));
+
+  const select = idx => {
+    const listTabs = tabs();
+    if (!listTabs.length) return;
+    cur = clamp(Math.round(Number(idx) || 0), 0, listTabs.length - 1);
+    wrap.dataset.prailIndex = String(cur);
+    listTabs.forEach((b, i) => b.setAttribute('aria-selected', String(i === cur)));
+    const item = items[cur] || null;
+    if (mainEl && item) {
+      mainEl.innerHTML = `${item.title ? `<strong>${esc(item.title)}</strong>` : ''}${item.bodyHtml || `<p>${esc(item.summary || '')}</p>`}`;
+    }
+    onSelect?.(cur, item);
+  };
+
+  const onClick = e => {
+    const btn = e.target?.closest?.('[data-prail-idx]');
+    if (btn && wrap.contains(btn)) select(Number(btn.dataset.prailIdx));
+  };
+  const onKey = e => {
+    const btn = e.target?.closest?.('[data-prail-idx]');
+    if (!btn || !wrap.contains(btn)) return;
+    const listTabs = tabs();
+    let next = -1;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (cur + 1) % listTabs.length;
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (cur - 1 + listTabs.length) % listTabs.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = listTabs.length - 1;
+    if (next >= 0) {
+      e.preventDefault();
+      select(next);
+      listTabs[next]?.focus();
+    }
+  };
+
+  wrap.addEventListener('click', onClick);
+  wrap.addEventListener('keydown', onKey);
+  return {
+    select,
+    getIndex: () => cur,
+    destroy() {
+      wrap.removeEventListener('click', onClick);
+      wrap.removeEventListener('keydown', onKey);
     },
   };
 }

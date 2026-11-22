@@ -2,8 +2,13 @@
 @import url("comic.css");
 @property --left-stack { syntax: '<number>'; inherits: false; initial-value: 0; }
 @property --right-stack { syntax: '<number>'; inherits: false; initial-value: 0; }
+@property --dwell { syntax: '<number>'; inherits: false; initial-value: 0; }
+@property --shade-u { syntax: '<number>'; inherits: false; initial-value: 0; }
 /* The open book. The document scrolls; the book stays put and turns its pages. */
 .book-body { overflow-x: hidden; }
+@media (pointer: fine) {
+  html:has(.book-body) { overscroll-behavior: none; }
+}
 .scroll-space { width: 1px; }
 
 .topbar {
@@ -12,10 +17,20 @@
   font: 500 12px/1 var(--mono); letter-spacing: .06em; color: var(--muted);
 }
 .brand { font: 500 19px/1 var(--serif); letter-spacing: 0; color: var(--strong); text-decoration: none; }
-.crumb { text-transform: uppercase; position: relative; top: 2.5px; }   /* on the title's baseline: centring their boxes left it high */
+.crumb { text-transform: uppercase; }
 .dots { margin-left: auto; display: flex; gap: 8px; }
 .dots button {
   position: relative; width: 22px; height: 22px; border: 0; background: none; padding: 0; cursor: pointer; display: grid; place-items: center;
+}
+.dots button .dot-tip {
+  display: none; position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+  padding: 4px 8px; border-radius: 6px; white-space: nowrap; pointer-events: none; z-index: 12;
+  background: var(--strong); color: var(--card); font: 500 11px/1.2 var(--mono);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+}
+.dots button:focus-visible .dot-tip { display: block; }
+@media (hover: hover) and (pointer: fine) {
+  .dots button:hover .dot-tip { display: block; }
 }
 .dots button + button::before {
   content: ''; position: absolute; right: 50%; top: 50%; width: calc(100% + 8px); height: 0;
@@ -28,7 +43,7 @@
 
 .book {
   position: fixed; left: 50%; top: calc(50% + 18px); transform: translate(-50%, -50%);
-  width: min(1440px, 96vw); height: min(880px, calc(100vh - 100px));
+  width: min(1440px, 96vw); height: min(880px, calc(100vh - 100px)); height: min(880px, calc(100dvh - 100px));
   display: grid; grid-template-columns: minmax(360px, 0.82fr) 1.18fr;
   perspective: 2600px;
 }
@@ -57,7 +72,7 @@
 /* ---- left page: the text ---- */
 .sheet { max-width: 520px; }
 .kicker { font: 500 12px/1 var(--mono); letter-spacing: .12em; color: var(--muted); text-transform: uppercase; }
-.sheet h1, .plate h1 { font: 400 clamp(40px, 4.2vw, 62px)/1 var(--serif); color: var(--strong); margin: 18px 0 6px; letter-spacing: -.01em; }
+.sheet h1, .plate h1 { font: 400 clamp(40px, 4.2vw, 62px)/1 var(--serif); color: var(--strong); margin: 18px 0 6px; letter-spacing: -.01em; text-wrap: balance; }
 .sheet .sub, .plate .sub { font: italic 400 clamp(20px, 1.8vw, 26px)/1.2 var(--serif); color: var(--muted); margin-bottom: 26px; }
 .sheet p, .plate p { margin: 0 0 14px; max-width: 62ch; }
 .sheet p.lede { font: 400 19px/1.45 var(--serif); color: var(--strong); }
@@ -71,19 +86,19 @@
 .chart .frame { fill: none; stroke: var(--faint); stroke-width: 1; }
 .chart .grid { stroke: var(--faint); stroke-width: .6; stroke-dasharray: 2 3; }
 .chart .zero { stroke: var(--lo); stroke-width: .8; }
-.chart .area { fill: #ecece8; stroke: none; }
+.chart .area { fill: var(--surface-area, #ecece8); stroke: none; }
 .chart .curve { fill: none; stroke: var(--hi); stroke-width: 1.6; }
 .chart .total { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
 .chart .trend { fill: none; stroke: var(--hi); stroke-width: 1; stroke-dasharray: 3 3; }
-.chart .bar { fill: #ecece8; stroke: var(--mid); stroke-width: .8; }
+.chart .bar { fill: var(--surface-area, #ecece8); stroke: var(--mid); stroke-width: .8; }
 .chart .mask { fill: var(--card); }
 .chart .mark { fill: var(--hi); }
 .chart .cursor { fill: var(--lit); stroke: var(--card); stroke-width: 2; }
 .chart .tangent { stroke: var(--green-ink, #236b43); stroke-width: 1.5; stroke-dasharray: 3 2; }
 .chart .live-path { stroke: var(--red-ink, #b8343a); stroke-width: 1.8; }
-.chart .wf-total { fill: #ecece8; stroke: var(--hi); stroke-width: 1; }
-.chart .wf-up { fill: #eef7f1; stroke: var(--green-ink); stroke-width: 1; }
-.chart .wf-down { fill: #fcefef; stroke: var(--red-ink); stroke-width: 1; }
+.chart .wf-total { fill: var(--surface-area, #ecece8); stroke: var(--hi); stroke-width: 1; }
+.chart .wf-up { fill: var(--right-bg, #eef7f1); stroke: var(--green-ink); stroke-width: 1; }
+.chart .wf-down { fill: var(--wrong-bg, #fcefef); stroke: var(--red-ink); stroke-width: 1; }
 .chart .wf-carry { stroke: var(--mid); stroke-width: .9; stroke-dasharray: 3 2; }
 .chart .sk-node { fill: var(--hi); }
 .chart .sk-node.focal { fill: var(--red-ink); }
@@ -102,8 +117,14 @@
 }
 
 /* ---- plate: a part taken apart ---- */
-.plate { position: absolute; inset: 0; background: var(--card); padding: 54px 56px 64px; overflow: auto; animation: plateIn .45s cubic-bezier(.16,1,.3,1); }
-@keyframes plateIn { from { opacity: 0; transform: translateY(10px); } }
+.plate { position: absolute; inset: 0; background: var(--card); padding: 54px 56px 64px; overflow: auto; overscroll-behavior: contain; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.render) .plate {
+    transition: opacity var(--atlas-dur-panel, 320ms) var(--atlas-ease, cubic-bezier(.16,1,.3,1)),
+                transform var(--atlas-dur-panel, 320ms) var(--atlas-ease, cubic-bezier(.16,1,.3,1));
+    @starting-style { opacity: 0; transform: translateY(10px); }
+  }
+}
 .plate .close {
   position: absolute; top: 46px; right: 44px; border: 1px solid var(--faint); background: var(--card); color: var(--hi);
   font: 500 12px var(--mono); letter-spacing: .06em; padding: 8px 12px; border-radius: 999px; cursor: pointer;
@@ -115,10 +136,10 @@
   padding: 7px 10px; border-radius: 6px; font: 15px var(--sans); color: var(--text);
 }
 .parts button span { font: 12px var(--mono); color: var(--muted); }
-.parts button:focus-visible { background: #f0f0ec; color: var(--strong); }
+.parts button:focus-visible { background: var(--surface-hover, #f0f0ec); color: var(--strong); }
 @media (hover: hover) and (pointer: fine) {
   .plate .close:hover { border-color: var(--mid); }
-  .parts button:hover { background: #f0f0ec; color: var(--strong); }
+  .parts button:hover { background: var(--surface-hover, #f0f0ec); color: var(--strong); }
 }
 
 /* ---- right page: the figure card ---- */
@@ -150,7 +171,7 @@
 
 /* ---- small screens: figure on top, text underneath, no leaf ---- */
 @media (max-width: 900px) {
-  .book { grid-template-columns: 1fr; grid-template-rows: 52% 48%; width: calc(100vw - 24px); height: calc(100vh - 76px); top: calc(50% + 22px); }
+  .book { grid-template-columns: 1fr; grid-template-rows: 52% 48%; width: calc(100vw - 24px); height: calc(100vh - 76px); height: calc(100dvh - 76px); top: calc(50% + 22px); }
   .page.right { grid-row: 1; border-radius: 14px 14px 3px 3px; }
   .page.left { grid-row: 2; border-radius: 3px 3px 14px 14px; padding: 22px 20px 44px; overflow: auto; }
   .plate { padding: 22px 20px 44px; }
@@ -232,9 +253,9 @@
 }
 .choices button:disabled { cursor: default; }
 .choices .letter { font: 500 12px var(--mono); color: var(--muted); }
-.choices button.right { border-color: var(--green-ink); background: #eef7f1; color: var(--strong); }
+.choices button.right { border-color: var(--green-ink); background: var(--right-bg, #eef7f1); color: var(--strong); }
 .choices button.right .letter { color: var(--green-ink); }
-.choices button.wrong { border-color: var(--red-ink); background: #fcefef; }
+.choices button.wrong { border-color: var(--red-ink); background: var(--wrong-bg, #fcefef); }
 .choices button.wrong .letter { color: var(--red-ink); }
 .practice .reveal {
   margin-top: 6px; border: 1px solid var(--faint); background: var(--card); color: var(--hi); cursor: pointer;
@@ -247,12 +268,12 @@
 .numrow, .targetrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 6px; }
 .numin { width: 130px; padding: 7px 10px; border: 1px solid var(--faint); border-radius: 8px; background: var(--card); font: 500 13px var(--mono); color: var(--strong); }
 @media (pointer: coarse) { .numin { font-size: 16px; } }
-.numin.right { border-color: var(--green-ink); background: #eef7f1; }
-.numin.wrong { border-color: var(--red-ink); background: #fcefef; }
+.numin.right { border-color: var(--green-ink); background: var(--right-bg, #eef7f1); }
+.numin.wrong { border-color: var(--red-ink); background: var(--wrong-bg, #fcefef); }
 .numunit { font: 12px var(--mono); color: var(--muted); }
 .numcheck, .targetcheck { border: 1px solid var(--faint); background: var(--card); color: var(--hi); cursor: pointer; font: 500 12px var(--mono); letter-spacing: .04em; padding: 7px 12px; border-radius: 999px; transition: scale 120ms var(--ease-out), border-color 150ms; }
-.targetcheck.right { border-color: var(--green-ink); background: #eef7f1; color: var(--green-ink); }
-.targetcheck.wrong { border-color: var(--red-ink); background: #fcefef; color: var(--red-ink); }
+.targetcheck.right { border-color: var(--green-ink); background: var(--right-bg, #eef7f1); color: var(--green-ink); }
+.targetcheck.wrong { border-color: var(--red-ink); background: var(--wrong-bg, #fcefef); color: var(--red-ink); }
 .numstatus, .targetstatus { font: 12px var(--mono); color: var(--muted); }
 .numstatus.right, .targetstatus.right { color: var(--green-ink); font-weight: 500; }
 .numstatus.wrong, .targetstatus.wrong { color: var(--red-ink); }
@@ -368,9 +389,12 @@ html[data-quirk="wild"] .practice .reveal {
   .sheet p, .plate p { font-size: 16px; line-height: 1.6; }
 }
 @media (max-width: 400px) {
-  .topbar { gap: 8px; padding-left: 16px; padding-right: 16px; }
-  .brand { font-size: 17px; }
-  .pager button { width: 26px; }
+  .topbar { gap: 6px; padding-left: 12px; padding-right: 12px; }
+  .brand { font-size: 16.5px; }
+  .pager { gap: 2px; }
+  .pager button { width: 24px; }
+  .pager-jump-wrap { padding: 0 2px; }
+  .eqlink { font-size: 11px; letter-spacing: .04em; }
   .gh { display: none; }   /* room for Play; the contents page still links the repo */
 }
 @media (max-width: 340px) {

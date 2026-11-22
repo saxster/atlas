@@ -14,7 +14,8 @@ function headlessBookIndexHtml(title = 'Atlas Chapter') {
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f2f2ef">
 <title>${title}</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/engine/atlas.css">

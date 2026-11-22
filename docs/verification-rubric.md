@@ -33,3 +33,12 @@ For non-trivial 2D plates and responsive compact variants:
 2. Render PNG proofs in both paper light and blueprint dark themes before selection:
    - `npx atlas svg-render <candidate.svg> --out <preview.png> --theme both`
 3. Inspect the light/dark PNG pair and any compact (`<= 400px` / `draftCompactSvg`) view side-by-side to verify stroke separation, label clearance, legibility (`>= 4.5:1` WCAG AA contrast), zero stroke clipping, and zero obscured geometry before final delivery (`npx atlas export-svg` + `npx atlas critic`).
+
+## 5. UI Craft, Optical Alignment, Performance Budgets & Anti-Slop Gates
+
+For all interactive figure pages, shelves, and UI showcases:
+
+1. **Static Craft & Motion Hygiene (`npx atlas ui-lint`):** Zero `transition: all`, zero layout-property transitions (`width`/`height`/`max-width`), hover rules gated by `@media (hover: hover) and (pointer: fine)`, paired `:focus-visible` rings when suppressing default outlines, `@starting-style` / transform-only animations under `prefers-reduced-motion`, `100dvh`/`100svh` viewport pairing, `viewport-fit=cover`, explicit `<img>` dimensions, and zero emoji/arrow chrome slop.
+2. **Optical Ink-Edge Alignment (`npx atlas gridlines` / `?inspect` Guides):** Align controls by optical ink bounds (`engine/gridlines-probe.js`), not raw padded box edges; resolve drifty columns/baselines within `<= 3px`.
+3. **Touch Ergonomics & 320px Safety (`npx atlas critic --tap --narrow`):** Maintain `>= 44px` hit areas when adjacent interactive controls sit `< 8px` apart, and verify zero horizontal overflow or header collisions at `320×568`.
+4. **Budgeted Perf & Finish Gate (`npx atlas perf`, `npx atlas gate --finish`):** Enforce median-of-3 layout stability (`CLS <= 0.08`, zero unexpected layout shifts) alongside FCP/long-task/FPS budgets (CPU-guarded above `0.50` host load), valid time-bounded `.atlas/waivers.json` entries, and stress verification across `?stress=worst|empty|single|rtl`.

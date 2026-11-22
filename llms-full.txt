@@ -33,7 +33,8 @@ npx atlas check examples/<subject>/<id>
 
 ## CLI & MCP Tooling
 
-- `npx atlas mcp`: local stdio MCP server exposing `atlas_boot`, `atlas_voices`, `atlas_list_examples`, `atlas_search_concepts`, `atlas_check`, `atlas_gate`, `atlas_svg_lint`, `atlas_critic`, and `atlas_stills`.
+- `npx atlas mcp`: local stdio MCP server exposing `atlas_boot`, `atlas_voices`, `atlas_list_examples`, `atlas_search_concepts`, `atlas_check`, `atlas_gate`, `atlas_svg_lint`, `atlas_critic`, `atlas_stills`, `atlas_corpus_stats`, `atlas_ui_lint`, and `atlas://catalog.json`.
+- `npx atlas gridlines`, `npx atlas ui-lint`, `npx atlas perf`, `npx atlas gate --finish`, `npx atlas boot --deal`: optical alignment probes, static UI/anti-slop linting, median-of-3 perf budgets, bounded finish gates, and least-recently-used voice dealing.
 - `npx atlas takes <figure>` & `npx atlas slides <figure> --pdf deck.pdf`: synchronized 3-take exploration boards and 16:9 presentation slide PDFs.
 - URL modes on any figure: `?voice=<id>`, `?present`, `?inspect`, `?reviewData=<base64url>`, `?embed`, `?calm`, `?render`.
 
@@ -46,9 +47,9 @@ npx atlas check examples/<subject>/<id>
 - **Atlas of Mathematics** (`examples/maths/` · `examples/maths/overview.md`): 8 figures/chapters — trigonometry, calculus, linear algebra, differential equations and Fourier series
 - **Atlas of Physics** (`examples/physics/` · `examples/physics/overview.md`): 18 figures/chapters —
 - **Atlas of Statistics** (`examples/statistics/` · `examples/statistics/overview.md`): 5 figures/chapters — probability, sampling and inference
-- **Corner Atelier** (`examples/ink-ui/`): 24 live 2.5D ink widgets, Theme Studio, Voice Gallery, State Matrix, Floating Dock, Split Compare, Span Timeline, Orbs & Space Deck.
+- **Corner Atelier** (`examples/ink-ui/`): 24 live 2.5D ink widgets, Theme Studio, Voice Gallery, State Matrix, Floating Dock, Split Compare, Span Timeline, Orbs & Space Deck, plus UI Craft & Stress Lab.
 - **Concepts & Threads** (`examples/concepts/`): cross-subject concept ledger & spatial thread board.
-- **Full Catalog** (`examples/catalog.md`): machine-readable table of all subjects, grammars, and URLs.
+- **Full Catalog & Discovery**: `examples/catalog.md`, `catalog.json`, and `.well-known/skills/index.json`.
 
 ## Docs
 
@@ -289,11 +290,14 @@ Run from the repo that holds the figures; a figure is its folder, relative to he
 | Command | Does |
 |---|---|
 | `npx atlas new <subject>/<id> --grammar book\|machine\|explorer\|sandbox\|teardown\|blueprint` | copies a working minimal example to start from |
-| `npx atlas boot [<grammar\|kit\|voice\|task>] [--list] [--json]` | assembles a boot package (contract, voice guide, verified exports, working minimal skeleton) |
+| `npx atlas boot [<grammar\|kit\|voice\|task>] [--intent polish\|distill\|audit] [--deal] [--register 1..5] [--history <json>] [--list] [--json]` | assembles a boot package, playbook, or LRU Creator Voice |
 | `npx atlas check [dir]` | audits `model.js` purity and runs every `checks.mjs` under the folder |
-| `npx atlas gate [<file>] [--transcript <jsonl>]` | verifies the Model-First & Read-Before-Write gate (CLI or `PreToolUse` stdin hook) |
+| `npx atlas gate [<file\|dir>] [--transcript <jsonl>] [--finish] [--hook] [--done] [--round <n>] [--max-rounds 3] [--waivers <json>] [--evidence <json>]` | verifies Model-First / Read-Before-Write & bounded finish gates |
 | `npx atlas stills <out> <figure…>` | a still of every page or step, at 1440×900 and 390×844 |
-| `npx atlas critic <figure…> [--intersections]` | frames that jump, labels that overlap or hide, 3D framing/occlusion/mesh clashes, and staged SVG/page clipping |
+| `npx atlas critic <figure…> [--intersections] [--gridlines] [--tap] [--narrow] [--pins <out.json>]` | frames that jump, labels that overlap or hide, 3D framing/occlusion/mesh clashes, optical alignment & SVG/viewport/tap audits |
+| `npx atlas gridlines [<target…>] [--tol <px>] [--strict] [--pins <out.json>] [--json]` | optical ink-edge alignment probe (`engine/gridlines-probe.js`, `cli/gridlines.mjs`) |
+| `npx atlas ui-lint [<path…>] [--strict] [--json]` | 10-rule zero-dep static UI craft, motion perf, a11y & anti-slop linter (`cli/ui-lint.mjs`) |
+| `npx atlas perf [<target…>] [--budgets <json>] [--runs 3] [--json]` | budgeted median-of-3 FCP, CLS, long-task, FPS & script-byte gate with CPU load guard (`cli/perf.mjs`) |
 | `npx atlas record <figure> [--size 1920x1080] [--fps 60] [--samples 1] [--shutter 0.5] [--loop] [--silent]` | an MP4 drawn frame by frame (BT.709, QA-gated) with a soundtrack at −14 LUFS (needs ffmpeg) |
 | `npx atlas svg-lint <file…> [--strict-draft] [--compact] [--json]` | validates SVG XML/IDs, stroked or upside-down text, compact strokes, and Plotter strict rules |
 | `npx atlas export-svg <in.svg> [--out <out.svg>] [--theme light\|dark\|atelier] [--id-prefix <p>]` | resolves `var(--...)` / `currentColor` tokens, sanitizes unsafe elements/styles, and normalizes ARIA |
@@ -303,21 +307,28 @@ The browser commands need Chrome; set `CHROME` if it isn't at the usual place.
 
 ## Tools in this repo
 
-`npm run check` runs every model's checks, the link checks, `tools/build-standard.mjs --check`, and `tools/style.mjs`. `npm run test:browser` drives the grammars in Chrome.
-`tools/stills.mjs`, `tools/jumps.mjs`, `tools/labels.mjs`, `tools/scene.mjs` and `tools/clip.mjs` are the visual and geometric critics. `tools/record.mjs` makes a
-1080p60 MP4 with a soundtrack. `tools/figma-bridge.mjs` (`tokens`, `voices`, `audit`, `bundle`, `export-svg`) bridges multi-mode palettes, Creator Voices, sanitized SVGs, and self-contained Code Layer bundles with the Figma MCP server (`docs/figma-mcp-workflow.md`). `engine/draft_kit.js` (`draft_standard.json` + `tools/build-standard.mjs`) powers pure 2D orthographic construction plates. `engine/voices.js` (`engine/voices.json` + `tools/build-voices.mjs`), `engine/review.js`, `engine/present.js`, and `engine/takes.js` power single-source Creator Voices, spatial critique pins (`?inspect` / `?reviewData=`), live 16:9 lecture slides (`?present` / `cli/slides.mjs`), and synchronized 3-take boards (`cli/takes.mjs`). `cli/mcp.mjs` (`npx atlas mcp`) exposes the agent-native stdio MCP server. `engine/iso_kit.js` (`isoSvg`, `inkFilterDefs`, 2.5D keylined primitives), `engine/diegetic.js` (`renderControl`, `bindControls`, `mountControlModeBar`, `createAutoplayDirector`, `mountSpaceDeck`), `engine/chart.js` (`computeBarDelta`, `isoStackChart`, `updateIsoStackChart`), and `engine/theme.js` (`ACCENT_SWATCHES`, `deriveAccentTokens`, `applyAccentTokens`, `applyVoice`, `mountVoiceBar`, `mountSwatchBar`, `buildThemeCssSnippet`, `mountThemeStudio`) power diegetic hand-inked 2.5D controls, the live Token Studio, and `examples/ink-ui/` (`tools/bundle-ink-demo.mjs` writes the standalone `examples/ink-ui/atelier-ink-ui.html` bundle). `evals/run.sh` and `evals/validate.mjs` run isolated cold-run skill checks. `CLAUDE.md` and `docs/decisions.md` describe each.
+`npm run check` runs every model's checks, the link checks, `tools/build-standard.mjs --check`, `tools/ui-lint.mjs` (inside `tools/style.mjs`), and site manifest checks. `npm run test:browser` drives all grammars, controls, ink-ui, craft/stress lab (`tools/uicrafttest.mjs`), and critics in Chrome.
+`tools/stills.mjs`, `tools/jumps.mjs`, `tools/labels.mjs`, `tools/scene.mjs`, `tools/clip.mjs` and `tools/gridlines.mjs` are the visual and geometric critics. `tools/record.mjs` makes a
+1080p60 MP4 with a soundtrack. `tools/figma-bridge.mjs` (`tokens`, `voices`, `audit`, `bundle`, `export-svg`) bridges multi-mode palettes, Creator Voices, sanitized SVGs, and self-contained Code Layer bundles with the Figma MCP server (`docs/figma-mcp-workflow.md`). `engine/draft_kit.js` (`draft_standard.json` + `tools/build-standard.mjs`) powers pure 2D orthographic construction plates. `engine/voices.js` (`engine/voices.json` + `tools/build-voices.mjs`), `engine/review.js`, `engine/gridlines-probe.js`, `engine/present.js`, and `engine/takes.js` power single-source Creator Voices, spatial critique pins + Guides (`?inspect` / `?reviewData=`), live 16:9 lecture slides (`?present` / `cli/slides.mjs`), and synchronized 3-take boards (`cli/takes.mjs`). `cli/mcp.mjs` (`npx atlas mcp`) exposes the agent-native stdio MCP server. `engine/iso_kit.js`, `engine/diegetic.js` (`renderControl`, `bindControls`, `mountControlModeBar`, `createAutoplayDirector`, `mountSpaceDeck`, `holdToConfirm`, `rollDigits`, `previewRail`), `engine/chart.js` (`computeBarDelta`, `isoStackChart`, `slopeChart`, `waffleChart`, `brushChart`), `engine/motion.js` (`SPRING_PRESETS`, `springFromDurationBounce`), and `engine/theme.js` (`ACCENT_SWATCHES`, `deriveAccentTokens`, `applyAccentTokens`, `applyVoice`, `transitionVoice`, `mountVoiceBar`, `mountSwatchBar`, `buildThemeCssSnippet`, `mountThemeStudio`) power diegetic controls, STEM comparison charts, the live Token Studio, and `examples/ink-ui/` (`tools/bundle-ink-demo.mjs` writes `examples/ink-ui/atelier-ink-ui.html`). `evals/run.sh` and `evals/validate.mjs` run isolated cold-run skill checks. `CLAUDE.md`, `docs/decisions.md`, and `docs/ui-craft-design-ideas.md` describe each.
 
 ## Creator Voices, Review Pins, Presentation & Takes (`voices.js`, `theme.js`, `review.js`, `present.js`, `takes.js`)
 - `engine/voices.js` (generated from `engine/voices.json` by `tools/build-voices.mjs`): `DEFAULT_VOICE`, `VOICE_IDS`, `VOICE_ALIASES`, `VOICES`, `resolveVoice(input)`, `listVoices()`.
-- `engine/theme.js`: `applyVoice(voiceOrId, opts)` applies neutral/accent/typography/radius tokens cleanly without importing `three`; `mountVoiceBar(container, opts)` renders an accessible Creator Voice switcher pill bar (`engine/stage.js` also wires `?voice=`, `setVoice`, `getCameraPose`, `setCameraAdjust`, and `sync=takes` `postMessage`).
-- `engine/review.js`: `PIN_SOURCES`, `PIN_SEVERITIES`, `createReviewPin(input)`, `encodeReviewPins(pins)`, `decodeReviewPins(encoded)`, `formatInspectPacket(data)`, `formatCameraPatch(cam, opts)`, `mountStageOverlay(getStage, hostEl, opts)` (`Interact | Inspect | Tune | Pins` toolbar on `?inspect`, `?review`, `?reviewData=`; hidden on `?render` / `?embed`). `cli/labels.mjs`, `cli/scene.mjs`, `cli/clip.mjs`, `cli/visual-learner.mjs`, and `bin/atlas.mjs` (`critic --pins`) emit compatible spatial pins JSON.
+- `engine/theme.js`: `applyVoice(voiceOrId, opts)` syncs neutral/accent/typography/radius tokens plus `color-scheme` and `<meta name="theme-color">`, `transitionVoice(el, voiceOrId, opts)` wraps `startViewTransition` safely when unreduced, and `mountVoiceBar(container, opts)` renders an accessible Creator Voice switcher pill bar (`engine/stage.js` also wires `?voice=`, `setVoice`, `getCameraPose`, `setCameraAdjust`, and `sync=takes` `postMessage`).
+- `engine/review.js` & `engine/gridlines-probe.js`: `PIN_SOURCES`, `PIN_SEVERITIES`, `createReviewPin(input)`, `encodeReviewPins(pins)`, `decodeReviewPins(encoded)`, `formatInspectPacket(data)`, `formatCameraPatch(cam, opts)`, `mountStageOverlay(getStage, hostEl, opts)` (`Interact | Inspect | Tune | Pins` toolbar on `?inspect`, `?review`, `?reviewData=`, with optical **Guides** toggle backed by `measureGridlines` / `clearGridlines`; hidden on `?render` / `?embed`). `cli/labels.mjs`, `cli/scene.mjs`, `cli/clip.mjs`, `cli/gridlines.mjs`, `cli/visual-learner.mjs`, and `bin/atlas.mjs` (`critic --pins`) emit compatible spatial pins JSON.
 - `engine/present.js`: `buildSlideMeta(opts)` (pure) and `mountPresentMode(opts)` power `?present` / `Shift+P` 16:9 lecture navigation, `N` speaker notes, `B` blank screen, and `Escape` exit (no-op under `?render`); all four figure runners also support full-bleed `?embed`.
 - `engine/takes.js` & `cli/takes.mjs`: `buildTakesSpec(opts)` and `mountTakesBoard(containerEl, opts)` power synchronized 3-variant `?embed` boards (`cli/takes.mjs`: `buildTakesHtml`, `writeTakesBoard`).
 
-## CLI Workflows (`takes`, `slides`, `mcp`)
+## CLI Workflows (`takes`, `slides`, `mcp`, `ui-lint`, `gridlines`, `perf`)
 - `npx atlas takes <figure> [--voices a,b,c | --compare fig1,fig2] [--out takes.html]` — generates a self-contained 3-Take comparison board with synced orbit and `Pick` selection receipt (`cli/takes.mjs`).
 - `npx atlas slides <figure> [--out dir] [--pdf out.pdf]` — captures headless 16:9 PNG slides across every page/step and optionally exports a combined PDF via Puppeteer (`cli/slides.mjs`).
-- `npx atlas mcp` — starts the zero-dependency stdio JSON-RPC 2.0 MCP server (`cli/mcp.mjs`, tools `atlas_boot`, `atlas_voices`, `atlas_list_examples`, `atlas_search_concepts`, `atlas_check`, `atlas_gate`, `atlas_svg_lint`, `atlas_critic`, `atlas_stills` plus `atlas://*` resources).
+- `npx atlas mcp` — starts the zero-dependency stdio JSON-RPC 2.0 MCP server (`cli/mcp.mjs`, exposing `atlas_boot`, `atlas_voices`, `atlas_list_examples`, `atlas_search_concepts`, `atlas_check`, `atlas_gate`, `atlas_svg_lint`, `atlas_critic`, `atlas_stills`, `atlas_corpus_stats`, and `atlas_ui_lint`, plus `atlas://catalog.json` and `atlas://*` resources).
+- `npx atlas ui-lint`, `npx atlas gridlines`, `npx atlas perf`, `npx atlas gate --finish` — enforce UI craft/anti-slop hygiene, optical ink-edge alignment (`<= 3px` drift), median-of-3 perf budgets (with host CPU load guard), and bounded Stop-hook verification evidence.
+
+## UI Craft, Optical Alignment, STEM Charts & Stress Controls (`motion.js`, `chart.js`, `diegetic.js`)
+- `engine/motion.js`: `SPRING_PRESETS` (`snappy`, `smooth`, `gentle`, `bouncy`, `immediate`), `springFromDurationBounce(u, duration, bounce)` (pinned endpoints `0→0, 1→1`, critically/under/overdamped), critically damped default `MOTION_PRESETS.spring` (`240ms`, plus `--atlas-dur-fast`/`ui`/`panel` & `--atlas-ease-bouncy`).
+- `engine/chart.js`: `slopeLayout(rows, opts)` + `slopeChart(rows, opts)` (de-conflicted left/right labels), `waffleLayout(categories, opts)` + `waffleChart(categories, opts)` (exact Hamilton apportionment conserving `totalCells`), `brushChart(series, opts)` + `setBrushRange(rootEl, start, end)` + `bindBrushChart(rootEl, opts)`.
+- `engine/diegetic.js`: `holdToConfirm` / `bindHoldToConfirm`, `rollDigits` / `updateRollDigits`, `previewRail` / `bindPreviewRail`, GPU `clip-path` `wireModeBar`, and `visibilitychange`-aware `showActionReceipt`.
+- `examples/ink-ui/`: includes `#craft-lab` + `#stress-lab` (`?stress=demo|worst|empty|single|rtl` with `Intl.PluralRules`).
 
 ---
 <!-- docs/voices/catalog.md -->
@@ -409,3 +420,12 @@ For non-trivial 2D plates and responsive compact variants:
 2. Render PNG proofs in both paper light and blueprint dark themes before selection:
    - `npx atlas svg-render <candidate.svg> --out <preview.png> --theme both`
 3. Inspect the light/dark PNG pair and any compact (`<= 400px` / `draftCompactSvg`) view side-by-side to verify stroke separation, label clearance, legibility (`>= 4.5:1` WCAG AA contrast), zero stroke clipping, and zero obscured geometry before final delivery (`npx atlas export-svg` + `npx atlas critic`).
+
+## 5. UI Craft, Optical Alignment, Performance Budgets & Anti-Slop Gates
+
+For all interactive figure pages, shelves, and UI showcases:
+
+1. **Static Craft & Motion Hygiene (`npx atlas ui-lint`):** Zero `transition: all`, zero layout-property transitions (`width`/`height`/`max-width`), hover rules gated by `@media (hover: hover) and (pointer: fine)`, paired `:focus-visible` rings when suppressing default outlines, `@starting-style` / transform-only animations under `prefers-reduced-motion`, `100dvh`/`100svh` viewport pairing, `viewport-fit=cover`, explicit `<img>` dimensions, and zero emoji/arrow chrome slop.
+2. **Optical Ink-Edge Alignment (`npx atlas gridlines` / `?inspect` Guides):** Align controls by optical ink bounds (`engine/gridlines-probe.js`), not raw padded box edges; resolve drifty columns/baselines within `<= 3px`.
+3. **Touch Ergonomics & 320px Safety (`npx atlas critic --tap --narrow`):** Maintain `>= 44px` hit areas when adjacent interactive controls sit `< 8px` apart, and verify zero horizontal overflow or header collisions at `320×568`.
+4. **Budgeted Perf & Finish Gate (`npx atlas perf`, `npx atlas gate --finish`):** Enforce median-of-3 layout stability (`CLS <= 0.08`, zero unexpected layout shifts) alongside FCP/long-task/FPS budgets (CPU-guarded above `0.50` host load), valid time-bounded `.atlas/waivers.json` entries, and stress verification across `?stress=worst|empty|single|rtl`.

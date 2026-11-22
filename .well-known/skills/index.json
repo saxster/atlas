@@ -1,0 +1,34 @@
+{
+  "schema": "atlas.skills-index.v1",
+  "name": "@saxster/atlas",
+  "entries": [
+    {
+      "name": "llms-summary",
+      "path": "llms.txt",
+      "mediaType": "text/plain",
+      "size": 5458,
+      "sha256": "1ee52dc0e03310b48723b65a5cb606418857d34ed06ce3ae45f0aab44d2656e4"
+    },
+    {
+      "name": "llms-full",
+      "path": "llms-full.txt",
+      "mediaType": "text/plain",
+      "size": 56000,
+      "sha256": "eec74e5d599871e3421a628321ededabd1a90d0bfaf68f406aa35ecae141b62c"
+    },
+    {
+      "name": "examples-catalog-json",
+      "path": "catalog.json",
+      "mediaType": "application/json",
+      "size": 23995,
+      "sha256": "57b9ea87277a90c3267d9ca02529790dbdac8c32d87ef4240fbd9fdcd70b7db1"
+    },
+    {
+      "name": "examples-catalog-md",
+      "path": "examples/catalog.md",
+      "mediaType": "text/markdown",
+      "size": 12281,
+      "sha256": "54fef6a8eb95abe52f0de87dd054e57e023687588822e2add2b479c4b48aa5cb"
+    }
+  ]
+}

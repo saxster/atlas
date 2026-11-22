@@ -9,6 +9,7 @@ import { boot } from './boot.mjs';
 import { auditFigureDir } from './check.mjs';
 import { evaluateGate } from './gate.mjs';
 import { lintSvg } from './svg-lint.mjs';
+import { lintUiFiles, DEFAULT_UI_LINT_PATHS } from './ui-lint.mjs';
 import { listVoices, resolveVoice } from '../engine/voices.js';
 import { deriveAccentTokens, auditTheme } from '../engine/theme.js';
 import { rankSearch } from '../engine/search.js';
@@ -44,6 +45,22 @@ function findFigureDirs(dir) {
     .filter(e => e.isDirectory() && !e.name.startsWith('.') && !SKIP_DIRS.has(e.name))
     .flatMap(e => findFigureDirs(path.join(dir, e.name)));
   return hasMarker ? [dir, ...subDirs] : subDirs;
+}
+
+const KNOWN_KITS = ['cad_kit', 'iso_kit', 'draft_kit', 'phys_kit', 'solvers', 'kinematics', 'chart', 'diegetic', 'prose', 'sound', 'moments'];
+
+export function detectKitsUsed(absFigDir) {
+  if (!absFigDir || !fs.existsSync(absFigDir)) return [];
+  const found = new Set();
+  const re = new RegExp(`(?:@saxster\\/atlas|engine)\\/(${KNOWN_KITS.join('|')})(?:\\.js)?`, 'g');
+  for (const name of fs.readdirSync(absFigDir)) {
+    if (!/\.(?:m?js)$/.test(name)) continue;
+    try {
+      const txt = fs.readFileSync(path.join(absFigDir, name), 'utf8');
+      for (const m of txt.matchAll(re)) found.add(m[1]);
+    } catch {}
+  }
+  return [...found].sort();
 }
 
 const TOOLS = [
@@ -150,6 +167,25 @@ const TOOLS = [
       required: ['figures', 'outDir'],
     },
   },
+  {
+    name: 'atlas_corpus_stats',
+    description: 'Compute exact corpus statistics across published Atlas subjects, grammars, domain kits, concepts, and Creator Voices.',
+    inputSchema: {
+      type: 'object',
+      properties: {},
+    },
+  },
+  {
+    name: 'atlas_ui_lint',
+    description: 'Run the zero-dep static UI craft, motion performance, accessibility, and anti-slop linter over workspace files.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        paths: { type: 'array', items: { type: 'string' }, description: 'Optional relative files or directories (defaults to core engine & showcases)' },
+        strict: { type: 'boolean', description: 'Treat warnings as errors' },
+      },
+    },
+  },
 ];
 
 const RESOURCES = [
@@ -158,6 +194,7 @@ const RESOURCES = [
   { uri: 'atlas://voices.json', name: 'Creator Voices Manifest', mimeType: 'application/json', rel: 'engine/voices.json' },
   { uri: 'atlas://draft-standard.json', name: 'Orthographic Drafting Standard', mimeType: 'application/json', rel: 'engine/draft_standard.json' },
   { uri: 'atlas://docs/API.md', name: 'Atlas API Reference', mimeType: 'text/markdown', rel: 'docs/API.md' },
+  { uri: 'atlas://catalog.json', name: 'Examples Catalog JSON', mimeType: 'application/json', rel: 'catalog.json' },
 ];
 
 export function createMcpServer({ root = HERE } = {}) {
@@ -217,13 +254,39 @@ export function createMcpServer({ root = HERE } = {}) {
           const grammar = 'book';
           if (gramFilter && grammar !== gramFilter) continue;
           const card = s.cards?.[id] || {};
-          items.push({ subject: s.id, id, grammar, path: `examples/${s.id}/${id}`, title: card.title || id, sub: card.sub || '' });
+          const absFig = path.join(root, 'examples', s.id, id);
+          items.push({
+            subject: s.id,
+            id,
+            grammar,
+            path: `examples/${s.id}/${id}`,
+            url: `examples/${s.id}/${id}/`,
+            presentUrl: `examples/${s.id}/${id}/?present`,
+            hasModel: fs.existsSync(path.join(absFig, 'model.js')),
+            hasChecks: fs.existsSync(path.join(absFig, 'checks.mjs')),
+            kits: detectKitsUsed(absFig),
+            title: card.title || id,
+            sub: card.sub || '',
+          });
         }
         for (const id of s.figures || []) {
           const card = s.cards?.[id] || {};
           const grammar = card.grammar || 'figure';
           if (gramFilter && grammar !== gramFilter) continue;
-          items.push({ subject: s.id, id, grammar, path: `examples/${s.id}/${id}`, title: card.title || id, sub: card.sub || '' });
+          const absFig = path.join(root, 'examples', s.id, id);
+          items.push({
+            subject: s.id,
+            id,
+            grammar,
+            path: `examples/${s.id}/${id}`,
+            url: `examples/${s.id}/${id}/`,
+            presentUrl: `examples/${s.id}/${id}/?present`,
+            hasModel: fs.existsSync(path.join(absFig, 'model.js')),
+            hasChecks: fs.existsSync(path.join(absFig, 'checks.mjs')),
+            kits: detectKitsUsed(absFig),
+            title: card.title || id,
+            sub: card.sub || '',
+          });
         }
       }
       return {
@@ -310,6 +373,72 @@ export function createMcpServer({ root = HERE } = {}) {
         text: JSON.stringify(payload, null, 2),
         structuredContent: payload,
         isError: (run.status ?? 1) !== 0,
+      };
+    }
+
+    if (name === 'atlas_corpus_stats') {
+      const { subjects } = await import(pathToFileURL(path.join(root, 'tools', 'chapters.mjs')).href);
+      const all = (await subjects()).filter(s => s.id !== 'minimal');
+      const grammars = {};
+      const kits = {};
+      let chapters = 0;
+      let figures = 0;
+      let checkedModels = 0;
+      for (const s of all) {
+        for (const id of s.chapters || []) {
+          chapters++;
+          grammars.book = (grammars.book || 0) + 1;
+          const absFig = path.join(root, 'examples', s.id, id);
+          if (fs.existsSync(path.join(absFig, 'model.js')) && fs.existsSync(path.join(absFig, 'checks.mjs'))) checkedModels++;
+          for (const k of detectKitsUsed(absFig)) kits[k] = (kits[k] || 0) + 1;
+        }
+        for (const id of s.figures || []) {
+          figures++;
+          const g = s.cards?.[id]?.grammar || 'figure';
+          grammars[g] = (grammars[g] || 0) + 1;
+          const absFig = path.join(root, 'examples', s.id, id);
+          if (fs.existsSync(path.join(absFig, 'model.js')) && fs.existsSync(path.join(absFig, 'checks.mjs'))) checkedModels++;
+          for (const k of detectKitsUsed(absFig)) kits[k] = (kits[k] || 0) + 1;
+        }
+      }
+      let conceptsCount = 0;
+      const conceptsDir = path.join(root, 'examples', 'concepts');
+      if (fs.existsSync(conceptsDir)) {
+        for (const f of fs.readdirSync(conceptsDir)) {
+          if (!f.endsWith('.js') || f === 'threads.js' || f === 'build.mjs') continue;
+          try {
+            const mod = await import(pathToFileURL(path.join(conceptsDir, f)).href);
+            if (Array.isArray(mod.CONCEPTS)) conceptsCount += mod.CONCEPTS.length;
+          } catch {}
+        }
+      }
+      const stats = {
+        subjects: all.length,
+        chapters,
+        figures,
+        totalExamples: chapters + figures,
+        checkedModels,
+        voicesCount: listVoices().length,
+        conceptsCount,
+        grammars,
+        kits,
+      };
+      return {
+        text: JSON.stringify(stats, null, 2),
+        structuredContent: stats,
+      };
+    }
+
+    if (name === 'atlas_ui_lint') {
+      const reqPaths = Array.isArray(args.paths) && args.paths.length
+        ? args.paths.map(p => path.relative(root, safePath(p)) || '.')
+        : DEFAULT_UI_LINT_PATHS;
+      const report = lintUiFiles(reqPaths, { root });
+      const strict = Boolean(args.strict);
+      return {
+        text: JSON.stringify(report, null, 2),
+        structuredContent: report,
+        isError: report.errors > 0 || (strict && report.warnings > 0),
       };
     }
 

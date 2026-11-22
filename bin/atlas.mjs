@@ -5,11 +5,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 const USAGE = `atlas new <subject>/<id> [--grammar book|machine|explorer|sandbox|teardown|blueprint]   start a figure from a working example
-atlas boot [<grammar|kit|voice|task>] [--list] [--json]    assemble a grammar, kit, or creator voice boot package
+atlas boot [<grammar|kit|voice|task>] [--intent polish|distill|audit] [--deal] [--register 1..5] [--history <json>] [--list] [--json]   assemble a boot package or deal a fresh voice
 atlas check [dir]                                          audit model.js purity and run every checks.mjs under dir (default: here)
-atlas gate [<file>] [--transcript <jsonl>]                 verify Model-First & Read-Before-Write gate (CLI or PreToolUse stdin hook)
+atlas gate [<file|dir>] [--transcript <jsonl>] [--finish] [--hook] [--done] [--round <n>] [--max-rounds <3>] [--waivers <json>] [--evidence <json>]   verify Model-First, Read-Before-Write & finish gates
 atlas stills <out-dir> <figure…>                           a still of every page or step, desktop and phone
-atlas critic <figure…> [--intersections] [--pins <out.json>]   frames that jump, labels that overlap, framing/occlusion/mesh & SVG clip clashes
+atlas critic <figure…> [--intersections] [--gridlines] [--tap] [--narrow] [--pins <out.json>]   frames that jump, labels that overlap, framing/occlusion/mesh/clip & gridlines audits
+atlas gridlines [<target…>] [--tol <px>] [--strict] [--pins <out.json>] [--json]   optical ink-edge alignment check across desktop & phone
+atlas ui-lint [<path…>] [--json]                           static CSS/HTML/JS UI craft, perf & accessibility lint
+atlas perf [<target…>] [--budgets <json>] [--json]         budgeted median-of-3 layout/CLS/FPS/paint gate
 atlas visual-learner <figure> [--out <dir>] [--steps <n>] [--policy scripted|ollama]   blind screenshot-only QA walk & HTML report
 atlas record <figure> [--size 1920x1080] [--fps 60] [--samples 1] [--shutter 0.5] [--loop] [--silent] [--out videos]   an MP4 with a soundtrack
 atlas slides <figure> [--out slides] [--pdf <out.pdf>] [--width 1600] [--height 900]   capture 16:9 presentation slides & optional PDF
@@ -29,19 +32,42 @@ const COMMANDS = {
   async boot() {
     const list = flag('--list');
     const json = flag('--json');
+    const deal = flag('--deal');
+    const intent = opt('--intent', null);
+    const register = opt('--register', null);
+    const historyPath = opt('--history', null);
+    const bootMod = await import('../cli/boot.mjs');
+    if (deal) {
+      const res = bootMod.dealVoice({ register, historyPath });
+      console.log(json ? JSON.stringify(res, null, 2) : res.markdown);
+      return { exitCode: res.exitCode ?? 0 };
+    }
     const query = args.join(' ');
-    const res = (await import('../cli/boot.mjs')).boot(query, { list, json });
+    const res = bootMod.boot(query, { list, json, intent });
     console.log(json ? JSON.stringify(res, null, 2) : res.markdown);
     return { exitCode: res.exitCode ?? 0 };
   },
   async check() { return (await import('../cli/check.mjs')).check(args[0] || '.'); },
   async gate() {
     const transcriptPath = opt('--transcript', null);
-    return (await import('../cli/gate.mjs')).gateCli(args[0] || '', { transcriptPath });
+    const finish = flag('--finish');
+    const hook = flag('--hook');
+    const done = flag('--done');
+    const round = Number(opt('--round', '1')) || 1;
+    const maxRounds = Number(opt('--max-rounds', '3')) || 3;
+    const waiversPath = opt('--waivers', '.atlas/waivers.json');
+    const evidencePath = opt('--evidence', null);
+    const res = await (await import('../cli/gate.mjs')).gateCli(args[0] || '', {
+      transcriptPath, finish, hook, done, round, maxRounds, waiversPath, evidencePath,
+    });
+    return { exitCode: res.exitCode ?? 0 };
   },
   async stills() { const [out, ...rest] = figures(); if (!rest.length) throw usage(); return (await import('../cli/stills.mjs')).stills(out, rest); },
   async critic() {
     const intersections = flag('--intersections');
+    const runGridlines = flag('--gridlines');
+    const checkTap = flag('--tap');
+    const check320 = flag('--narrow');
     const pinsOut = opt('--pins', null);
     if (!args.length) throw usage();
     const list = figures();
@@ -49,13 +75,28 @@ const COMMANDS = {
     const j = await (await import('../cli/jumps.mjs')).jumps(list);
     const l = await (await import('../cli/labels.mjs')).labels(list, { pins });
     const s = await (await import('../cli/scene.mjs')).scene(list, { intersections, pins });
-    const c = await (await import('../cli/clip.mjs')).clip(list, { pins });
+    const c = await (await import('../cli/clip.mjs')).clip(list, { pins, checkTap, check320 });
+    const g = runGridlines ? await (await import('../cli/gridlines.mjs')).gridlines(list, { pins }) : 0;
     if (pinsOut && pins) {
       fs.mkdirSync(path.dirname(path.resolve(pinsOut)), { recursive: true });
       fs.writeFileSync(path.resolve(pinsOut), JSON.stringify(pins, null, 2) + '\n');
       console.log(`wrote ${pins.length} review pins -> ${pinsOut}`);
     }
-    return j + l + s + c;
+    return j + l + s + c + g;
+  },
+  async gridlines() {
+    const strict = flag('--strict');
+    const json = flag('--json');
+    const driftTolerance = Number(opt('--tol', '3')) || 3;
+    const pinsOut = opt('--pins', null);
+    const list = figures();
+    const pins = pinsOut ? [] : null;
+    const g = await (await import('../cli/gridlines.mjs')).gridlines(list.length ? list : ['.'], { pins, driftTolerance, strict, json });
+    if (pinsOut && pins) {
+      fs.mkdirSync(path.dirname(path.resolve(pinsOut)), { recursive: true });
+      fs.writeFileSync(path.resolve(pinsOut), JSON.stringify(pins, null, 2) + '\n');
+    }
+    return g;
   },
   async 'visual-learner'() {
     const outDir = opt('--out', 'artifacts/visual-learner');
@@ -102,6 +143,21 @@ const COMMANDS = {
     if (!args[0] && !compare) throw usage();
     (await import('../cli/takes.mjs')).writeTakesBoard(figures()[0] || compare[0], { voices, compare, out, title });
     return 0;
+  },
+  async 'ui-lint'() {
+    const json = flag('--json');
+    const strict = flag('--strict');
+    const paths = args.filter(a => !a.startsWith('--'));
+    const exitCode = (await import('../cli/ui-lint.mjs')).uiLintCli(paths, { json, strict });
+    return { exitCode };
+  },
+  async perf() {
+    const budgetsPath = opt('--budgets', null);
+    const runs = Number(opt('--runs', '3')) || 3;
+    const json = flag('--json');
+    const targets = figures();
+    const exitCode = await (await import('../cli/perf.mjs')).perfCli(targets.length ? targets : ['.'], { budgetsPath, runs, json });
+    return { exitCode };
   },
   async mcp() {
     (await import('../cli/mcp.mjs')).runStdioServer();

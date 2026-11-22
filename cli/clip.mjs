@@ -194,9 +194,130 @@ export async function clipOnPage(page, { edgeGuard = 2, channelThreshold = 16, m
   return findings;
 }
 
+export function evaluateTapTargets(boxes = [], { minTargetPx = 44, minGapPx = 8 } = {}) {
+  const issues = [];
+  const overlap1D = (a0, a1, b0, b1) => Math.min(a1, b1) - Math.max(a0, b0) > 2;
+  for (let i = 0; i < boxes.length; i++) {
+    const a = boxes[i];
+    const minSideA = Math.min(a.width, a.height);
+    const hasUndersizeA = minSideA < minTargetPx;
+    if (!hasUndersizeA) continue;
+    let closestGap = Infinity;
+    let culprit = null;
+    for (let j = 0; j < boxes.length; j++) {
+      if (i === j) continue;
+      const b = boxes[j];
+      const dx = Math.max(0, a.left - b.right, b.left - a.right);
+      const dy = Math.max(0, a.top - b.bottom, b.top - a.bottom);
+      const sameRow = overlap1D(a.top, a.bottom, b.top, b.bottom);
+      const sameCol = overlap1D(a.left, a.right, b.left, b.right);
+      const gap = sameRow ? dx : (sameCol ? dy : Math.hypot(dx, dy));
+      if (gap < closestGap) {
+        closestGap = gap;
+        culprit = b;
+      }
+    }
+    if (closestGap < minGapPx) {
+      issues.push({
+        selector: a.selector,
+        width: +a.width.toFixed(1),
+        height: +a.height.toFixed(1),
+        gapPx: +closestGap.toFixed(1),
+        neighbor: culprit?.selector || '',
+      });
+    }
+  }
+  return issues;
+}
+
+export async function auditTapTargetsOnPage(page, { minTargetPx = 44, minGapPx = 8 } = {}) {
+  const boxes = await page.evaluate(() => {
+    const label = el => {
+      const id = el.id ? '#' + el.id : '';
+      const cls = el.getAttribute('class') ? '.' + el.getAttribute('class').trim().split(/\s+/)[0] : '';
+      return el.tagName.toLowerCase() + id + cls;
+    };
+    const isHidden = el => {
+      for (let cur = el; cur && cur !== document.documentElement; cur = cur.parentElement) {
+        if (cur.hasAttribute('hidden') || cur.getAttribute('aria-hidden') === 'true') return true;
+        const cs = getComputedStyle(cur);
+        if (cs.display === 'none' || cs.visibility === 'hidden') return true;
+      }
+      return false;
+    };
+    const sels = 'a[href], button, input:not([type="hidden"]), select, summary, [role="button"]';
+    const out = [];
+    for (const el of document.querySelectorAll(sels)) {
+      if (isHidden(el) || el.disabled) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) continue;
+      let w = r.width, h = r.height;
+      try {
+        const afterCs = getComputedStyle(el, '::after');
+        const aw = parseFloat(afterCs?.width) || 0;
+        const ah = parseFloat(afterCs?.height) || 0;
+        if (aw >= 44 && ah >= 44) { w = Math.max(w, aw); h = Math.max(h, ah); }
+      } catch {}
+      out.push({
+        selector: label(el),
+        left: r.left,
+        top: r.top,
+        right: r.right,
+        bottom: r.bottom,
+        width: w,
+        height: h,
+      });
+    }
+    return out;
+  });
+  return evaluateTapTargets(boxes, { minTargetPx, minGapPx })
+    .map(iss => `tap-target-crowded ${iss.selector} (${iss.width}x${iss.height}px, gap ${iss.gapPx}px to ${iss.neighbor})`);
+}
+
+export async function auditNarrow320OnPage(page) {
+  const prev = page.viewport();
+  const issues = [];
+  try {
+    await page.setViewport({ width: 320, height: 568, deviceScaleFactor: 1 });
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const res = await page.evaluate(() => {
+      const out = [];
+      const overflowPx = document.documentElement.scrollWidth - window.innerWidth;
+      if (overflowPx > 1) out.push(`narrow320-overflow (+${Math.round(overflowPx)}px)`);
+      const bar = document.querySelector('header, .topbar, .ink-nav');
+      if (bar) {
+        const kids = [...bar.children].filter(el => {
+          const cs = getComputedStyle(el);
+          if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+          const r = el.getBoundingClientRect();
+          return r.width > 1 && r.height > 1;
+        });
+        for (let i = 0; i < kids.length; i++) {
+          const ra = kids[i].getBoundingClientRect();
+          for (let j = i + 1; j < kids.length; j++) {
+            const rb = kids[j].getBoundingClientRect();
+            const ix = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left);
+            const iy = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
+            if (ix > 2 && iy > 2) {
+              out.push(`narrow320-collision (${kids[i].tagName.toLowerCase()} vs ${kids[j].tagName.toLowerCase()}, ${Math.round(ix)}x${Math.round(iy)}px)`);
+            }
+          }
+        }
+      }
+      return out;
+    });
+    issues.push(...res);
+  } finally {
+    if (prev) await page.setViewport(prev);
+  }
+  return issues;
+}
+
 export async function clip(list, opts = {}) {
   const { server, base } = serve(), browser = await launch();
   const pins = opts.pins || null;
+  const checkTap = Boolean(opts.checkTap);
+  const check320 = Boolean(opts.check320);
   let total = 0;
   try {
     for (const c of list) for (const [w, h, tag] of [[1440, 900, 'desk'], [390, 844, 'phone']]) {
@@ -205,6 +326,12 @@ export async function clip(list, opts = {}) {
         const t = R.mid(i);
         await R.seek(t);
         const stepFindings = await clipOnPage(R.page, opts);
+        if (checkTap && tag === 'phone' && i === 0) {
+          stepFindings.push(...await auditTapTargetsOnPage(R.page));
+        }
+        if (check320 && tag === 'phone' && i === 0) {
+          stepFindings.push(...await auditNarrow320OnPage(R.page));
+        }
         for (const f of stepFindings) {
           const text = `p${i} ${f}`;
           found.push(text);
@@ -274,6 +401,19 @@ export async function selftest() {
     </body></html>`);
     const fPage = await clipOnPage(page);
     check('clip selftest: catches horizontal document overflow', fPage.some(s => s.includes('page-overflow')), fPage.join('; '));
+
+    // 5. Tap-target crowding check (<44px with <8px neighbor gap)
+    await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });
+    await page.setContent(`<!doctype html><html><body style="margin:0;padding:16px">
+      <div style="display:flex;gap:2px"><button style="width:24px;height:24px">A</button><button style="width:24px;height:24px">B</button></div>
+    </body></html>`);
+    const fTap = await auditTapTargetsOnPage(page);
+    check('clip selftest: catches crowded <44px tap targets', fTap.some(s => s.includes('tap-target-crowded')), fTap.join('; '));
+
+    // 6. Narrow 320px collision & overflow check
+    await page.setContent(`<!doctype html><html><body style="margin:0"><header style="display:flex;width:320px"><span style="width:220px;flex:none">Brand</span><span style="margin-left:-30px;width:160px;flex:none">Links</span></header></body></html>`);
+    const f320 = await auditNarrow320OnPage(page);
+    check('clip selftest: catches 320px collision or overflow', f320.length > 0, f320.join('; '));
   } finally {
     await browser.close();
   }

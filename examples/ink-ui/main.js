@@ -13,8 +13,12 @@ import {
   ensureInkChromeDefs, ensureDiegeticStyles, createAutoplayDirector,
   STATUS_ORB_VARIANTS, statusOrb, compareCurtain, bindCompareCurtain, previewStage, bindPreviewStage,
   mountFloatingDock, createUndoStack, showActionReceipt, mountSpaceDeck,
+  holdToConfirm, bindHoldToConfirm, rollDigits, updateRollDigits, previewRail, bindPreviewRail,
 } from '@saxster/atlas/diegetic.js';
-import { spanTimeline, bindSpanTimeline } from '@saxster/atlas/chart.js';
+import {
+  spanTimeline, bindSpanTimeline,
+  slopeChart, waffleChart, brushChart, bindBrushChart,
+} from '@saxster/atlas/chart.js';
 import { MOTION_FEELS, applyMotionFeel } from '@saxster/atlas/motion.js';
 import { mountSoundToggle, playClick, playBoop, playKnock } from '@saxster/atlas/sound.js';
 import * as M from './model.js';
@@ -669,6 +673,139 @@ window.seek = t => {
   drawAll();
   return state;
 };
+
+// ---------- UI Craft & Stress Lab (#craft-lab, hidden in ?render) ----------
+(() => {
+  if (RENDER) return;
+  const slopeHost = $('craft-slope-host');
+  const waffleHost = $('craft-waffle-host');
+  const brushHost = $('craft-brush-host');
+  const brushOut = $('craft-brush-out');
+  const holdHost = $('craft-hold-host');
+  const digitsHost = $('craft-digits-host');
+  const stepBtn = $('craft-digit-step');
+  const railHost = $('craft-rail-host');
+  const stressBar = $('stress-bar');
+  const stressStage = $('stress-stage');
+
+  if (slopeHost) {
+    slopeHost.innerHTML = slopeChart([
+      { id: 'fcp', label: 'First Paint', start: 420, end: 240, unit: 'ms', accent: true },
+      { id: 'lcp', label: 'Ink Stage Ready', start: 910, end: 510, unit: 'ms' },
+      { id: 'tbt', label: 'Long Tasks', start: 185, end: 32, unit: 'ms' },
+    ], { leftLabel: 'Baseline', rightLabel: 'Tuned', decimals: 0, label: 'Render timing slope chart' });
+  }
+  if (waffleHost) {
+    waffleHost.innerHTML = waffleChart([
+      { id: 'pure', label: 'Pure model math', value: 52 },
+      { id: 'draw', label: 'Paper & ink draw', value: 31 },
+      { id: 'checks', label: 'Independent checks', value: 17 },
+    ], { label: 'Architecture budget share' });
+  }
+  const brushSeries = [18, 26, 24, 38, 49, 44, 62, 71, 68, 84, 79, 91, 88];
+  if (brushHost) {
+    brushHost.innerHTML = brushChart(brushSeries, { start: 0.2, end: 0.75, label: 'Frame telemetry window' });
+    bindBrushChart(brushHost, {
+      onChange: ({ start, end, startIndex, endIndex }) => {
+        if (brushOut) {
+          brushOut.textContent = `Window: ${Math.round(start * 100)}% – ${Math.round(end * 100)}% (indices ${startIndex} – ${endIndex})`;
+        }
+      },
+    });
+  }
+
+  let batchCount = 24;
+  if (digitsHost) {
+    digitsHost.innerHTML = rollDigits(batchCount, { pad: 2, unit: 'cups', label: 'Batches brewed' });
+  }
+  if (stepBtn && digitsHost) {
+    stepBtn.addEventListener('click', () => {
+      batchCount = (batchCount + 1) % 100;
+      updateRollDigits(digitsHost, batchCount, { pad: 2, unit: 'cups', label: 'Batches brewed' });
+      soundCue('click');
+    });
+  }
+  if (holdHost) {
+    holdHost.innerHTML = holdToConfirm({ label: 'Hold to purge cache', confirmedLabel: 'Purged', holdMs: 550 });
+    const hCtl = bindHoldToConfirm(holdHost, {
+      holdMs: 550,
+      onConfirm: () => {
+        batchCount = 0;
+        if (digitsHost) updateRollDigits(digitsHost, batchCount, { pad: 2, unit: 'cups', label: 'Batches brewed' });
+        soundCue('knock');
+        setTimeout(() => hCtl.reset(), 1200);
+      },
+    });
+  }
+  if (railHost) {
+    const railItems = [
+      { id: 'f0', label: 'Page 1 · Spec', title: 'Pure Model Contract', summary: 'State transitions run in deterministic Node math with zero DOM globals.' },
+      { id: 'f1', label: 'Page 2 · Draw', title: 'Keylined Isometric Ink', summary: 'CSG/isometric shapes synchronize strokes cleanly across light, sepia, and dark.' },
+      { id: 'f2', label: 'Page 3 · Audit', title: 'Optical & Perf Gates', summary: 'Gridlines probe, tap targets, and median-of-3 perf budgets stay green.' },
+    ];
+    railHost.innerHTML = previewRail(railItems, { initial: 0, label: 'Build stage frames' });
+    bindPreviewRail(railHost, { items: railItems });
+  }
+
+  const plural = new Intl.PluralRules('en');
+  const formatCount = n => `${n} ${plural.select(n) === 'one' ? 'figure' : 'figures'}`;
+  const STRESS_DATASETS = {
+    demo: {
+      dir: 'ltr',
+      note: 'Representative dataset (3 subjects)',
+      rows: [
+        { title: 'Harmonic Oscillator', meta: formatCount(3) },
+        { title: 'Thin-Lens Optics Bench', meta: formatCount(1) },
+        { title: 'Brushed DC Commutator', meta: formatCount(2) },
+      ],
+    },
+    worst: {
+      dir: 'ltr',
+      note: 'Worst-case overflow probe: ultra-long continuous identifier & 4-figure high-precision readouts',
+      rows: [
+        { title: 'ElectromagnetohydrodynamicSuperconductivityCouplingHamiltonianVerifier-v4.2026-build9981', meta: '999,999.98 ms · 100.00%' },
+        { title: 'QuasiStaticIsothermalExpansionCylinderCutawayAssemblyWithWitnessBrokenDimensions', meta: '−0.00042 rad · ±14.80 N·m' },
+        { title: 'ZeroAllocationHamiltonApportionmentWaffleAllocatorWithDeterministicTieBreaking', meta: formatCount(42) },
+      ],
+    },
+    empty: { dir: 'ltr', note: formatCount(0), rows: [] },
+    single: {
+      dir: 'ltr',
+      note: formatCount(1),
+      rows: [{ title: 'Single standalone verification plate', meta: formatCount(1) }],
+    },
+    rtl: {
+      dir: 'rtl',
+      note: 'RTL logical layout check with isolated BiDi numeric readouts',
+      rows: [
+        { title: 'نموذج الحركة التوافقية', meta: '24.0 rad/s · 100%' },
+        { title: 'مقاومة الدائرة الكهربائية', meta: '4.50 Ω · 12.0 V' },
+      ],
+    },
+  };
+
+  const applyStressMode = rawMode => {
+    const m = STRESS_DATASETS[rawMode] ? rawMode : 'demo';
+    const spec = STRESS_DATASETS[m];
+    stressBar?.querySelectorAll('[data-stress-mode]').forEach(b => {
+      b.setAttribute('aria-pressed', String(b.dataset.stressMode === m));
+    });
+    if (!stressStage) return;
+    stressStage.setAttribute('dir', spec.dir);
+    stressStage.dataset.stress = m;
+    if (!spec.rows.length) {
+      stressStage.innerHTML = `<div class="stress-empty"><strong>0 items (${spec.note})</strong><p style="margin:6px 0 0">Intentional empty state: add a figure via <code>npx atlas new</code>.</p></div>`;
+      return;
+    }
+    stressStage.innerHTML = `<div class="stress-banner">${spec.note}</div><ul class="stress-list" style="margin-top:10px">${spec.rows.map(r => `<li class="stress-item"><strong class="stress-item-label">${r.title}</strong><code>${r.meta}</code></li>`).join('')}</ul>`;
+  };
+
+  stressBar?.addEventListener('click', e => {
+    const btn = e.target.closest?.('[data-stress-mode]');
+    if (btn) applyStressMode(btn.dataset.stressMode);
+  });
+  applyStressMode(Q.get('stress') || 'demo');
+})();
 
 window.__atlas = {
   get state() { return state; },

@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f2f2ef">
 <title>Atlas · teaching figures for any subject</title>
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -125,6 +126,7 @@
 </style>
 </head>
 <body>
+  <a class="skip-link" href="#main">Skip to content</a>
   <header>
     <b>Atlas</b>
     <span>
@@ -144,7 +146,7 @@
     <h1>Teaching figures for any subject.</h1>
     <p>A zero-dep teaching figure engine: write a pure checked model, say what to draw, and get a 3D or 2D paper-and-ink figure a reader can work</p>
     <div class="lib-cta">
-      <a class="lib-btn" href="examples/">Browse 65 figures →</a>
+      <a class="lib-btn" href="examples/">Browse 65 figures</a>
       <button type="button" class="lib-btn secondary" id="copy-starter-prompt">Copy starter prompt</button>
       <a class="lib-btn secondary" href="llms-full.txt">llms-full.txt</a>
       <span class="lib-status" id="copy-starter-status" role="status" aria-live="polite"></span>
@@ -155,7 +157,7 @@
     <div class="voice-hero-head">
       <div>
         <div class="voice-hero-kicker" id="hero-voice-kicker">Same Pure Math · Register 3 · Bugged Sketchbook</div>
-        <h2 class="voice-hero-title">Damped Oscillator: <code>y(t) = A e<sup>−ζωt</sup> cos(ω<sub>d</sub>t)</code></h2>
+        <h2 class="voice-hero-title">Damped Oscillator: <code translate="no">y(t) = A e<sup>−ζωt</sup> cos(ω<sub>d</sub>t)</code></h2>
       </div>
       <span class="voice-hero-wcag" id="hero-wcag-badge">WCAG AA PASS</span>
     </div>
@@ -175,7 +177,7 @@
     </div>
   </section>
 
-  <main class="lib">
+  <main class="lib" id="main">
     <h2>Explore 7 subjects from one pure-model engine</h2>
     <p class="lib-sub">Switch across Physics, Mathematics, Statistics, Critical Thinking, Chemistry, Economics, and Biology — open the live figure, launch 16:9 lecture slides (<code>?present</code>), or copy a targeted agent remix prompt.</p>
     <div id="subject-switcher">
@@ -410,14 +412,14 @@ npx atlas mcp</pre>
       subjTabs?.querySelectorAll('.subj-tab').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.subj === s.id)));
       if (!subjPanel) return;
       subjPanel.innerHTML = [
-        `<img class="subj-thumb" src="${s.img}" alt="${s.title} figure preview">`,
+        `<img class="subj-thumb" src="${s.img}" width="900" height="800" alt="${s.title} figure preview">`,
         `<div>`,
         `  <div class="subj-k">${s.name} · ${s.grammar}</div>`,
         `  <h3 class="subj-h">${s.title}</h3>`,
         `  <p style="margin:0;color:var(--muted)">${s.sub}</p>`,
-        `  <div class="subj-eq">${s.formula}</div>`,
+        `  <div class="subj-eq" translate="no">${s.formula}</div>`,
         `  <div class="subj-acts">`,
-        `    <a class="lib-btn" href="examples/${s.figure}/">Open figure →</a>`,
+        `    <a class="lib-btn" href="examples/${s.figure}/">Open figure</a>`,
         `    <a class="lib-btn secondary" href="examples/${s.figure}/?present">Present slides</a>`,
         `    <button type="button" class="lib-btn secondary" data-subj-remix="${s.figure}">Copy remix prompt</button>`,
         `    <span class="lib-status" id="subj-remix-st" role="status" aria-live="polite"></span>`,

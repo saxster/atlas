@@ -243,19 +243,20 @@ const STYLE = `
   box-shadow: 0 0 0 1px var(--faint), 0 18px 48px rgba(0,0,0,.16); display: flex; flex-direction: column; overflow: hidden;
 }
 .search-bar { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--faint); }
+.search-bar:focus-within { box-shadow: inset 0 -2px 0 var(--hi); }
 .search-bar input {
   flex: 1; border: 0; background: none; font: 400 18px/1.3 var(--sans); color: var(--strong); outline: none;
 }
 .search-bar .esc { border: 1px solid var(--faint); background: none; border-radius: 6px; padding: 4px 8px; font: 500 11px var(--mono); color: var(--muted); cursor: pointer; }
-.search-results { list-style: none; margin: 0; padding: 8px; overflow-y: auto; flex: 1; }
+.search-results { list-style: none; margin: 0; padding: 8px; overflow-y: auto; overscroll-behavior: contain; flex: 1; }
 .search-results li a {
   display: flex; align-items: baseline; justify-content: space-between; gap: 14px; padding: 10px 12px;
   border-radius: 8px; text-decoration: none; color: var(--text);
 }
-.search-results li a.active { background: #efefe9; }
+.search-results li a.active { background: var(--surface-hover, #efefe9); }
 @media (hover: hover) and (pointer: fine) {
   .search-trigger:hover { border-color: var(--mid); color: var(--strong); }
-  .search-results li a:hover { background: #efefe9; }
+  .search-results li a:hover { background: var(--surface-hover, #efefe9); }
 }
 .search-results .sr-main { min-width: 0; flex: 1; }
 .search-results .sr-title { font: 500 15px/1.3 var(--sans); color: var(--strong); }
@@ -270,10 +271,10 @@ const STYLE = `
 .concept-filter-wrap { max-width: 520px; margin: 20px auto 0; }
 .concept-filter {
   width: 100%; padding: 10px 16px; border: 1px solid var(--faint); border-radius: 999px; background: var(--card);
-  box-shadow: var(--lift); font: 400 15px var(--sans); color: var(--strong); outline: none;
+  box-shadow: var(--lift); font: 400 15px var(--sans); color: var(--strong);
 }
 @media (pointer: coarse) { .concept-filter { font-size: 16px; } }
-.concept-filter:focus { border-color: var(--hi); }
+.concept-filter:focus-visible { outline: 2px solid var(--hi); outline-offset: 2px; border-color: var(--hi); }
 `;
 
 function initSearch() {
@@ -326,7 +327,7 @@ function initSearch() {
         <div class="sr-main">
           <span class="sr-title">${it.title}</span>
           ${it.sub ? `<span class="sr-sub">${it.sub}</span>` : ''}
-          ${it.formulaHtml ? `<span class="sr-eq">${it.formulaHtml}</span>` : ''}
+          ${it.formulaHtml ? `<span class="sr-eq" translate="no">${it.formulaHtml}</span>` : ''}
           ${it.matchWhy ? `<span class="sr-why">${it.matchWhy}</span>` : ''}
         </div>
         <span class="sr-badge">${it.subject} · ${it.kind}</span>

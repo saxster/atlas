@@ -1988,21 +1988,27 @@ C.check('samples: n + 1 points, both ends', samples(0, 1, 4, x => x * x).length 
   const mCheck = await srv.handleMessage({ jsonrpc: '2.0', id: 11, method: 'tools/call', params: { name: 'atlas_check', arguments: { target: 'examples/minimal/machine' } } });
   const mLint = await srv.handleMessage({ jsonrpc: '2.0', id: 12, method: 'tools/call', params: { name: 'atlas_svg_lint', arguments: { files: ['evals/attachments/faulty-diagram.svg'], strictDraft: true } } });
   const mEsc = await srv.handleMessage({ jsonrpc: '2.0', id: 13, method: 'tools/call', params: { name: 'atlas_svg_lint', arguments: { files: ['../etc/passwd'] } } });
-  C.check('cli/mcp.mjs: initialize, ping, tools(9), resources(5), tools/call & root confinement',
+  const mStats = await srv.handleMessage({ jsonrpc: '2.0', id: 14, method: 'tools/call', params: { name: 'atlas_corpus_stats', arguments: {} } });
+  const mUiLint = await srv.handleMessage({ jsonrpc: '2.0', id: 15, method: 'tools/call', params: { name: 'atlas_ui_lint', arguments: {} } });
+  const firstEx = mEx.result?.structuredContent?.examples?.[0];
+  C.check('cli/mcp.mjs: initialize, ping, tools(11), resources(6), tools/call, stats, ui_lint & provenance',
     mInit.result?.serverInfo?.name === '@saxster/atlas'
     && mPing.result && Object.keys(mPing.result).length === 0
-    && mTools.result?.tools?.length === 9
-    && mResList.result?.resources?.length === 5
+    && mTools.result?.tools?.length === 11
+    && mResList.result?.resources?.length === 6
     && (mResRead.result?.contents?.[0]?.text || '').includes('plotter-draft')
     && mResMiss.error?.code === -32002
     && mBoot.result?.structuredContent?.slug === 'plotter-draft'
     && mVoices.result?.structuredContent?.voices?.length === 10
     && mVoices.result.structuredContent.voices.every(v => v.wcagPass)
     && mEx.result?.structuredContent?.count > 0
+    && firstEx && typeof firstEx.hasModel === 'boolean' && typeof firstEx.hasChecks === 'boolean' && Array.isArray(firstEx.kits)
     && mSearch.result?.structuredContent?.count > 0
     && mCheck.result?.structuredContent?.failed === 0
     && mLint.result?.isError === true
-    && mEsc.error?.code === -32603);
+    && mEsc.error?.code === -32603
+    && mStats.result?.structuredContent?.totalExamples > 0 && mStats.result?.structuredContent?.voicesCount === 10
+    && mUiLint.result?.structuredContent?.errors === 0);
 }
 {
   const { draftRegistrationFrame, draftStippleBand } = await import('./draft_kit.js');
@@ -2015,5 +2021,140 @@ C.check('samples: n + 1 points, both ends', samples(0, 1, 4, x => x * x).length 
     && sb.defs.includes('id="selftest-stipple"')
     && sb.svg.includes('url(#selftest-stipple)')
     && !/#[0-9a-f]{3,6}/i.test(sb.svg));
+}
+{ // Phase 1-6 UI Craft, Gridlines Probe, UI Lint, Tap Targets, Perf Budgets, Finish Gate, STEM Charts, Tactile & Voice Dealer
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { SPRING_PRESETS, springFromDurationBounce } = await import('./motion.js');
+  const { computeOpticalBox, analyzeGridContainer } = await import('./gridlines-probe.js');
+  const { lintUiSource } = await import('../cli/ui-lint.mjs');
+  const { evaluateTapTargets } = await import('../cli/clip.mjs');
+  const { median, evaluatePerfBudgets } = await import('../cli/perf.mjs');
+  const { validateWaivers, checkAntiGaming, formatHookDecision, evaluateFinishGate } = await import('../cli/gate.mjs');
+  const { PLAYBOOKS, boot, dealVoice } = await import('../cli/boot.mjs');
+  const { buildCatalogJson, buildWellKnownSkillsIndex } = await import('../tools/site.mjs');
+  const chartMod = await import('./chart.js');
+  const diegMod = await import('./diegetic.js');
+
+  // 1. Critically damped spring tiers & duration/bounce solver
+  const critMid = springFromDurationBounce(0.5, 0.24, 0.0);
+  const bouncyPeak = Math.max(...[0.3, 0.5, 0.7, 0.8].map(u => springFromDurationBounce(u, 0.36, 0.24)));
+  const overMid = springFromDurationBounce(0.4, 0.30, -0.35);
+  C.check('motion.js: SPRING_PRESETS & springFromDurationBounce pin endpoints across all damping regimes',
+    SPRING_PRESETS.snappy.zeta === 1 && SPRING_PRESETS.snappy.durationMs === 240
+    && springFromDurationBounce(0, 0.24, 0.24) === 0
+    && springFromDurationBounce(1, 0.24, 0.24) === 1
+    && critMid > 0 && critMid <= 1
+    && bouncyPeak > 1.0
+    && overMid > 0 && overMid < critMid + 0.2);
+
+  // 2. Optical gridlines probe
+  const obText = computeOpticalBox({ rect: { left: 10, top: 10, width: 80, height: 24 }, padding: { left: 12, top: 0 }, hasFrame: false });
+  const alignedRep = analyzeGridContainer({ left: 0, top: 0, width: 400, height: 300 }, [
+    { rect: { left: 16, top: 10, width: 100, height: 24 } },
+    { rect: { left: 16, top: 44, width: 100, height: 24 } },
+  ]);
+  const driftedRep = analyzeGridContainer({ left: 0, top: 0, width: 400, height: 300 }, [
+    { rect: { left: 16, top: 10, width: 100, height: 24 } },
+    { rect: { left: 28, top: 44, width: 100, height: 24 } },
+  ]);
+  C.check('gridlines-probe.js: separates optical ink edge & detects alignment drift',
+    obText.inkLeft === 22 && alignedRep.aligned && !driftedRep.aligned && driftedRep.issues.some(i => i.kind === 'optical-left-drift'));
+
+  // 3. Static 10-rule UI lint
+  const badCss = lintUiSource('bad.css', `
+    .a { transition: all 200ms, width 100ms; height: 100vh; outline: none; }
+    .a:hover { opacity: 0.8; }
+    @keyframes pulse { 0% { box-shadow: 0 0 0 #000; } }
+  `);
+  const badHtml = lintUiSource('bad.html', `
+    <meta name="viewport" content="width=device-width, user-scalable=no">
+    <a class="brand" href="/">☕ App</a>
+    <a class="lib-btn" href="/">Go →</a>
+    <img src="x.jpg">
+  `);
+  const rulesSeen = new Set([...badCss, ...badHtml].map(f => f.rule));
+  C.check('cli/ui-lint.mjs: detects all 10 CSS/HTML/slop rules',
+    ['transition-all', 'layout-transition-prop', 'ungated-hover', 'outline-none-no-ring', 'non-composited-keyframes', 'missing-reduced-motion', 'unsafe-100vh', 'viewport-zoom-or-cover', 'img-missing-dimensions', 'slop-ai-chrome'].every(r => rulesSeen.has(r)),
+    `seen=${[...rulesSeen].join(',')}`);
+
+  // 4. Tap-target crowding check
+  const tapBad = evaluateTapTargets([
+    { selector: 'btn1', left: 0, top: 0, right: 24, bottom: 24, width: 24, height: 24 },
+    { selector: 'btn2', left: 26, top: 0, right: 50, bottom: 24, width: 24, height: 24 },
+  ]);
+  const tapOk = evaluateTapTargets([
+    { selector: 'btn1', left: 0, top: 0, right: 44, bottom: 44, width: 44, height: 44 },
+    { selector: 'btn2', left: 46, top: 0, right: 90, bottom: 44, width: 44, height: 44 },
+  ]);
+  C.check('cli/clip.mjs: evaluateTapTargets catches <44px crowded pairs & allows 44px controls',
+    tapBad.length === 2 && tapOk.length === 0);
+
+  // 5. Perf budgets & CPU load guard
+  const pLowLoad = evaluatePerfBudgets({ fcpMs: 2500, cls: 0.02, layoutShiftCount: 1, longTaskMs: 40, fps: 60, scriptBytes: 100000 }, undefined, { loadRatio: 0.1 });
+  const pBusyCpu = evaluatePerfBudgets({ fcpMs: 2500, cls: 0.02, layoutShiftCount: 1, longTaskMs: 40, fps: 60, scriptBytes: 100000 }, undefined, { loadRatio: 0.85 });
+  const pClsBusy = evaluatePerfBudgets({ fcpMs: 500, cls: 0.25, layoutShiftCount: 1, longTaskMs: 40, fps: 60, scriptBytes: 100000 }, undefined, { loadRatio: 0.85 });
+  C.check('cli/perf.mjs: median & CPU load guard (>0.50 advisory on timing, always hard on CLS)',
+    median([100, 300, 200]) === 200 && !pLowLoad.pass && pBusyCpu.pass && pBusyCpu.advisoryOnly && !pClsBusy.pass);
+
+  // 6. Finish gate, waivers & anti-gaming
+  const wRes = validateWaivers([
+    { rule: 'unsafe-100vh', reason: 'Legacy scroll container compatibility', expiresAt: '2099-01-01T00:00:00Z' },
+    { rule: 'transition-all', reason: 'Expired waiver', expiresAt: '2020-01-01T00:00:00Z' },
+  ]);
+  const agBad = checkAntiGaming(`+++ b/test.mjs\n+test.skip('flaky', () => {});`);
+  const agOk = checkAntiGaming(`+++ b/test.mjs\n+C.check('ok', true);`);
+  const fgPass = evaluateFinishGate({ lintPaths: ['engine/atlas.css'], diffText: '' });
+  const hkBlock = formatHookDecision({ allow: false, reason: 'ui errors' });
+  C.check('cli/gate.mjs: expiring waivers, .skip/.only anti-gaming & Stop hook decisions',
+    wRes.active.length === 1 && wRes.expired.length === 1 && !wRes.valid
+    && !agBad.clean && agOk.clean && fgPass.pass && hkBlock.decision === 'block');
+
+  // 7. STEM comparison charts & Hamilton waffle conservation
+  const sl = chartMod.slopeLayout([
+    { id: 'a', label: 'A', start: 50, end: 50.1 },
+    { id: 'b', label: 'B', start: 50.05, end: 50.15 },
+  ], { minGap: 15 });
+  const slSvg = chartMod.slopeChart([{ label: 'Before/After', start: 10, end: 25 }]);
+  const wf = chartMod.waffleLayout([{ label: 'A', value: 33.3 }, { label: 'B', value: 33.3 }, { label: 'C', value: 33.4 }], { totalCells: 100 });
+  const wfSvg = chartMod.waffleChart([{ label: 'Share', value: 1 }], { totalCells: 100 });
+  const brHtml = chartMod.brushChart([1, 3, 2, 5, 4], { start: 0.25, end: 0.75 });
+  C.check('chart.js: slopeLayout de-confliction, Hamilton waffle totalCells conservation & brushChart SVG',
+    Math.abs(sl.nodes[0].ly0 - sl.nodes[1].ly0) >= 14.9
+    && slSvg.includes('slope-line')
+    && wf.allocations.reduce((s, a) => s + a.cells, 0) === 100
+    && wfSvg.includes('waffle-cell')
+    && brHtml.includes('brush-handle') && brHtml.includes('role="slider"'));
+
+  // 8. Tactile HTML builders
+  const htc = diegMod.holdToConfirm({ label: 'Confirm reset' });
+  const rd = diegMod.rollDigits(42, { pad: 3, unit: 'V' });
+  const pr = diegMod.previewRail([{ title: 'Step 1', summary: 'One' }, { title: 'Step 2', summary: 'Two' }]);
+  C.check('diegetic.js: holdToConfirm, rollDigits & previewRail emit accessible SSR markup',
+    htc.includes('htc-btn') && rd.includes('rd-strip') && pr.includes('role="tablist"'));
+
+  // 9. Boot playbooks & LRU voice dealer
+  const bPlay = boot('explorer', { intent: 'polish' });
+  const tmpDeal = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-deal-'));
+  try {
+    const hFile = path.join(tmpDeal, 'hist.json');
+    const d1 = dealVoice({ register: 3, historyPath: hFile });
+    const d2 = dealVoice({ register: 3, historyPath: hFile });
+    const d3 = dealVoice({ register: 3, historyPath: hFile });
+    C.check('cli/boot.mjs: intent PLAYBOOKS & dealVoice rotate register without repeats',
+      Boolean(PLAYBOOKS.polish && PLAYBOOKS.distill && PLAYBOOKS.audit)
+      && bPlay.playbook?.id === 'polish'
+      && d1.id !== d2.id && [d1.id, d2.id, d3.id].every(Boolean));
+  } finally {
+    fs.rmSync(tmpDeal, { recursive: true, force: true });
+  }
+
+  // 10. Catalog & .well-known SHA-256 discovery
+  const catJson = JSON.parse(buildCatalogJson([{ id: 'demo', name: 'Demo', chapters: ['ch1'], figures: [], cards: { ch1: { title: 'Ch1' } } }]));
+  const skJson = JSON.parse(buildWellKnownSkillsIndex([{ name: 'llms-summary', path: 'llms.txt', mediaType: 'text/plain', content: 'hello' }]));
+  C.check('tools/site.mjs: buildCatalogJson & buildWellKnownSkillsIndex emit SHA-256 discovery manifests',
+    catJson.schema === 'atlas.catalog.v1' && catJson.total === 1
+    && skJson.schema === 'atlas.skills-index.v1' && /^[0-9a-f]{64}$/.test(skJson.entries[0]?.sha256 || ''));
 }
 C.report();

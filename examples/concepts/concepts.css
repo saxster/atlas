@@ -17,6 +17,7 @@ main { max-width: 1180px; margin: 0 auto; }
 .idea { font: 15px/1.55 var(--sans); color: var(--text); max-width: 860px; margin: 8px 0 10px; }
 ul { list-style: none; padding: 0; }
 li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 4px 24px; align-items: baseline; padding: 11px 0; border-top: 1px solid var(--faint); }
+.group li { content-visibility: auto; contain-intrinsic-size: auto 48px; }
 .e { font: 400 21px/1.35 var(--serif); color: var(--strong); overflow-x: auto; overflow-y: hidden; padding-left: 14px; border-left: 1px solid var(--mid); }
 .e sub, .e sup { font-size: .68em; line-height: 0; }
 .m { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.3fr); gap: 6px 18px; align-items: baseline; }
@@ -50,9 +51,9 @@ li.unshown .e { color: var(--mid); border-left-style: dashed; }
 }
 .search-trigger kbd { font: 500 10px/1 var(--mono); color: var(--muted); border: 1px solid var(--faint); border-radius: 4px; padding: 2px 4px; background: var(--page, #f6f6f3); }
 .concept-filter-wrap { max-width: 620px; margin: 20px auto 0; display: grid; gap: 10px; }
-.concept-filter { width: 100%; padding: 10px 16px; border: 1px solid var(--faint); border-radius: 999px; background: var(--card); box-shadow: var(--lift); font: 400 15px var(--sans); color: var(--strong); outline: none; }
+.concept-filter { width: 100%; padding: 10px 16px; border: 1px solid var(--faint); border-radius: 999px; background: var(--card); box-shadow: var(--lift); font: 400 15px var(--sans); color: var(--strong); }
 @media (pointer: coarse) { .concept-filter { font-size: 16px; } }
-.concept-filter:focus { border-color: var(--hi); }
+.concept-filter:focus-visible { outline: 2px solid var(--hi); outline-offset: 2px; border-color: var(--hi); }
 .concept-status-bar { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; }
 .concept-status-bar button {
   appearance: none; border: 1px solid var(--faint); background: var(--card); color: var(--muted);
@@ -63,4 +64,6 @@ li.unshown .e { color: var(--mid); border-left-style: dashed; }
   appearance: none; border: 1px solid var(--faint); background: var(--card); color: var(--muted);
   border-radius: 999px; padding: 3px 9px; font: 500 10.5px/1.2 var(--mono); cursor: pointer;
 }
-.concept-remix:hover { border-color: var(--strong); color: var(--strong); }
+@media (hover: hover) and (pointer: fine) {
+  .concept-remix:hover { border-color: var(--strong); color: var(--strong); }
+}

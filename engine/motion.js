@@ -563,24 +563,99 @@ export function settledFlowPhase(t, period = 4, { cycles = 1, settleAt = 1 } = {
 
 export const MOTION_FEELS = Object.freeze(['spring', 'smooth', 'instant']);
 
+export const SPRING_PRESETS = Object.freeze({
+  snappy: Object.freeze({
+    duration: 0.24,
+    bounce: 0.0,
+    zeta: 1.0,
+    cssEase: 'cubic-bezier(0.23, 1, 0.32, 1)',
+    durationMs: 240,
+  }),
+  smooth: Object.freeze({
+    duration: 0.26,
+    bounce: 0.0,
+    zeta: 1.0,
+    cssEase: 'cubic-bezier(0.2, 0, 0, 1)',
+    durationMs: 260,
+  }),
+  gentle: Object.freeze({
+    duration: 0.42,
+    bounce: 0.08,
+    zeta: 0.92,
+    cssEase: 'cubic-bezier(0.22, 1, 0.36, 1)',
+    durationMs: 420,
+  }),
+  bouncy: Object.freeze({
+    duration: 0.36,
+    bounce: 0.24,
+    zeta: 0.76,
+    cssEase: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
+    durationMs: 360,
+  }),
+  immediate: Object.freeze({
+    duration: 0.0,
+    bounce: 0.0,
+    zeta: 1.0,
+    cssEase: 'linear',
+    durationMs: 0,
+  }),
+});
+
+function springUnitStep(t, omega0, zeta) {
+  if (Math.abs(zeta - 1) < 1e-4) {
+    const x = omega0 * t;
+    return 1 - Math.exp(-x) * (1 + x);
+  }
+  if (zeta < 1) {
+    const wd = omega0 * Math.sqrt(1 - zeta * zeta);
+    const env = Math.exp(-zeta * omega0 * t);
+    return 1 - env * (Math.cos(wd * t) + ((zeta * omega0) / wd) * Math.sin(wd * t));
+  }
+  const wh = omega0 * Math.sqrt(zeta * zeta - 1);
+  const env = Math.exp(-zeta * omega0 * t);
+  return 1 - env * (Math.cosh(wh * t) + ((zeta * omega0) / wh) * Math.sinh(wh * t));
+}
+
+export function springFromDurationBounce(u, duration = 0.24, bounce = 0) {
+  const numU = Number(u);
+  const dur = Number(duration);
+  if (!(numU > 0)) return 0;
+  if (numU >= 1 || !(dur > 0)) return 1;
+  const b = Math.max(-0.99, Math.min(0.99, Number(bounce) || 0));
+  const zeta = b >= 0 ? Math.max(0.02, 1 - b) : 1 / (1 + b);
+  const omega0 = (2 * Math.PI) / dur;
+  const raw = springUnitStep(numU * dur, omega0, zeta);
+  const end = springUnitStep(dur, omega0, zeta);
+  return raw + (1 - end) * Math.pow(numU, 4);
+}
+
 export const MOTION_PRESETS = Object.freeze({
   spring: Object.freeze({
     label: 'Spring',
     durationScale: 1,
-    cssEase: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
-    durationMs: 360,
+    cssEase: 'cubic-bezier(0.23, 1, 0.32, 1)',
+    bouncyEase: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
+    fastDurationMs: 140,
+    durationMs: 240,
+    panelDurationMs: 320,
   }),
   smooth: Object.freeze({
     label: 'Smooth',
     durationScale: 0.85,
     cssEase: 'cubic-bezier(0.2, 0, 0, 1)',
-    durationMs: 240,
+    bouncyEase: 'cubic-bezier(0.2, 0, 0, 1)',
+    fastDurationMs: 120,
+    durationMs: 220,
+    panelDurationMs: 280,
   }),
   instant: Object.freeze({
     label: 'Instant',
     durationScale: 0,
     cssEase: 'linear',
+    bouncyEase: 'linear',
+    fastDurationMs: 0,
     durationMs: 0,
+    panelDurationMs: 0,
   }),
 });
 
@@ -595,7 +670,11 @@ export function applyMotionFeel(el, feel = 'spring') {
   if (el?.dataset) el.dataset.motion = resolved;
   if (el?.style?.setProperty) {
     el.style.setProperty('--atlas-ease', preset.cssEase);
+    el.style.setProperty('--atlas-ease-bouncy', preset.bouncyEase || preset.cssEase);
+    el.style.setProperty('--atlas-dur-fast', `${preset.fastDurationMs}ms`);
     el.style.setProperty('--atlas-dur', `${preset.durationMs}ms`);
+    el.style.setProperty('--atlas-dur-ui', `${preset.durationMs}ms`);
+    el.style.setProperty('--atlas-dur-panel', `${preset.panelDurationMs}ms`);
   }
   return { feel: resolved, ...preset };
 }

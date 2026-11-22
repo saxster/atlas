@@ -2,7 +2,9 @@
 // Pure schema, base64url serialization, agent citation packets, and camera-patch formatters work in Node
 // with zero DOM dependencies; mountStageOverlay() runs in browsers on ?inspect / ?review / ?reviewData.
 
-export const PIN_SOURCES = Object.freeze(['human', 'labels', 'scene', 'clip', 'visual-learner']);
+import { measureGridlines, clearGridlines } from './gridlines-probe.js';
+
+export const PIN_SOURCES = Object.freeze(['human', 'labels', 'scene', 'clip', 'visual-learner', 'gridlines']);
 export const PIN_SEVERITIES = Object.freeze(['info', 'warn', 'error']);
 
 const clampPct = v => {
@@ -139,6 +141,8 @@ export function mountStageOverlay(getStage, hostEl, {
   let activePinId = pins[0]?.id || null;
   let showAllPages = false;
   let lastInspect = null;
+  let guidesOn = false;
+  let guidesReport = null;
   const tune = { dAz: 0, dEl: 0, dDist: 0, fov: '' };
 
   const root = document.createElement('div');
@@ -252,6 +256,7 @@ export function mountStageOverlay(getStage, hostEl, {
         `<div class="atlas-ov-acts">`,
         `  <button type="button" data-ov-act="copy-inspect">Copy agent citation</button>`,
         `  <button type="button" data-ov-act="pin-from-inspect">Drop pin here</button>`,
+        `  <button type="button" data-ov-act="toggle-guides" aria-pressed="${guidesOn}">Guides${guidesOn && guidesReport ? ` (${guidesReport.issueCount})` : ''}</button>`,
         `</div>`,
       ].join('');
       panel.dataset.packet = pkt.markdown;
@@ -444,6 +449,17 @@ export function mountStageOverlay(getStage, hostEl, {
       const u = new URL(location.href);
       u.searchParams.set('reviewData', encodeReviewPins(pins));
       copyText(u.toString(), 'Copied review URL');
+    } else if (act === 'toggle-guides') {
+      guidesOn = !guidesOn;
+      if (guidesOn) {
+        guidesReport = measureGridlines({ showOverlay: true });
+        setStatus(`Guides: ${guidesReport.issueCount} drift${guidesReport.issueCount === 1 ? '' : 's'}`);
+      } else {
+        clearGridlines();
+        guidesReport = null;
+        setStatus('Guides off');
+      }
+      renderPanel();
     }
   };
   panel.addEventListener('click', onPanelClick);
@@ -518,6 +534,7 @@ export function mountStageOverlay(getStage, hostEl, {
     syncStage() { syncStageHook(); renderPins(); },
     refreshPins() { renderPins(); if (mode === 'pins') renderPanel(); },
     destroy() {
+      clearGridlines();
       bar.removeEventListener('click', onBarClick);
       pinsLayer.removeEventListener('click', onPinsClick);
       hostEl.removeEventListener('click', onHostClick);

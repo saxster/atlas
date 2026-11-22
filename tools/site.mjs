@@ -3,6 +3,7 @@
 // A subject with contents: false keeps a hand-made page (physics). --check fails if any written page is stale.
 // Each subject.js gives name, blurb, and cards: { id: { title, sub, alt, section? } }; a card's picture is
 // <subject>/img/<id>.jpg (node tools/cards.mjs draws them). cover: the id whose picture stands for the subject on the shelf.
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -27,7 +28,8 @@ const head = (title, up, extra = '') => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f2f2ef">
 <title>${esc(title)}</title>
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -54,10 +56,15 @@ const SHELF_COLORS = {
 function rootPage(all) {
   const byId = Object.fromEntries(all.map(s => [s.id, s]));
   const deckRows = [];
+  let cardIdx = 0;
   const cards = SHELF.map(([id, name, blurb]) => {
     const s = byId[id], items = s ? [...(s.chapters || []), ...(s.figures || [])] : [];
     if (!items.length) return `    <div class="card soon"><div class="no"><span>in preparation</span></div><h2>${name}</h2><i>${blurb}</i><span class="wait">coming</span></div>`;
-    const first = s.cover || items[0], img = fs.existsSync(path.join(EXAMPLES, id, 'img', `${first}.jpg`)) ? `\n      <img src="${id}/img/${first}.jpg" alt="${esc(s.cards?.[first]?.alt || '')}">` : '';
+    const first = s.cover || items[0];
+    const hasImg = fs.existsSync(path.join(EXAMPLES, id, 'img', `${first}.jpg`));
+    const priorityAttr = cardIdx === 0 ? ' fetchpriority="high"' : (cardIdx > 1 ? ' loading="lazy"' : '');
+    if (hasImg) cardIdx++;
+    const img = hasImg ? `\n      <img src="${id}/img/${first}.jpg" width="900" height="800" decoding="async"${priorityAttr} alt="${esc(s.cards?.[first]?.alt || '')}">` : '';
     const count = `${items.length} ${items.length === 1 ? (s.chapters?.length ? 'chapter' : 'figure') : (s.figures?.length && !s.chapters?.length ? 'figures' : 'chapters')}`;
     deckRows.push({
       id,
@@ -80,7 +87,9 @@ function rootPage(all) {
   });
   const deckJson = JSON.stringify(deckRows).replace(/</g, '\\u003c');
   return head('Atlas', '../', '<link rel="alternate" type="text/markdown" href="catalog.md" title="Atlas catalog">\n') + `<body>
+  <a class="skip-link" href="#main">Skip to content</a>
 ${GENERATED}  <header><b>Atlas</b><span>Ideas, taken apart</span></header>
+  <main id="main">
   <section class="hero">
     <h1>Every subject, taken apart.</h1>
     <p>Each idea as one working figure: a model you can check, a thing you can move</p>
@@ -105,6 +114,7 @@ ${cards.join('\n')}
       <div class="shelf-toc-panel" id="shelf-toc-panel" role="tabpanel"></div>
     </div>
   </section>
+  </main>
   <details class="shelf-colophon">
     <summary>Reader Contract &amp; Edition Colophon — What Stays Fixed vs. What Evolves</summary>
     <div class="shelf-colophon-body">
@@ -176,7 +186,9 @@ function subjectPage(s) {
   const body = sections.map(sec => `${sec.name ? `  <h2 class="section">${esc(sec.name)}</h2>\n` : ''}  <section class="shelf">
 ${sec.items.map(it => {
     n++;
-    const img = fs.existsSync(path.join(EXAMPLES, s.id, 'img', `${it.id}.jpg`)) ? `\n      <img src="img/${it.id}.jpg" alt="${esc(it.alt || '')}">` : '';
+    const hasImg = fs.existsSync(path.join(EXAMPLES, s.id, 'img', `${it.id}.jpg`));
+    const priorityAttr = n === 1 ? ' fetchpriority="high"' : (n > 2 ? ' loading="lazy"' : '');
+    const img = hasImg ? `\n      <img src="img/${it.id}.jpg" width="900" height="800" decoding="async"${priorityAttr} alt="${esc(it.alt || '')}">` : '';
     const kind = it.kind === 'book' ? (it.pages ? `${it.pages} pages` : 'book') : (it.grammar || 'figure');
     return `    <div class="card-slot"><a class="card" href="${it.id}/">
       <div class="no"><span>No. ${String(n).padStart(2, '0')}</span><span>${esc(kind)}</span></div>
@@ -186,12 +198,15 @@ ${sec.items.map(it => {
   </section>`).join('\n');
   const links = (s.links || []).map(l => `<a href="${esc(l.href.replace(/^\.\.\//, ''))}">${esc(l.label)}</a>`).join('');
   return head(s.name, '../../', `<script src="../../engine/cover.js" data-contents></script>\n<link rel="alternate" type="text/markdown" href="overview.md" title="${esc(s.name)} overview">\n`) + `<body>
+  <a class="skip-link" href="#main">Skip to content</a>
 ${GENERATED}  <header><a class="home" href="../">Atlas</a><span>${links}<a href="../concepts/">Concepts</a></span></header>
+  <main id="main">
   <section class="hero">
     <h1>${esc(s.hero || s.name)}</h1>
     <p>${esc(s.tagline || s.blurb || '')}</p>
   </section>
 ${body}
+  </main>
   <div class="shelf-toast" id="shelf-toast" role="status" aria-live="polite"></div>
   <script>
     document.addEventListener('click', async e => {
@@ -378,16 +393,17 @@ npx atlas check examples/<subject>/<id>
 
 ## CLI & MCP Tooling
 
-- \`npx atlas mcp\`: local stdio MCP server exposing \`atlas_boot\`, \`atlas_voices\`, \`atlas_list_examples\`, \`atlas_search_concepts\`, \`atlas_check\`, \`atlas_gate\`, \`atlas_svg_lint\`, \`atlas_critic\`, and \`atlas_stills\`.
+- \`npx atlas mcp\`: local stdio MCP server exposing \`atlas_boot\`, \`atlas_voices\`, \`atlas_list_examples\`, \`atlas_search_concepts\`, \`atlas_check\`, \`atlas_gate\`, \`atlas_svg_lint\`, \`atlas_critic\`, \`atlas_stills\`, \`atlas_corpus_stats\`, \`atlas_ui_lint\`, and \`atlas://catalog.json\`.
+- \`npx atlas gridlines\`, \`npx atlas ui-lint\`, \`npx atlas perf\`, \`npx atlas gate --finish\`, \`npx atlas boot --deal\`: optical alignment probes, static UI/anti-slop linting, median-of-3 perf budgets, bounded finish gates, and least-recently-used voice dealing.
 - \`npx atlas takes <figure>\` & \`npx atlas slides <figure> --pdf deck.pdf\`: synchronized 3-take exploration boards and 16:9 presentation slide PDFs.
 - URL modes on any figure: \`?voice=<id>\`, \`?present\`, \`?inspect\`, \`?reviewData=<base64url>\`, \`?embed\`, \`?calm\`, \`?render\`.
 
 ## Published Examples (${totalCount} Figures & Chapters + Showcases)
 
 ${subjLines.join('\n')}
-- **Corner Atelier** (\`examples/ink-ui/\`): 24 live 2.5D ink widgets, Theme Studio, Voice Gallery, State Matrix, Floating Dock, Split Compare, Span Timeline, Orbs & Space Deck.
+- **Corner Atelier** (\`examples/ink-ui/\`): 24 live 2.5D ink widgets, Theme Studio, Voice Gallery, State Matrix, Floating Dock, Split Compare, Span Timeline, Orbs & Space Deck, plus UI Craft & Stress Lab.
 - **Concepts & Threads** (\`examples/concepts/\`): cross-subject concept ledger & spatial thread board.
-- **Full Catalog** (\`examples/catalog.md\`): machine-readable table of all subjects, grammars, and URLs.
+- **Full Catalog & Discovery**: \`examples/catalog.md\`, \`catalog.json\`, and \`.well-known/skills/index.json\`.
 
 ## Docs
 
@@ -440,6 +456,74 @@ export function buildSubjectOverviewMd(s) {
   return lines.join('\n');
 }
 
+export function buildCatalogJson(all) {
+  const realSubjects = all.filter(s => s.id !== 'minimal');
+  const examples = [];
+  for (const s of realSubjects) {
+    for (const id of s.chapters || []) {
+      const c = s.cards?.[id] || {};
+      const figDir = path.join(EXAMPLES, s.id, id);
+      examples.push({
+        subject: s.id,
+        id,
+        grammar: 'book',
+        title: c.title || id,
+        sub: c.sub || '',
+        path: `examples/${s.id}/${id}`,
+        url: `examples/${s.id}/${id}/`,
+        presentUrl: `examples/${s.id}/${id}/?present`,
+        hasModel: fs.existsSync(path.join(figDir, 'model.js')),
+        hasChecks: fs.existsSync(path.join(figDir, 'checks.mjs')),
+      });
+    }
+    for (const id of s.figures || []) {
+      const c = s.cards?.[id] || {};
+      const figDir = path.join(EXAMPLES, s.id, id);
+      examples.push({
+        subject: s.id,
+        id,
+        grammar: c.grammar || 'figure',
+        title: c.title || id,
+        sub: c.sub || '',
+        path: `examples/${s.id}/${id}`,
+        url: `examples/${s.id}/${id}/`,
+        presentUrl: `examples/${s.id}/${id}/?present`,
+        hasModel: fs.existsSync(path.join(figDir, 'model.js')),
+        hasChecks: fs.existsSync(path.join(figDir, 'checks.mjs')),
+      });
+    }
+  }
+  return JSON.stringify({
+    schema: 'atlas.catalog.v1',
+    total: examples.length,
+    subjects: realSubjects.map(s => ({
+      id: s.id,
+      name: s.name,
+      count: (s.chapters?.length || 0) + (s.figures?.length || 0),
+    })),
+    examples,
+  }, null, 2) + '\n';
+}
+
+export function buildWellKnownSkillsIndex(artifacts = []) {
+  const entries = (Array.isArray(artifacts) ? artifacts : []).map(a => {
+    const buf = Buffer.from(String(a.content || ''), 'utf8');
+    const sha256 = crypto.createHash('sha256').update(buf).digest('hex');
+    return {
+      name: a.name,
+      path: a.path,
+      mediaType: a.mediaType,
+      size: buf.byteLength,
+      sha256,
+    };
+  });
+  return JSON.stringify({
+    schema: 'atlas.skills-index.v1',
+    name: '@saxster/atlas',
+    entries,
+  }, null, 2) + '\n';
+}
+
 export function buildLlmsFullTxt(all) {
   const parts = [buildLlmsTxt(all).trimEnd()];
   for (const rel of ['docs/API.md', 'docs/voices/catalog.md', 'docs/verification-rubric.md']) {
@@ -453,20 +537,33 @@ export function buildLlmsFullTxt(all) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
   const all = await subjects();
+  const catalogMd = buildCatalogMd(all);
+  const catalogJson = buildCatalogJson(all);
+  const llmsTxt = buildLlmsTxt(all);
+  const llmsFullTxt = buildLlmsFullTxt(all);
+  const skillsIndexJson = buildWellKnownSkillsIndex([
+    { name: 'llms-summary', path: 'llms.txt', mediaType: 'text/plain', content: llmsTxt },
+    { name: 'llms-full', path: 'llms-full.txt', mediaType: 'text/plain', content: llmsFullTxt },
+    { name: 'examples-catalog-json', path: 'catalog.json', mediaType: 'application/json', content: catalogJson },
+    { name: 'examples-catalog-md', path: 'examples/catalog.md', mediaType: 'text/markdown', content: catalogMd },
+  ]);
   const pages = [
     [path.join(EXAMPLES, 'index.html'), 'index.html', rootPage(all)],
     ...all.filter(s => s.contents !== false).map(s => [path.join(EXAMPLES, `${s.id}/index.html`), `${s.id}/index.html`, subjectPage(s)]),
     ...all.filter(s => s.id !== 'minimal' && ((s.chapters?.length || 0) + (s.figures?.length || 0) > 0)).map(s => [path.join(EXAMPLES, `${s.id}/overview.md`), `${s.id}/overview.md`, buildSubjectOverviewMd(s)]),
     [path.join(EXAMPLES, 'search-index.js'), 'search-index.js', await searchIndexJs(all)],
-    [path.join(EXAMPLES, 'catalog.md'), 'examples/catalog.md', buildCatalogMd(all)],
-    [path.join(ROOT, 'llms.txt'), 'llms.txt', buildLlmsTxt(all)],
-    [path.join(ROOT, 'llms-full.txt'), 'llms-full.txt', buildLlmsFullTxt(all)],
+    [path.join(EXAMPLES, 'catalog.md'), 'examples/catalog.md', catalogMd],
+    [path.join(ROOT, 'catalog.json'), 'catalog.json', catalogJson],
+    [path.join(ROOT, 'llms.txt'), 'llms.txt', llmsTxt],
+    [path.join(ROOT, 'llms-full.txt'), 'llms-full.txt', llmsFullTxt],
+    [path.join(ROOT, '.well-known', 'skills', 'index.json'), '.well-known/skills/index.json', skillsIndexJson],
   ];
   let stale = 0;
   for (const [p, label, html] of pages) {
     const now = fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : '';
     if (now === html) { console.log('same   ', label); continue; }
     if (CHECK) { stale++; console.log('STALE  ', label); continue; }
+    fs.mkdirSync(path.dirname(p), { recursive: true });
     fs.writeFileSync(p, html); console.log('wrote  ', label);
   }
   if (CHECK) {

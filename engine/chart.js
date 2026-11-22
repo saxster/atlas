@@ -787,3 +787,375 @@ export function bindSpanTimeline(rootEl, { onSelect = null } = {}) {
   };
 }
 
+// ---------- 4. Slopegraph (two-timepoint comparison with vertical label de-confliction) ----------
+export function slopeLayout(rows = [], {
+  w = 420,
+  h = 190,
+  leftX = 88,
+  rightX = 236,
+  padT = 28,
+  padB = 20,
+  minGap = 15,
+} = {}) {
+  const list = Array.isArray(rows) ? rows : [];
+  const vals = list.flatMap(r => [Number(r.start), Number(r.end)]).filter(Number.isFinite);
+  const minVal = vals.length ? Math.min(...vals) : 0;
+  const maxVal = vals.length ? Math.max(...vals) : 1;
+  const span = Math.max(1e-9, maxVal - minVal);
+  const py = v => padT + (1 - (v - minVal) / span) * (h - padT - padB);
+
+  const separate = (ys) => {
+    const items = ys.map((y, idx) => ({ y, idx })).sort((a, b) => a.y - b.y);
+    for (let i = 1; i < items.length; i++) {
+      if (items[i].y - items[i - 1].y < minGap) items[i].y = items[i - 1].y + minGap;
+    }
+    const maxY = h - padB;
+    if (items.length && items[items.length - 1].y > maxY) {
+      items[items.length - 1].y = maxY;
+      for (let i = items.length - 2; i >= 0; i--) {
+        if (items[i + 1].y - items[i].y < minGap) items[i].y = items[i + 1].y - minGap;
+      }
+    }
+    const out = Array(ys.length);
+    for (const it of items) out[it.idx] = +clamp(it.y, padT, maxY).toFixed(2);
+    return out;
+  };
+
+  const rawLeft = list.map(r => (Number.isFinite(Number(r.start)) ? py(Number(r.start)) : padT));
+  const rawRight = list.map(r => (Number.isFinite(Number(r.end)) ? py(Number(r.end)) : padT));
+  const lyLeft = separate(rawLeft);
+  const lyRight = separate(rawRight);
+
+  return {
+    w,
+    h,
+    leftX,
+    rightX,
+    domain: [minVal, maxVal],
+    nodes: list.map((r, i) => ({
+      id: r.id || `row-${i}`,
+      label: String(r.label ?? `Item ${i + 1}`),
+      start: Number.isFinite(Number(r.start)) ? Number(r.start) : 0,
+      end: Number.isFinite(Number(r.end)) ? Number(r.end) : 0,
+      unit: r.unit ? String(r.unit) : '',
+      accent: Boolean(r.accent),
+      y0: +rawLeft[i].toFixed(2),
+      y1: +rawRight[i].toFixed(2),
+      ly0: lyLeft[i],
+      ly1: lyRight[i],
+    })),
+  };
+}
+
+export function slopeChart(rows = [], {
+  w = 420,
+  h = 190,
+  leftLabel = 'Before',
+  rightLabel = 'After',
+  label = 'Slope comparison chart',
+  desc = '',
+  id = '',
+  decimals = 1,
+} = {}) {
+  const lay = slopeLayout(rows, { w, h });
+  const fmt = (v, unit) => `${num(Number(v).toFixed(decimals))}${unit ? ` ${unit}` : ''}`;
+  const head = `<text x="${lay.leftX}" y="15" text-anchor="end">${esc(leftLabel)}</text>` +
+    `<text x="${lay.rightX}" y="15" text-anchor="start">${esc(rightLabel)}</text>` +
+    `<line class="grid" x1="${lay.leftX}" y1="22" x2="${lay.leftX}" y2="${h - 10}"/>` +
+    `<line class="grid" x1="${lay.rightX}" y1="22" x2="${lay.rightX}" y2="${h - 10}"/>`;
+
+  const body = lay.nodes.map(n => {
+    const cls = n.accent ? ' is-accent' : '';
+    return `<g data-slope-id="${esc(n.id)}">` +
+      `<line class="slope-line${cls}" x1="${lay.leftX}" y1="${n.y0}" x2="${lay.rightX}" y2="${n.y1}"/>` +
+      `<circle class="slope-dot${cls}" cx="${lay.leftX}" cy="${n.y0}" r="3.4"/>` +
+      `<circle class="slope-dot${cls}" cx="${lay.rightX}" cy="${n.y1}" r="3.4"/>` +
+      `<text class="slope-val" x="${lay.leftX - 8}" y="${n.ly0 + 3.5}" text-anchor="end">${esc(fmt(n.start, n.unit))}</text>` +
+      `<text class="slope-lab" x="${lay.rightX + 8}" y="${n.ly1 + 3.5}" text-anchor="start">${esc(n.label)} · ${esc(fmt(n.end, n.unit))}</text>` +
+      `</g>`;
+  }).join('');
+
+  return `${svgHeader({ w, h, label, desc, id })}${head}${body}</svg>`;
+}
+
+// ---------- 5. Waffle Grid Chart (Hamilton largest-remainder exact conservation) ----------
+export function waffleLayout(categories = [], { totalCells = 100, cols = 10 } = {}) {
+  const nTotal = Math.max(1, Math.round(Number(totalCells) || 100));
+  const nCols = Math.max(1, Math.round(Number(cols) || 10));
+  const list = Array.isArray(categories) ? categories : [];
+  const cleanVals = list.map(c => Math.max(0, Number(c?.value) || 0));
+  const sum = cleanVals.reduce((a, b) => a + b, 0);
+
+  if (sum <= 0 || !list.length) {
+    return {
+      totalCells: nTotal,
+      cols: nCols,
+      rows: Math.ceil(nTotal / nCols),
+      allocations: list.map((c, i) => ({
+        id: c?.id || `cat-${i}`,
+        label: String(c?.label ?? `Part ${i + 1}`),
+        value: cleanVals[i] || 0,
+        color: c?.color || null,
+        cells: 0,
+        pct: 0,
+      })),
+      cells: Array.from({ length: nTotal }, (_, k) => ({
+        index: k,
+        row: Math.floor(k / nCols),
+        col: k % nCols,
+        categoryId: null,
+        color: null,
+      })),
+    };
+  }
+
+  const exact = cleanVals.map(v => (v / sum) * nTotal);
+  const floors = exact.map(q => Math.floor(q));
+  let remain = nTotal - floors.reduce((a, b) => a + b, 0);
+  const order = exact
+    .map((q, idx) => ({ idx, rem: q - floors[idx] }))
+    .sort((a, b) => (b.rem - a.rem) || (a.idx - b.idx));
+  for (let i = 0; i < remain && i < order.length; i++) {
+    floors[order[i].idx]++;
+  }
+
+  const allocations = list.map((c, i) => ({
+    id: c?.id || `cat-${i}`,
+    label: String(c?.label ?? `Part ${i + 1}`),
+    value: cleanVals[i],
+    color: c?.color || (i === 0 ? 'var(--accent, #ef6a4c)' : i === 1 ? 'var(--hi, #26262a)' : i === 2 ? 'var(--green-ink, #236b43)' : 'var(--mid, #8a8a8f)'),
+    cells: floors[i],
+    pct: +((cleanVals[i] / sum) * 100).toFixed(1),
+  }));
+
+  const cells = [];
+  let cursor = 0;
+  for (const al of allocations) {
+    for (let k = 0; k < al.cells && cursor < nTotal; k++) {
+      cells.push({
+        index: cursor,
+        row: Math.floor(cursor / nCols),
+        col: cursor % nCols,
+        categoryId: al.id,
+        label: al.label,
+        color: al.color,
+      });
+      cursor++;
+    }
+  }
+  while (cursor < nTotal) {
+    cells.push({ index: cursor, row: Math.floor(cursor / nCols), col: cursor % nCols, categoryId: null, label: '', color: null });
+    cursor++;
+  }
+
+  return { totalCells: nTotal, cols: nCols, rows: Math.ceil(nTotal / nCols), allocations, cells };
+}
+
+export function waffleChart(categories = [], {
+  totalCells = 100,
+  cols = 10,
+  cellSize = 14,
+  gap = 2,
+  label = 'Proportional waffle grid',
+  desc = '',
+  id = '',
+} = {}) {
+  const lay = waffleLayout(categories, { totalCells, cols });
+  const pad = 8;
+  const gridW = lay.cols * (cellSize + gap) - gap;
+  const gridH = lay.rows * (cellSize + gap) - gap;
+  const w = Math.max(300, pad + gridW + 170);
+  const h = Math.max(pad * 2 + gridH, pad * 2 + lay.allocations.length * 22 + 12);
+
+  const rects = lay.cells.map(c => {
+    const x = pad + c.col * (cellSize + gap);
+    const y = pad + c.row * (cellSize + gap);
+    const fillAttr = c.color ? ` style="fill:${esc(c.color)}"` : '';
+    const emptyCls = c.categoryId ? '' : ' is-empty';
+    return `<rect class="waffle-cell${emptyCls}" x="${x}" y="${y}" width="${cellSize}" height="${cellSize}" rx="2.5"${fillAttr} data-cat="${esc(c.categoryId || '')}"/>`;
+  }).join('');
+
+  const legX = pad + gridW + 18;
+  const legend = lay.allocations.map((a, i) => {
+    const y = pad + 12 + i * 22;
+    return `<rect x="${legX}" y="${y - 9}" width="10" height="10" rx="2" style="fill:${esc(a.color)}"/>` +
+      `<text x="${legX + 16}" y="${y}">${esc(a.label)} (${a.cells}%)</text>`;
+  }).join('');
+
+  return `${svgHeader({ w, h, label, desc, id })}${rects}${legend}</svg>`;
+}
+
+// ---------- 6. Dual-Handle Brush Range Chart ----------
+export function brushChart(series = [], {
+  w = 420,
+  h = 110,
+  start = 0.2,
+  end = 0.75,
+  label = 'Range selector chart',
+  desc = '',
+  id = '',
+} = {}) {
+  const pts = Array.isArray(series) && series.length >= 2 ? series.map(Number) : [0.2, 0.5, 0.4, 0.8, 0.65, 0.9, 0.7];
+  const minY = Math.min(...pts);
+  const maxY = Math.max(...pts);
+  const spanY = Math.max(1e-9, maxY - minY);
+  const padL = 12, padR = 12, padT = 14, padB = 22;
+  const pw = w - padL - padR;
+  const ph = h - padT - padB;
+  const coords = pts.map((v, i) => {
+    const x = padL + (i / Math.max(1, pts.length - 1)) * pw;
+    const y = padT + (1 - (v - minY) / spanY) * ph;
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+  const areaPts = `${padL},${padT + ph} ${coords.join(' ')} ${(padL + pw).toFixed(1)},${padT + ph}`;
+
+  const s0 = clamp(Math.min(Number(start) || 0, Number(end) || 1), 0, 0.96);
+  const e0 = clamp(Math.max(s0 + 0.04, Number(end) || 0.75), s0 + 0.04, 1);
+  const sx = padL + s0 * pw;
+  const ex = padL + e0 * pw;
+  const sw = Math.max(4, ex - sx);
+  const pct0 = Math.round(s0 * 100);
+  const pct1 = Math.round(e0 * 100);
+  const idAttr = id ? ` id="${esc(id)}"` : '';
+
+  return `<div class="brush-wrap"${idAttr} data-brush-start="${s0.toFixed(4)}" data-brush-end="${e0.toFixed(4)}" data-brush-padl="${padL}" data-brush-pw="${pw}" data-brush-len="${pts.length}">` +
+    `${svgHeader({ w, h, label, desc, id: id ? `${id}-svg` : '' })}` +
+    `<rect class="brush-band" x="${padL}" y="${padT}" width="${pw}" height="${ph}" rx="4"/>` +
+    `<polygon class="area" points="${areaPts}"/>` +
+    `<polyline class="curve" points="${coords.join(' ')}"/>` +
+    `<rect class="brush-sel" x="${sx.toFixed(1)}" y="${padT}" width="${sw.toFixed(1)}" height="${ph}" rx="3"/>` +
+    `<rect class="brush-hit" x="${padL}" y="${padT}" width="${pw}" height="${ph}"/>` +
+    `<rect class="brush-handle" data-brush-handle="start" x="${(sx - 5).toFixed(1)}" y="${padT - 2}" width="10" height="${ph + 4}" rx="4" role="slider" tabindex="0" aria-label="Window start" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct0}"/>` +
+    `<rect class="brush-handle" data-brush-handle="end" x="${(ex - 5).toFixed(1)}" y="${padT - 2}" width="10" height="${ph + 4}" rx="4" role="slider" tabindex="0" aria-label="Window end" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct1}"/>` +
+    `<text x="${padL}" y="${h - 5}" data-brush-readout>${pct0}% – ${pct1}%</text>` +
+    `</svg></div>`;
+}
+
+export function setBrushRange(rootEl, startFrac, endFrac) {
+  if (!rootEl) return { start: 0, end: 1 };
+  const wrap = rootEl.classList?.contains('brush-wrap') ? rootEl : rootEl.querySelector?.('.brush-wrap');
+  if (!wrap) return { start: 0, end: 1 };
+  const padL = Number(wrap.dataset?.brushPadl) || 12;
+  const pw = Number(wrap.dataset?.brushPw) || 396;
+  const minSpan = 0.04;
+  let s = clamp(Number(startFrac), 0, 1 - minSpan);
+  let e = clamp(Number(endFrac), s + minSpan, 1);
+  if (e - s < minSpan) s = clamp(e - minSpan, 0, 1 - minSpan);
+
+  wrap.dataset.brushStart = s.toFixed(4);
+  wrap.dataset.brushEnd = e.toFixed(4);
+  const sx = padL + s * pw;
+  const ex = padL + e * pw;
+  const sel = wrap.querySelector?.('.brush-sel');
+  const hStart = wrap.querySelector?.('[data-brush-handle="start"]');
+  const hEnd = wrap.querySelector?.('[data-brush-handle="end"]');
+  const read = wrap.querySelector?.('[data-brush-readout]');
+  if (sel) {
+    sel.setAttribute('x', sx.toFixed(1));
+    sel.setAttribute('width', Math.max(4, ex - sx).toFixed(1));
+  }
+  if (hStart) {
+    hStart.setAttribute('x', (sx - 5).toFixed(1));
+    hStart.setAttribute('aria-valuenow', String(Math.round(s * 100)));
+  }
+  if (hEnd) {
+    hEnd.setAttribute('x', (ex - 5).toFixed(1));
+    hEnd.setAttribute('aria-valuenow', String(Math.round(e * 100)));
+  }
+  if (read) read.textContent = `${Math.round(s * 100)}% – ${Math.round(e * 100)}%`;
+  return { start: s, end: e };
+}
+
+export function bindBrushChart(rootEl, { onChange = null } = {}) {
+  const wrap = rootEl?.classList?.contains('brush-wrap') ? rootEl : rootEl?.querySelector?.('.brush-wrap');
+  if (!wrap || typeof document === 'undefined') {
+    return { setRange: () => ({ start: 0, end: 1 }), getRange: () => ({ start: 0, end: 1 }), destroy() {} };
+  }
+  const svg = wrap.querySelector('svg');
+  const len = Math.max(2, Number(wrap.dataset?.brushLen) || 2);
+  const getRange = () => ({
+    start: Number(wrap.dataset?.brushStart) || 0,
+    end: Number(wrap.dataset?.brushEnd) || 1,
+  });
+  const commit = (s, e) => {
+    const r = setBrushRange(wrap, s, e);
+    onChange?.({
+      ...r,
+      startIndex: Math.round(r.start * (len - 1)),
+      endIndex: Math.round(r.end * (len - 1)),
+    });
+    return r;
+  };
+
+  let activeHandle = null;
+  const fracFromX = clientX => {
+    const r = svg?.getBoundingClientRect?.();
+    if (!r || r.width <= 0) return 0.5;
+    const padL = Number(wrap.dataset?.brushPadl) || 12;
+    const pw = Number(wrap.dataset?.brushPw) || 396;
+    const vbW = Number(svg.getAttribute('viewBox')?.split(/\s+/)[2]) || 420;
+    const svgX = ((clientX - r.left) / r.width) * vbW;
+    return clamp((svgX - padL) / pw, 0, 1);
+  };
+
+  const onDown = e => {
+    const h = e.target?.closest?.('[data-brush-handle]');
+    const hit = e.target?.closest?.('.brush-hit');
+    if (!h && !hit) return;
+    if (h) {
+      activeHandle = h.dataset.brushHandle;
+      h.focus?.();
+    } else {
+      const f = fracFromX(e.clientX);
+      const cur = getRange();
+      activeHandle = Math.abs(f - cur.start) <= Math.abs(f - cur.end) ? 'start' : 'end';
+    }
+    try { svg?.setPointerCapture?.(e.pointerId); } catch {}
+    const cur = getRange();
+    if (activeHandle === 'start') commit(Math.min(fracFromX(e.clientX), cur.end - 0.04), cur.end);
+    else commit(cur.start, Math.max(fracFromX(e.clientX), cur.start + 0.04));
+  };
+  const onMove = e => {
+    if (!activeHandle) return;
+    const f = fracFromX(e.clientX);
+    const cur = getRange();
+    if (activeHandle === 'start') commit(Math.min(f, cur.end - 0.04), cur.end);
+    else commit(cur.start, Math.max(f, cur.start + 0.04));
+  };
+  const onUp = () => { activeHandle = null; };
+  const onKey = e => {
+    const h = e.target?.closest?.('[data-brush-handle]');
+    if (!h) return;
+    const step = e.shiftKey ? 0.1 : 0.02;
+    const cur = getRange();
+    const isStart = h.dataset.brushHandle === 'start';
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (isStart) commit(cur.start - step, cur.end);
+      else commit(cur.start, cur.end - step);
+    } else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (isStart) commit(cur.start + step, cur.end);
+      else commit(cur.start, cur.end + step);
+    }
+  };
+
+  wrap.addEventListener('pointerdown', onDown);
+  wrap.addEventListener('pointermove', onMove);
+  wrap.addEventListener('pointerup', onUp);
+  wrap.addEventListener('pointercancel', onUp);
+  wrap.addEventListener('keydown', onKey);
+
+  return {
+    setRange: commit,
+    getRange,
+    destroy() {
+      wrap.removeEventListener('pointerdown', onDown);
+      wrap.removeEventListener('pointermove', onMove);
+      wrap.removeEventListener('pointerup', onUp);
+      wrap.removeEventListener('pointercancel', onUp);
+      wrap.removeEventListener('keydown', onKey);
+    },
+  };
+}
+

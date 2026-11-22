@@ -7,6 +7,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ROOT } from './chapters.mjs';
 import { TARGETS, boot } from '../cli/boot.mjs';
+import { lintUiFiles, DEFAULT_UI_LINT_PATHS } from '../cli/ui-lint.mjs';
 
 const fail = [];
 
@@ -194,6 +195,14 @@ if (bAbstain.matched || bAbstain.exitCode !== 0 || !Array.isArray(bAbstain.candi
 const bNoMatch = boot('underwater basketweaving');
 if (bNoMatch.matched || bNoMatch.exitCode !== 3) {
   fail.push(`boot("underwater basketweaving") must fail with exitCode 3 (got ${bNoMatch.exitCode})`);
+}
+
+// 8. Static UI craft, motion-perf & accessibility lint on core engine & showcase HTML/CSS/JS
+const uiLint = lintUiFiles(DEFAULT_UI_LINT_PATHS, { root: ROOT });
+for (const iss of uiLint.findings) {
+  if (iss.severity === 'error' || iss.severity === 'warn') {
+    fail.push(`ui-lint ${iss.file}:${iss.line} [${iss.rule}] ${iss.message}`);
+  }
 }
 
 if (fail.length) {

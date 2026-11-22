@@ -390,6 +390,14 @@ export function applyVoice(el, voiceOrId = DEFAULT_VOICE, {
       applyMotionFeel(el, v.feel);
       if (el.dataset) el.dataset.feel = v.feel;
     }
+    if (setSurfaces && typeof document !== 'undefined' && (el === document.documentElement || el === document.body)) {
+      const pageHex = tokens.neutrals?.page || v.paper;
+      const lum = srgbLuminance(parseColor(pageHex));
+      const scheme = lum !== null && lum < 0.2 ? 'dark' : 'light';
+      if (document.documentElement?.style) document.documentElement.style.colorScheme = scheme;
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta && pageHex) meta.setAttribute('content', pageHex);
+    }
   }
   if (stage) {
     stage.setQuirk?.(v.quirk, { syncMedium: false });
@@ -397,6 +405,19 @@ export function applyVoice(el, voiceOrId = DEFAULT_VOICE, {
     stage.setAccent?.(v.accent, { page: v.paper, card: v.card, ink: v.ink });
   }
   return { voice: v, tokens };
+}
+
+export function transitionVoice(el, voiceOrId = DEFAULT_VOICE, opts = {}) {
+  const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const isRender = typeof document !== 'undefined' && document.documentElement?.classList?.contains('render');
+  if (typeof document !== 'undefined' && typeof document.startViewTransition === 'function' && !reduced && !isRender && !opts.instant) {
+    let out = null;
+    const vt = document.startViewTransition(() => {
+      out = applyVoice(el, voiceOrId, opts);
+    });
+    return { ...(out || {}), vt, get result() { return out; } };
+  }
+  return applyVoice(el, voiceOrId, opts);
 }
 
 export function mountVoiceBar(anchorEl, {
@@ -407,6 +428,7 @@ export function mountVoiceBar(anchorEl, {
   targetEl = null,
   onChange = null,
   setSurfaces = true,
+  viewTransition = false,
 } = {}) {
   if (!anchorEl || typeof document === 'undefined') return null;
   const list = (Array.isArray(voices) && voices.length ? voices : VOICE_IDS).map(id => resolveVoice(id));
@@ -425,7 +447,7 @@ export function mountVoiceBar(anchorEl, {
   else if (place === 'append') anchorEl.appendChild(bar);
   else anchorEl.after(bar);
 
-  const apply = id => {
+  const commit = id => {
     const v = resolveVoice(id);
     cur = v.id;
     bar.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.voice === cur)));
@@ -435,6 +457,16 @@ export function mountVoiceBar(anchorEl, {
       : applyVoice(host, v.id, { stage: S, setSurfaces });
     onChange?.(v, res);
     return v;
+  };
+  const apply = id => {
+    const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const isRender = document.documentElement?.classList?.contains('render');
+    if (viewTransition && typeof document.startViewTransition === 'function' && !reduced && !isRender) {
+      let out = resolveVoice(id);
+      document.startViewTransition(() => { out = commit(id); });
+      return out;
+    }
+    return commit(id);
   };
   bar.addEventListener('click', e => {
     const b = e.target.closest('[data-voice]');
