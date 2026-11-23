@@ -139,6 +139,25 @@ export const TARGETS = [
     ],
   },
   {
+    slug: 'workbench',
+    kind: 'grammar',
+    summary: '3-column fixed-viewport course workbench with curriculum tree, live HUD chips, 2.5D isometric SVG or 3D stage, auto-computed WHAT CHANGED diffs, synchronized codeBlock, YOU’LL LEARN (moments.js), live scrub() overrides, and Practice checks.',
+    triggers: ['course workbench', 'stepped workbench', 'isometric walkthrough', 'system design workbench', 'algorithm workbench', 'three column workbench'],
+    modules: {
+      '@saxster/atlas/workbench.js': ['startWorkbench', 'computeWorkbenchTour', 'normalizeCurriculum', 'computeWorkbenchProgress', 'buildStepOutcome'],
+      '@saxster/atlas/iso_kit.js': ['isoSvg', 'isoGrid', 'isoHatchDefs', 'isoGradientDefs', 'isoNode', 'isoBadge', 'isoNodeMeter', 'isoWire', 'isoPacketFlow', 'isoBox'],
+      '@saxster/atlas/prose.js': ['scrub', 'paramChip', 'val', 'term', 'codeBlock', 'diffList', 'diffStepState', 'beatBadge', 'calloutBox', 'learnChecklist', 'stateTable'],
+      '@saxster/atlas/moments.js': ['computeOutcome'],
+      '@saxster/atlas/checks.js': ['checks', 'near'],
+    },
+    templateDir: 'examples/minimal/workbench',
+    templateFiles: ['model.js', 'checks.mjs', 'scene.js', 'figure.js', 'main.js'],
+    invariants: [
+      'Compute every step KPI, state table row, diff, and practice answer purely inside model.js and verify independently in checks.mjs.',
+      'Drive animated packet flows (isoPacketFlow) and camera viewBox transitions purely from time t so ?render window.seek(t) stays deterministic.',
+    ],
+  },
+  {
     slug: 'prims',
     kind: 'kit',
     summary: 'Core 3D paper-and-ink mathematical and scientific building blocks (axes, plots, surfaces, vector fields, streamlines, equal-flux fieldLines, flowBeads, lattices, molecules, particles, diegetic canvasPlate, ink-outlined billboard).',
@@ -245,7 +264,7 @@ export const TARGETS = [
     summary: 'Reactive prose & visual-proof kit: Bret Victor 5px/step inline scrub(), discrete paramChip(), execution-traced codeBlock(), epistemic/diff badge(), lookalike foilCard(), step diffList(), byte-offset frameInspector(), live val(), Amit Patel [data-part] term(), Oliver Byrne SVG proof chips, and Nicky Case expandable aside().',
     triggers: ['scrubbable numbers', 'reactive prose', 'byrne chips', 'nutshell aside', 'inline scrubber', 'code block trace', 'parameter chip', 'lookalike foil', 'frame inspector', 'what changed diff'],
     modules: {
-      '@saxster/atlas/prose.js': ['scrub', 'val', 'term', 'byrne', 'aside', 'paramChip', 'codeBlock', 'badge', 'foilCard', 'diffList', 'frameInspector', 'bindProse', 'anatomyOverlay', 'bindAnatomyOverlay'],
+      '@saxster/atlas/prose.js': ['scrub', 'val', 'term', 'byrne', 'aside', 'paramChip', 'codeBlock', 'badge', 'foilCard', 'diffList', 'diffStepState', 'beatBadge', 'calloutBox', 'learnChecklist', 'stateTable', 'frameInspector', 'bindProse', 'anatomyOverlay', 'bindAnatomyOverlay'],
       '@saxster/atlas/theme.js': ['BYRNE_THEME', 'auditTheme'],
     },
     invariants: [
@@ -469,6 +488,40 @@ export const TARGETS = [
     },
     invariants: [
       'Follow docs/voices/plotter-draft.md and docs/verification-rubric.md: zero gradients, filters, skews, stroked text, bold/italic caps, or invented dimensions (mark ambiguous specs NEEDS QUALIFICATION).',
+    ],
+  },
+  {
+    slug: 'iso-print',
+    kind: 'voice',
+    register: 'creative',
+    voiceDoc: 'docs/voices/iso-print.md',
+    summary: 'Register 2 (Creative Atelier) — Editorial 2.5D isometric printmaking: diagonal hatched shaded faces, vignetted isometric grid, synchronized pseudocode/state tables, and lit-object dark stage preservation.',
+    triggers: ['iso print', 'isometric print', 'algorithm print', 'lit object dark stage'],
+    modules: {
+      '@saxster/atlas/workbench.js': ['startWorkbench'],
+      '@saxster/atlas/iso_kit.js': ['isoSvg', 'isoGrid', 'isoHatchDefs', 'isoBox', 'isoBadge'],
+      '@saxster/atlas/prose.js': ['codeBlock', 'stateTable', 'beatBadge', 'calloutBox', 'scrub'],
+      '@saxster/atlas/theme.js': ['applyVoice', 'auditTheme'],
+    },
+    invariants: [
+      'Preserve lit object contrast on dark stages (data-theme="dark") and pair isoHatchDefs() shaded faces with clean ink outlines.',
+    ],
+  },
+  {
+    slug: 'system-notebook',
+    kind: 'voice',
+    register: 'creative',
+    voiceDoc: 'docs/voices/system-notebook.md',
+    summary: 'Register 2 (Creative Atelier) — Warm monospaced system architecture notebook: offset hard shadows, pastel gradient isoNode topologies, inline isoNodeMeter telemetry, stateless isoPacketFlow beads, and warm espresso dark mode.',
+    triggers: ['system notebook', 'warm espresso', 'distributed systems notebook', 'topology workbench'],
+    modules: {
+      '@saxster/atlas/workbench.js': ['startWorkbench'],
+      '@saxster/atlas/iso_kit.js': ['isoSvg', 'isoGrid', 'isoGradientDefs', 'isoNode', 'isoNodeMeter', 'isoWire', 'isoPacketFlow', 'isoBadge'],
+      '@saxster/atlas/prose.js': ['diffStepState', 'diffList', 'beatBadge', 'calloutBox', 'learnChecklist'],
+      '@saxster/atlas/theme.js': ['applyVoice', 'auditTheme'],
+    },
+    invariants: [
+      'Derive telemetry meters, latencies, and step diffs from pure model.js queueing/hashing math and verify both light and warm espresso dark modes against auditTheme().',
     ],
   },
   {

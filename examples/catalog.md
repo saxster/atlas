@@ -108,3 +108,12 @@ probability, sampling and inference
 | `statistics/bayes` | `explorer` | Why a 95 % accurate test can still be mostly wrong | base rates, false positives and Bayes’ rule | `examples/statistics/bayes/` | `examples/statistics/bayes/?present` |
 | `statistics/hypothesis` | `explorer` | Signal, noise and the 5 % line | p-values, statistical power and 95 % confidence intervals | `examples/statistics/hypothesis/` | `examples/statistics/hypothesis/?present` |
 | `statistics/effort-transfer` | `explorer` | Rewarding effort & pooling replications | why four n ≈ 240 studies flicker while N = 1,457 meta-analysis resolves d = 0.22 | `examples/statistics/effort-transfer/` | `examples/statistics/effort-transfer/?present` |
+
+## Atlas of Systems & Algorithms (`examples/systems/`)
+
+load balancing, consistent hashing, and distributed flows
+
+| ID | Grammar | Title | Subtitle | Path | Present URL |
+| --- | --- | --- | --- | --- | --- |
+| `systems/load-balancing` | `workbench` | Load Balancing | round robin, least connections, heavy-work skew, and health checks | `examples/systems/load-balancing/` | `examples/systems/load-balancing/?present` |
+| `systems/consistent-hashing` | `workbench` | Consistent Hashing | add or remove servers while moving only a sliver of the keys | `examples/systems/consistent-hashing/` | `examples/systems/consistent-hashing/?present` |

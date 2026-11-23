@@ -212,7 +212,7 @@ $ npx atlas takes physics/newton --voices textbook-pure,bugged-sketchbook,whacky
       </article>
     </div>
 
-    <h2>Six ways to work a figure</h2>
+    <h2>Seven ways to work a figure</h2>
     <ul>
       <li><b>Book.</b> Scroll turns the page and the camera moves; click a part to break it down. <a href="examples/minimal/book/">Example</a></li>
       <li><b>Machine.</b> Numbered steps, one live at a time, Manual or Auto, with optional section cuts. <a href="examples/minimal/machine/">Example</a></li>
@@ -220,6 +220,7 @@ $ npx atlas takes physics/newton --voices textbook-pure,bugged-sketchbook,whacky
       <li><b>Sandbox.</b> Place, drag or wire pieces in 3D, enter matrices, and undo resets cleanly. <a href="examples/minimal/sandbox/">Example</a></li>
       <li><b>Teardown.</b> Explode multi-part mechanisms and hardware assemblies without cutting solids. <a href="examples/minimal/teardown/">Example</a></li>
       <li><b>Blueprint.</b> Watertight CSG floorplans, orthographic hatching, dimensions, and section cuts. <a href="examples/minimal/blueprint/">Example</a></li>
+      <li><b>Workbench.</b> Three-column interactive course studio with live KPI HUD, auto-computed step diffs, synchronized code, and light/dark themes. <a href="examples/minimal/workbench/">Example</a></li>
     </ul>
 
     <h2>Anatomy of an Atlas figure</h2>
@@ -249,7 +250,7 @@ npx atlas mcp</pre>
     const STARTER_PROMPT = [
       'Build a new interactive teaching figure using @saxster/atlas.',
       'First fetch https://saxster.github.io/atlas/llms.txt (or run `npx atlas boot <grammar>` / `npx atlas mcp`).',
-      'Scaffold with `npx atlas new <subject>/<id> --grammar machine|book|explorer|sandbox|teardown|blueprint`.',
+      'Scaffold with `npx atlas new <subject>/<id> --grammar machine|book|explorer|sandbox|teardown|blueprint|workbench`.',
       'Invariants: keep math pure inside model.js (zero DOM/Three.js), verify independently in checks.mjs (`npx atlas check`), and ensure ?render window.seek(t) is stateless and order-independent.',
     ].join('\n');
 

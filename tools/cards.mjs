@@ -27,11 +27,11 @@ for (const j of jobs) {
   const t = j.book ? R.mid(Math.min(j.card.page || 0, R.pages - 1)) : (j.card.at ?? R.duration - 0.05);
   await R.seek(t);
   // the figure's canvas, cropped from its centre to the cards' 9:8
-  const box = await R.page.evaluate(() => { const r = document.getElementById('gl').getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
+  const box = await R.page.evaluate(() => { const r = (document.getElementById('gl') || document.querySelector('.wb-stage-canvas, .figure')).getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
   let w = box.w, h = w * 8 / 9; if (h > box.h) { h = box.h; w = h * 9 / 8; }
   const clip = { x: box.x + (box.w - w) / 2, y: box.y + (box.h - h) / 2, width: w, height: h };
   // the picture is the scene and its labels: the figure's hint, corners and badges are page furniture
-  await R.page.addStyleTag({ content: '.hintbar, .corner, .speed, .hint, #hint, .fig-no, .readout { visibility: hidden !important; }' });
+  await R.page.addStyleTag({ content: '.hintbar, .corner, .speed, .hint, #hint, .fig-no, .readout, .wb-hud, .wb-tools, .wb-legend { visibility: hidden !important; }' });
   await R.seek(t);
   const out = path.join(EXAMPLES, j.s.id, 'img', `${j.id}.jpg`); fs.mkdirSync(path.dirname(out), { recursive: true });
   await R.page.screenshot({ path: out, type: 'jpeg', quality: 90, clip });

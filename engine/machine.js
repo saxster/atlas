@@ -20,7 +20,7 @@
 //     frames there apart from real jumps. Step starts and ends count as events too.
 // }
 import { createStage, bindPlaybackLifecycle, smooth, wireModeBar, mountShareButton, mountCutBar, mountMediumBar } from './stage.js';
-import { bindProse } from './prose.js';
+import { bindProse, diffList, diffStepState, beatBadge } from './prose.js';
 import { mountSoundToggle, playBoop } from './sound.js';
 import { mountStageOverlay, decodeReviewPins } from './review.js';
 import { mountPresentMode } from './present.js';
@@ -122,6 +122,9 @@ export function startMachine(figure) {
     if (e.target.closest?.('button, input, select, textarea, a')) return;
     if (mode === 'auto' && !RENDER) idleWait = 25;
     if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (done === N) startOver(); else press(done + 1); }
+    else if (e.key === 'ArrowRight' && !k && done < N) { e.preventDefault(); press(done + 1); }
+    else if (e.key === 'ArrowLeft' && !k && done > 0) { e.preventDefault(); done = Math.max(0, done - 1); }
+    else if ((e.key === 'r' || e.key === 'R') && !k && done > 0) { e.preventDefault(); k = done; u = 0; }
     if (e.key === 'Escape') S.select(null);
   });
 
@@ -139,6 +142,13 @@ export function startMachine(figure) {
     pNote.className = 'prose-note';
     pNote.innerHTML = typeof figure.prose === 'function' ? figure.prose(mParams) : figure.prose;
     $('steps').before(pNote);
+  }
+  let diffBox = null;
+  if (figure.diffFields || STEPS.some(s => s.diff || s.beat)) {
+    diffBox = document.createElement('div');
+    diffBox.className = 'machine-diff';
+    diffBox.hidden = true;
+    $('again')?.after(diffBox);
   }
   const soundCtl = figure.sonify ? mountSoundToggle($('again'), { label: 'Sound' }) : null;
   const proseRoot = document.querySelector('main') || document.body;
@@ -231,6 +241,20 @@ export function startMachine(figure) {
       const at = stepB[(curK || curDone + 1) - 1]; if (at && narrowQ.matches && !RENDER) at.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       $('again').classList.toggle('strong', curDone === N);
       $('hint').textContent = hintAt(curDone, curK);
+      if (diffBox) {
+        const activeIdx = Math.max(0, (curK || curDone) - 1);
+        const stObj = (curK || curDone) > 0 ? STEPS[activeIdx] : null;
+        const beatHtml = stObj?.beat ? beatBadge(stObj.beat) : '';
+        let diffItems = stObj && typeof stObj.diff === 'function' ? stObj.diff(state) : stObj?.diff;
+        if (!diffItems && stObj && Array.isArray(figure.diffFields) && activeIdx > 0 && figure.state) {
+          const prevClock = T0[activeIdx - 1] + STEPS[activeIdx - 1].run;
+          const prevSt = figure.state(prevClock, life.reduced);
+          diffItems = diffStepState(prevSt, state, figure.diffFields);
+        }
+        const dl = diffItems && diffItems.length ? diffList(diffItems, { title: 'What changed' }) : '';
+        diffBox.innerHTML = beatHtml + dl;
+        diffBox.hidden = !(beatHtml || dl);
+      }
       overlay?.refreshPins();
       presentCtl?.sync();
     }

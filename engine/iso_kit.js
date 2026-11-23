@@ -178,8 +178,13 @@ export function isoBox({
   x = 0, y = 0, z = 0, dx = 24, dy = 24, dz = 16,
   tone = 'paper', origin = [84, 62], scale = 1,
   outerW = 0.48, innerW = 0.18, cls = '', attr = '',
+  rightHatch = null, leftFillOverride = null, topFillOverride = null, rightFillOverride = null,
+  dashedTop = false, topLabel = '', leftLabel = '', dataPart = '',
 } = {}) {
-  const [topFill, leftFill, rightFill] = resolveIsoTone(tone);
+  const [topFill0, leftFill0, rightFill0] = resolveIsoTone(tone);
+  const topFill = topFillOverride || topFill0;
+  const leftFill = leftFillOverride || leftFill0;
+  const rightFill = rightHatch || rightFillOverride || rightFill0;
   const p001 = isoPt(x, y, z + dz, origin, scale);
   const p101 = isoPt(x + dx, y, z + dz, origin, scale);
   const p111 = isoPt(x + dx, y + dy, z + dz, origin, scale);
@@ -194,14 +199,23 @@ export function isoBox({
   const silhouette = `M${p001} L${p101} L${p100} L${p110} L${p010} L${p011} Z`;
   const creases = `M${p011} L${p111} L${p101} M${p111} L${p110}`;
   const cAttr = cls ? ` class="${esc(cls)}"` : '';
+  const pAttr = dataPart ? ` data-part="${esc(dataPart)}"` : '';
   const extra = attr ? ` ${attr}` : '';
+  const dashAttr = dashedTop ? ' stroke-dasharray="3.2 2.4"' : '';
+  const topTxt = topLabel
+    ? `<text transform="${isoTextTransform('top', x + dx * 0.5, y + dy * 0.5, z + dz, { origin, scale })}" text-anchor="middle" dominant-baseline="central" font-family="var(--mono, ui-monospace, monospace)" font-size="${f2(Math.max(6, Math.min(11, Math.min(dx, dy) * 0.36 * scale)))}" font-weight="700" fill="${INK}">${esc(topLabel)}</text>`
+    : '';
+  const leftTxt = leftLabel
+    ? `<text transform="${isoTextTransform('left', x + dx * 0.5, y + dy, z + dz * 0.48, { origin, scale })}" text-anchor="middle" dominant-baseline="central" font-family="var(--mono, ui-monospace, monospace)" font-size="${f2(Math.max(6, Math.min(11, dz * 0.42 * scale)))}" font-weight="700" fill="#f7f4ee">${esc(leftLabel)}</text>`
+    : '';
 
-  return `<g${cAttr}${extra}>` +
+  return `<g${cAttr}${pAttr}${extra}>` +
     `<path d="${leftFace}" fill="${leftFill}" stroke="none"/>` +
     `<path d="${rightFace}" fill="${rightFill}" stroke="none"/>` +
     `<path d="${topFace}" fill="${topFill}" stroke="none"/>` +
-    `<path d="${creases}" fill="none" stroke="${INK}" stroke-width="${innerW}" stroke-linecap="round" stroke-linejoin="round"/>` +
-    `<path d="${silhouette}" fill="none" stroke="${INK}" stroke-width="${outerW}" stroke-linecap="round" stroke-linejoin="round"/>` +
+    `<path d="${creases}" fill="none" stroke="${INK}" stroke-width="${innerW}" stroke-linecap="round" stroke-linejoin="round"${dashAttr}/>` +
+    `<path d="${silhouette}" fill="none" stroke="${INK}" stroke-width="${outerW}" stroke-linecap="round" stroke-linejoin="round"${dashAttr}/>` +
+    topTxt + leftTxt +
     `</g>`;
 }
 
@@ -617,4 +631,374 @@ export function isoPourOver({ step = 1, steps = ['Drinks', 'Pastry', 'Pickup'], 
       `</g>`;
   }).join('');
   return `<g class="iso-pour-over">${liquid}${carafe}${dripper}${nodes}</g>`;
+}
+
+// ---------- 2.5D Workbench Stage & System Topology Primitives ----------
+
+export const ISO_GRADIENT_TONES = Object.freeze({
+  sky:    { top0: '#dfebf9', top1: '#cde0f5', side0: '#bcd3ef', side1: '#a9c5e8', text: '#1d324d' },
+  sage:   { top0: '#e2f2d7', top1: '#d1e9c2', side0: '#c3e1b2', side1: '#b3d79f', text: '#1f3b1c' },
+  violet: { top0: '#f2eaf9', top1: '#e6dbf4', side0: '#d9cbef', side1: '#cbbae6', text: '#352654' },
+  peach:  { top0: '#fee6cc', top1: '#fcd4ad', side0: '#f9c697', side1: '#f3b47f', text: '#572d14' },
+  gold:   { top0: '#fff3d6', top1: '#fee7b8', side0: '#fcdb9c', side1: '#f6cd82', text: '#4a360d' },
+  slab:   { top0: '#f7f0e7', top1: '#f0e7dc', side0: '#ece2d5', side1: '#e3d7c8', text: '#2f2b26' },
+  slate:  { top0: '#eaecf0', top1: '#dde1e7', side0: '#cdd3dc', side1: '#bfc7d2', text: '#242933' },
+  coral:  { top0: '#fbe2db', top1: '#f7cec3', side0: '#f1b6a7', side1: '#e89e8c', text: '#5c1f14' },
+});
+
+export function isoGradientDefs(prefix = 'iso-g') {
+  const p = esc(prefix);
+  return Object.entries(ISO_GRADIENT_TONES).map(([role, c]) => (
+    `<linearGradient id="${p}-${role}-top" x1="0" y1="0" x2="0.35" y2="1">` +
+      `<stop offset="0" stop-color="var(--iso-g-${role}-top0, ${c.top0})"/>` +
+      `<stop offset="1" stop-color="var(--iso-g-${role}-top1, ${c.top1})"/>` +
+    `</linearGradient>` +
+    `<linearGradient id="${p}-${role}-side" x1="0" y1="0" x2="0" y2="1">` +
+      `<stop offset="0" stop-color="var(--iso-g-${role}-side0, ${c.side0})"/>` +
+      `<stop offset="1" stop-color="var(--iso-g-${role}-side1, ${c.side1})"/>` +
+    `</linearGradient>`
+  )).join('');
+}
+
+export function isoHatchDefs(prefix = 'iso-h', {
+  color = 'var(--accent, #c94930)',
+  bg = 'var(--wb-obj-top, #fbf9f5)',
+  angle = 32,
+  densePitch = 4.4,
+  widePitch = 6.6,
+} = {}) {
+  const p = esc(prefix);
+  const dp = f2(Math.max(2.4, Number(densePitch) || 4.4));
+  const wp = f2(Math.max(3.2, Number(widePitch) || 6.6));
+  const dw = f2(dp * 0.56);
+  const ww = f2(wp * 0.45);
+  return [
+    `<pattern id="${p}-dense" width="${dp}" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(${f2(angle)})">` +
+      `<rect width="${dp}" height="8" fill="${bg}"/>` +
+      `<rect width="${dw}" height="8" fill="${color}"/>` +
+    `</pattern>`,
+    `<pattern id="${p}-wide" width="${wp}" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(${f2(angle)})">` +
+      `<rect width="${wp}" height="8" fill="${bg}"/>` +
+      `<rect width="${ww}" height="8" fill="${color}"/>` +
+    `</pattern>`,
+    `<pattern id="${p}-band" width="4.8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(${f2(-angle - 6)})">` +
+      `<rect width="4.8" height="8" fill="${bg}"/>` +
+      `<rect x="1.4" width="1.8" height="8" fill="${color}"/>` +
+    `</pattern>`,
+  ].join('');
+}
+
+function clipSegToRect(x0, y0, x1, y1, xmin, ymin, xmax, ymax) {
+  let t0 = 0, t1 = 1;
+  const dx = x1 - x0, dy = y1 - y0;
+  for (const [p, q] of [[-dx, x0 - xmin], [dx, xmax - x0], [-dy, y0 - ymin], [dy, ymax - y0]]) {
+    if (Math.abs(p) < 1e-12) {
+      if (q < 0) return null;
+    } else {
+      const r = q / p;
+      if (p < 0) { if (r > t1) return null; if (r > t0) t0 = r; }
+      else { if (r < t0) return null; if (r < t1) t1 = r; }
+    }
+  }
+  return [x0 + t0 * dx, y0 + t0 * dy, x0 + t1 * dx, y0 + t1 * dy];
+}
+
+export function isoGrid({
+  vb = [0, 0, 600, 420],
+  step = 28,
+  stroke = 'var(--wb-grid, #dfd9ce)',
+  maskId = 'iso-grid-fade',
+  origin = null,
+  opacity = 0.85,
+} = {}) {
+  const [vx, vy, vw, vh] = vb;
+  const cx = origin ? origin[0] : vx + vw * 0.5;
+  const cy = origin ? origin[1] : vy + vh * 0.5;
+  const st = Math.max(12, Number(step) || 28);
+  const maxR = Math.hypot(vw, vh) * 0.8;
+  const m = Math.ceil(maxR / st) + 2;
+  const xMin = vx + 1, yMin = vy + 1, xMax = vx + vw - 1, yMax = vy + vh - 1;
+  const lines = [];
+  for (let i = -m; i <= m; i++) {
+    const segA = clipSegToRect(
+      cx + (i * st - maxR) * COS30, cy + (i * st + maxR) * SIN30,
+      cx + (i * st + maxR) * COS30, cy + (i * st - maxR) * SIN30,
+      xMin, yMin, xMax, yMax,
+    );
+    if (segA) lines.push(`M${f2(segA[0])},${f2(segA[1])} L${f2(segA[2])},${f2(segA[3])}`);
+    const segB = clipSegToRect(
+      cx + (-maxR - i * st) * COS30, cy + (-maxR + i * st) * SIN30,
+      cx + (maxR - i * st) * COS30, cy + (maxR + i * st) * SIN30,
+      xMin, yMin, xMax, yMax,
+    );
+    if (segB) lines.push(`M${f2(segB[0])},${f2(segB[1])} L${f2(segB[2])},${f2(segB[3])}`);
+  }
+  const mid = esc(maskId);
+  const gradId = `${mid}-grad`;
+  const clipId = `${mid}-clip`;
+  return `<g class="iso-grid" aria-hidden="true">` +
+    `<defs>` +
+      `<clipPath id="${clipId}"><rect x="${vx}" y="${vy}" width="${vw}" height="${vh}"/></clipPath>` +
+      `<radialGradient id="${gradId}" cx="50%" cy="50%" r="50%">` +
+        `<stop offset="0%" stop-color="#fff" stop-opacity="1"/>` +
+        `<stop offset="68%" stop-color="#fff" stop-opacity="0.72"/>` +
+        `<stop offset="100%" stop-color="#fff" stop-opacity="0"/>` +
+      `</radialGradient>` +
+      `<mask id="${mid}"><rect x="${vx}" y="${vy}" width="${vw}" height="${vh}" fill="url(#${gradId})"/></mask>` +
+    `</defs>` +
+    `<g clip-path="url(#${clipId})"><path d="${lines.join(' ')}" fill="none" stroke="${stroke}" stroke-width="0.8" opacity="${f2(opacity)}" mask="url(#${mid})"/></g>` +
+  `</g>`;
+}
+
+function renderNodeIcon(icon, cx, cy, stroke) {
+  if (!icon) return '';
+  const c = esc(stroke);
+  if (icon === 'globe') {
+    return `<g transform="translate(${f2(cx)} ${f2(cy)})" fill="none" stroke="${c}" stroke-width="1.35" stroke-linecap="round">` +
+      `<circle r="7.5"/><ellipse rx="3.4" ry="7.5"/><line x1="-7.5" y1="0" x2="7.5" y2="0"/>` +
+    `</g>`;
+  }
+  if (icon === 'server') {
+    return `<g transform="translate(${f2(cx)} ${f2(cy)})" fill="none" stroke="${c}" stroke-width="1.3" stroke-linejoin="round">` +
+      `<rect x="-8" y="-6.5" width="16" height="5.5" rx="1.4"/><rect x="-8" y="1" width="16" height="5.5" rx="1.4"/>` +
+      `<circle cx="-4.5" cy="-3.75" r="0.9" fill="${c}" stroke="none"/><circle cx="-4.5" cy="3.75" r="0.9" fill="${c}" stroke="none"/>` +
+    `</g>`;
+  }
+  if (icon === 'lb') {
+    return `<g transform="translate(${f2(cx)} ${f2(cy)})" fill="none" stroke="${c}" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round">` +
+      `<line x1="-8" y1="0" x2="-2" y2="0"/><path d="M-2,0 L5,-5.5 M-2,0 L6,0 M-2,0 L5,5.5"/>` +
+      `<circle cx="6.5" cy="-5.5" r="1.4" fill="${c}"/><circle cx="7.5" cy="0" r="1.4" fill="${c}"/><circle cx="6.5" cy="5.5" r="1.4" fill="${c}"/>` +
+    `</g>`;
+  }
+  if (icon === 'db') {
+    return `<g transform="translate(${f2(cx)} ${f2(cy)})" fill="none" stroke="${c}" stroke-width="1.35">` +
+      `<ellipse cx="0" cy="-4.5" rx="7" ry="2.6"/><path d="M-7,-4.5 L-7,4.5 A7,2.6 0 0 0 7,4.5 L7,-4.5"/>` +
+      `<path d="M-7,0 A7,2.6 0 0 0 7,0"/>` +
+    `</g>`;
+  }
+  if (icon === 'laptop') {
+    return `<g transform="translate(${f2(cx)} ${f2(cy)})" fill="none" stroke="${c}" stroke-width="1.35" stroke-linejoin="round">` +
+      `<rect x="-7.5" y="-6.5" width="15" height="9.5" rx="1.4"/><path d="M-10.5,3.5 L10.5,3.5 L8.5,6.5 L-8.5,6.5 Z"/>` +
+    `</g>`;
+  }
+  if (icon === 'queue') {
+    return `<g transform="translate(${f2(cx)} ${f2(cy)})" fill="none" stroke="${c}" stroke-width="1.35">` +
+      `<rect x="-9" y="-5" width="18" height="10" rx="2"/><line x1="-3" y1="-5" x2="-3" y2="5"/><line x1="3" y1="-5" x2="3" y2="5"/>` +
+    `</g>`;
+  }
+  return '';
+}
+
+export function isoNode({
+  x = 0, y = 0, z = 0,
+  shape = 'hex',
+  rx = 34, ry = 20, h = 15,
+  tone = 'sky', hatch = '',
+  title = '', sub = '', icon = '',
+  part = '', status = '',
+  origin = [300, 210], scale = 1,
+  gradPrefix = 'iso-g', outerW = 1.25, innerW = 0.55,
+} = {}) {
+  const s = Number(scale) || 1;
+  const rxs = f2(rx * s), rys = f2(ry * s), hs = f2(h * s);
+  const [tx, ty] = isoPt(x, y, z + h, origin, s);
+  const [, by] = isoPt(x, y, z, origin, s);
+  const ink = 'var(--wb-obj-ink, var(--strong, #222328))';
+  const isGrad = Boolean(ISO_GRADIENT_TONES[tone]);
+  const topFill = isGrad ? `url(#${esc(gradPrefix)}-${tone}-top)` : resolveIsoTone(tone)[0];
+  const sideFill = hatch || (isGrad ? `url(#${esc(gradPrefix)}-${tone}-side)` : resolveIsoTone(tone)[1]);
+  const textCol = isGrad ? 'var(--wb-node-text, var(--strong, #1d1b18))' : 'var(--wb-obj-ink, #222328)';
+  const pAttr = part ? ` data-part="${esc(part)}"` : '';
+  const downOpacity = status === 'down' ? ' opacity="0.68"' : '';
+
+  let bodySvg = '';
+  if (shape === 'box') {
+    const dx = rx * 1.15, dy = ry * 1.15;
+    bodySvg = isoBox({
+      x: x - dx * 0.5, y: y - dy * 0.5, z, dx, dy, dz: h,
+      tone: isGrad ? 'paper' : tone, origin, scale: s,
+      outerW, innerW, topFillOverride: topFill, rightHatch: hatch || null,
+    });
+  } else if (shape === 'cyl') {
+    const bodyD = `M${f2(tx - rxs)},${ty} L${f2(tx - rxs)},${by} A${rxs},${rys} 0 0 0 ${f2(tx + rxs)},${by} L${f2(tx + rxs)},${ty} Z`;
+    const bandD = `M${f2(tx - rxs)},${f2(ty + hs * 0.34)} A${rxs},${rys} 0 0 0 ${f2(tx + rxs)},${f2(ty + hs * 0.34)}`;
+    bodySvg = `<path d="${bodyD}" fill="${sideFill}" stroke="${ink}" stroke-width="${outerW}" stroke-linejoin="round"/>` +
+      `<path d="${bandD}" fill="none" stroke="${ink}" stroke-width="${innerW}" opacity="0.45"/>` +
+      `<ellipse cx="${tx}" cy="${ty}" rx="${rxs}" ry="${rys}" fill="${topFill}" stroke="${ink}" stroke-width="${outerW}"/>`;
+  } else {
+    // 'hex' or 'slab': beveled 6-point isometric platform with clean straight side skirts
+    const ch = shape === 'slab' ? 0.58 : 0.44;
+    const ptsTop = [
+      [tx, f2(ty - rys)],
+      [f2(tx + rxs * 0.92), f2(ty - rys * ch)],
+      [f2(tx + rxs * 0.92), f2(ty + rys * ch)],
+      [tx, f2(ty + rys)],
+      [f2(tx - rxs * 0.92), f2(ty + rys * ch)],
+      [f2(tx - rxs * 0.92), f2(ty - rys * ch)],
+    ];
+    const ptsBot = ptsTop.map(([px, py]) => [px, f2(py + hs)]);
+    const topD = ptsTop.map((p, i) => `${i ? 'L' : 'M'}${p[0]},${p[1]}`).join(' ') + ' Z';
+    const skirtD = `M${ptsTop[5][0]},${ptsTop[5][1]} L${ptsBot[5][0]},${ptsBot[5][1]} L${ptsBot[4][0]},${ptsBot[4][1]} L${ptsBot[3][0]},${ptsBot[3][1]} L${ptsBot[2][0]},${ptsBot[2][1]} L${ptsBot[1][0]},${ptsBot[1][1]} L${ptsTop[1][0]},${ptsTop[1][1]} L${ptsTop[2][0]},${ptsTop[2][1]} L${ptsTop[3][0]},${ptsTop[3][1]} L${ptsTop[4][0]},${ptsTop[4][1]} Z`;
+    const creases = `M${ptsTop[4][0]},${ptsTop[4][1]} L${ptsBot[4][0]},${ptsBot[4][1]} M${ptsTop[3][0]},${ptsTop[3][1]} L${ptsBot[3][0]},${ptsBot[3][1]} M${ptsTop[2][0]},${ptsTop[2][1]} L${ptsBot[2][0]},${ptsBot[2][1]}`;
+    bodySvg = `<path d="${skirtD}" fill="${sideFill}" stroke="${ink}" stroke-width="${outerW}" stroke-linejoin="round"/>` +
+      `<path d="${creases}" fill="none" stroke="${ink}" stroke-width="${innerW}" opacity="0.5"/>` +
+      `<path d="${topD}" fill="${topFill}" stroke="${ink}" stroke-width="${outerW}" stroke-linejoin="round"/>`;
+  }
+
+  const iconY = title ? ty - rys * 0.42 : ty;
+  const titleY = icon ? ty + rys * 0.56 : ty + 3;
+  const iconSvg = icon
+    ? (title ? `<g transform="translate(${tx} ${f2(iconY)}) scale(0.84) translate(${-tx} ${f2(-iconY)})">${renderNodeIcon(icon, tx, iconY, textCol)}</g>` : renderNodeIcon(icon, tx, iconY, textCol))
+    : '';
+  const titleSvg = title
+    ? `<text x="${tx}" y="${f2(titleY)}" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="${f2(shape === 'slab' ? 10 : 10.5)}" font-weight="700" fill="${textCol}">${esc(title)}</text>`
+    : '';
+  const downMark = status === 'down'
+    ? `<g stroke="var(--red-ink, #b8343a)" stroke-width="2.4" stroke-linecap="round">` +
+        `<line x1="${f2(tx - 8)}" y1="${f2(ty - 8)}" x2="${f2(tx + 8)}" y2="${f2(ty + 8)}"/>` +
+        `<line x1="${f2(tx + 8)}" y1="${f2(ty - 8)}" x2="${f2(tx - 8)}" y2="${f2(ty + 8)}"/>` +
+      `</g>`
+    : '';
+  const subPill = sub
+    ? isoBadge({ x: tx, y: f2(by + rys + 15), text: sub, tone: 'paper', dot: false })
+    : '';
+
+  return `<g class="iso-node${status ? ` is-${esc(status)}` : ''}"${pAttr}${downOpacity}>${bodySvg}${iconSvg}${titleSvg}${downMark}${subPill}</g>`;
+}
+
+export function isoBadge({
+  x = 0, y = 0, text = '',
+  tone = 'dark', anchor = null, dot = true, halo = false, part = '',
+} = {}) {
+  const txt = String(text ?? '');
+  const w = f2(Math.max(46, txt.length * 6.5 + 22));
+  const h = 22;
+  const bx = f2(x - w * 0.5), by = f2(y - h * 0.5);
+  const styles = {
+    dark:   { fill: '#222328', stroke: '#55575f', fg: '#f7f4ee' },
+    paper:  { fill: 'var(--card, #faf4eb)', stroke: 'var(--wb-obj-ink, #1d1b18)', fg: 'var(--strong, #1d1b18)' },
+    accent: { fill: 'var(--accent, #c94930)', stroke: 'var(--accent-deep, #9e3f2a)', fg: 'var(--accent-on, #ffffff)' },
+    danger: { fill: 'var(--wrong-bg, #fcefef)', stroke: 'var(--red-ink, #b8343a)', fg: 'var(--red-ink, #b8343a)' },
+    ok:     { fill: 'var(--right-bg, #eef7f1)', stroke: 'var(--green-ink, #236b43)', fg: 'var(--green-ink, #236b43)' },
+  };
+  const st = styles[tone] || styles.paper;
+  let leader = '';
+  if (Array.isArray(anchor) && anchor.length >= 2) {
+    const [ax, ay] = [f2(anchor[0]), f2(anchor[1])];
+    const lineCol = tone === 'accent' ? 'var(--accent, #c94930)' : 'var(--strong, #222328)';
+    leader = `<line x1="${ax}" y1="${ay}" x2="${f2(x)}" y2="${f2(y)}" stroke="${lineCol}" stroke-width="1.35" stroke-linecap="round"/>` +
+      (dot ? `<circle cx="${ax}" cy="${ay}" r="3.4" fill="${tone === 'accent' ? 'var(--accent, #c94930)' : 'var(--card, #fbf9f5)'}" stroke="${lineCol}" stroke-width="1.4"/>` : '');
+  }
+  const pAttr = part ? ` data-part="${esc(part)}"` : '';
+  const haloCls = halo ? ' iso-badge-halo' : '';
+  return `<g class="iso-badge${haloCls}"${pAttr}>` +
+    leader +
+    `<rect x="${bx}" y="${by}" width="${w}" height="${h}" rx="11" fill="${st.fill}" stroke="${st.stroke}" stroke-width="1.15"/>` +
+    `<text x="${f2(x)}" y="${f2(y + 3.6)}" text-anchor="middle" font-family="var(--mono, ui-monospace, monospace)" font-size="10.2" font-weight="600" fill="${st.fg}">${esc(txt)}</text>` +
+  `</g>`;
+}
+
+export function isoNodeMeter({
+  x = 0, y = 0, pct = 50, label = '', warnAt = 75, dangerAt = 90, compact = false,
+} = {}) {
+  const p = Math.max(0, Math.min(100, Number(pct) || 0));
+  const w = compact ? 86 : 104, h = 20;
+  const bx = f2(x - w * 0.5), by = f2(y - h * 0.5);
+  const barW = w - 52;
+  const fillW = f2((barW * p) / 100);
+  const barCol = p >= dangerAt ? '#d63a24' : p >= warnAt ? '#d9822b' : '#3fa456';
+  const txt = label || `${Math.round(p)}%`;
+  return `<g class="iso-node-meter">` +
+    `<rect x="${bx}" y="${by}" width="${w}" height="${h}" rx="10" fill="var(--card, #faf4eb)" stroke="var(--wb-obj-ink, #1d1b18)" stroke-width="1.1"/>` +
+    `<circle cx="${f2(bx + 10)}" cy="${f2(y)}" r="3.2" fill="${barCol}"/>` +
+    `<rect x="${f2(bx + 17)}" y="${f2(y - 3)}" width="${barW}" height="6" rx="3" fill="var(--faint, #ddd3c5)"/>` +
+    `<rect x="${f2(bx + 17)}" y="${f2(y - 3)}" width="${fillW}" height="6" rx="3" fill="${barCol}"/>` +
+    `<text x="${f2(bx + w - 7)}" y="${f2(y + 3.5)}" text-anchor="end" font-family="var(--mono, ui-monospace, monospace)" font-size="9.5" font-weight="700" fill="var(--strong, #1d1b18)">${esc(txt)}</text>` +
+  `</g>`;
+}
+
+export function isoWire({
+  pts = [], dashed = false, arrow = true, label = '', labelAt = 0.5, tone = 'ink', id = '', part = '',
+} = {}) {
+  if (!Array.isArray(pts) || pts.length < 2) return '';
+  const d = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${f2(p[0])},${f2(p[1])}`).join(' ');
+  const strokeMap = {
+    ink: 'var(--strong, #1d1b18)',
+    muted: 'var(--mid, #8b847a)',
+    accent: 'var(--accent, #c94930)',
+    danger: 'var(--red-ink, #b8343a)',
+    ok: 'var(--green-ink, #236b43)',
+  };
+  const stroke = strokeMap[tone] || tone || strokeMap.ink;
+  const dash = dashed ? ' stroke-dasharray="4.5 4.5"' : '';
+  let arrowSvg = '';
+  if (arrow) {
+    const a = pts[pts.length - 2], b = pts[pts.length - 1];
+    const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+    const leg = 6;
+    const p1 = [f2(b[0] - leg * Math.cos(ang - 0.55)), f2(b[1] - leg * Math.sin(ang - 0.55))];
+    const p2 = [f2(b[0] - leg * Math.cos(ang + 0.55)), f2(b[1] - leg * Math.sin(ang + 0.55))];
+    arrowSvg = `<path d="M${p1[0]},${p1[1]} L${f2(b[0])},${f2(b[1])} L${p2[0]},${p2[1]}" fill="none" stroke="${stroke}" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/>`;
+  }
+  let lblSvg = '';
+  if (label) {
+    const pt = sampleIsoPolyline(pts, labelAt);
+    lblSvg = isoBadge({ x: pt[0], y: pt[1], text: label, tone: 'paper', dot: false });
+  }
+  const idAttr = id ? ` id="${esc(id)}"` : '';
+  const pAttr = part ? ` data-part="${esc(part)}"` : '';
+  return `<g class="iso-wire"${idAttr}${pAttr}>` +
+    `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${dashed ? 1.2 : 1.55}" stroke-linecap="round" stroke-linejoin="round"${dash}${dashed ? ' opacity="0.72"' : ''}/>` +
+    arrowSvg + lblSvg +
+  `</g>`;
+}
+
+function sampleIsoPolyline(pts, u) {
+  const segs = [];
+  let total = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const dx = pts[i][0] - pts[i - 1][0], dy = pts[i][1] - pts[i - 1][1];
+    const len = Math.hypot(dx, dy);
+    segs.push({ a: pts[i - 1], b: pts[i], len });
+    total += len;
+  }
+  if (total <= 1e-6) return [f2(pts[0][0]), f2(pts[0][1])];
+  const clamped = Math.max(0, Math.min(1, Number(u) || 0));
+  let target = clamped * total;
+  for (const s of segs) {
+    if (target <= s.len || s === segs[segs.length - 1]) {
+      const k = s.len > 1e-6 ? target / s.len : 0;
+      return [f2(s.a[0] + (s.b[0] - s.a[0]) * k), f2(s.a[1] + (s.b[1] - s.a[1]) * k)];
+    }
+    target -= s.len;
+  }
+  const last = pts[pts.length - 1];
+  return [f2(last[0]), f2(last[1])];
+}
+
+export function isoPacketFlow({
+  pts = [], t = 0, count = 3, period = 2.4, r = 4,
+  tone = 'request', reverse = false, reduced = false,
+} = {}) {
+  if (!Array.isArray(pts) || pts.length < 2) return '';
+  const n = Math.max(1, Math.min(16, Math.round(count)));
+  const per = Math.max(0.2, Number(period) || 2.4);
+  const tones = {
+    request: '#d97a4f',
+    response: '#4caf50',
+    handshake: '#3b82f6',
+    heavy: '#c94930',
+    error: '#d63a24',
+  };
+  const fill = tones[tone] || tone || tones.request;
+  const dir = reverse ? -1 : 1;
+  const phaseShift = reduced ? 0 : (dir * (Number(t) || 0)) / per;
+  const beads = [];
+  for (let i = 0; i < n; i++) {
+    const rawU = (i / n) + phaseShift;
+    const u = ((rawU % 1) + 1) % 1;
+    const [bx, by] = sampleIsoPolyline(pts, u);
+    beads.push(`<circle cx="${bx}" cy="${by}" r="${f2(r)}" fill="${fill}" stroke="var(--strong, #1d1b18)" stroke-width="1.15"/>`);
+  }
+  return `<g class="iso-packet-flow" data-tone="${esc(tone)}">${beads.join('')}</g>`;
 }

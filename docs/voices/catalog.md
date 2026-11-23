@@ -21,6 +21,8 @@ Load any **Creator Voice** with `npx atlas boot <voice>` alongside `npx atlas bo
 - **`plotter-draft`** (`docs/voices/plotter-draft.md`) — Pure 2D orthographic construction plate (`engine/draft_kit.js`, `engine/draft_standard.json`): flat `1px` line hierarchy via opacity tokens (`primary`..`grid`), tip-first dashed transfer arrows, witness-broken dimensions, clipped H1/H2 hatching & S1 support ticks, even-odd inverse clips & luminance clearance masks, `draftCompactSvg` LOD, and non-boosting mark isolation.
 - **`moebius-printmaking`** (`docs/voices/moebius-printmaking.md`) — Moebius ligne-claire & Risograph printmaking (Maxime Heckel): `medium: 'moebius'` (hard specular islands + 3-tier screen-space cross-hatching) or `medium: 'risograph'` (CMYK rotated cell-center halftone dots + warm paper grain).
 - **`redblob-reactive-prose`** (`docs/voices/redblob-reactive-prose.md`) — Amit Patel (Red Blob Games) & Bret Victor (`Tangle`): 4-surface semantic hue lock across inline `scrub()`, live `val()`, bidirectional `[data-part]` `term()`, 2D chart `tangents`/`livePaths`, and 3D assemblies.
+- **`iso-print`** (`docs/voices/iso-print.md`) — Editorial 2.5D isometric printmaking: diagonal accent-hatched shaded faces, vignetted isometric grid, synchronized pseudocode/state tables, and lit-object dark stage preservation.
+- **`system-notebook`** (`docs/voices/system-notebook.md`) — Warm monospaced system architecture notebook: offset hard shadows, pastel gradient `isoNode` topologies, inline `isoNodeMeter` telemetry, stateless `isoPacketFlow` beads, and warm espresso dark mode.
 
 ## Register 3 — Slightly Quirky & Playful (Default Tactile Sketchbook & Toy-First · `quirk: 'slightly-quirky' | 'playful'`)
 - **`bugged-sketchbook`** *(Default Voice)* (`docs/voices/bugged-sketchbook.md`) — `thebuggeddev` interactive STEM sketchbook: `medium: 'pencil-wash'` (misregistered watercolor wash + subtle graphite edge wobble), flush-seam coplanar parts (`idOff`), 1D `axis` / damped `load` direct manipulation, hold-to-stall probes, `fieldLines` + `flowBeads`, and opt-in `sonify: true` (`createHum`, `playClick`).
@@ -45,4 +47,6 @@ Load any **Creator Voice** with `npx atlas boot <voice>` alongside `npx atlas bo
 | `ncase-playable-toy` | R3 | `playful` | `risograph` | `spring` | `clean` | `round` | `#c83b32` | `#efe8d8` / `#f7f2e7` |
 | `toybox-scale-joy` | R3 | `playful` | `risograph` | `spring` | `clean` | `round` | `#a86d0c` | `#f6efe0` / `#fffcf5` |
 | `whacky-lab` | R4 | `wild` | `moebius` | `spring` | `technical` | `round` | `#7654a3` | `#f3ead8` / `#fffaf0` |
+| `iso-print` | R2 | `atelier` | `risograph` | `smooth` | `clean` | `soft` | `#c94930` | `#f7f4ee` / `#fbf9f5` |
+| `system-notebook` | R2 | `atelier` | `paper-ink` | `smooth` | `technical` | `soft` | `#2e6f40` | `#f4ebe0` / `#faf4eb` |
 <!-- END GENERATED: voice-matrix -->

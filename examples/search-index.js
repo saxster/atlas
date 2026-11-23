@@ -8075,6 +8075,40 @@ export const SEARCH_INDEX = [
     "href": "statistics/effort-transfer/"
   },
   {
+    "id": "systems/load-balancing",
+    "kind": "workbench",
+    "subject": "Systems & Algorithms",
+    "title": "Load Balancing",
+    "sub": "round robin, least connections, heavy-work skew, and health checks",
+    "text": "Isometric client cluster sending requests through a load balancer across three backend servers with live CPU utilization meters",
+    "href": "systems/load-balancing/",
+    "links": [
+      {
+        "to": "concept:littles-law",
+        "why": "Concept · Little’s Law (active requests in flight)"
+      },
+      {
+        "to": "concept:mm1-queueing-latency",
+        "why": "Concept · M/M/1 queueing latency near saturation"
+      }
+    ]
+  },
+  {
+    "id": "systems/consistent-hashing",
+    "kind": "workbench",
+    "subject": "Systems & Algorithms",
+    "title": "Consistent Hashing",
+    "sub": "add or remove servers while moving only a sliver of the keys",
+    "text": "Isometric hash ring with four server nodes and keys migrating clockwise when one node fails",
+    "href": "systems/consistent-hashing/",
+    "links": [
+      {
+        "to": "concept:consistent-hashing",
+        "why": "Concept · Consistent hash ring & minimal key migration"
+      }
+    ]
+  },
+  {
     "id": "concept:diffusion",
     "kind": "concept",
     "subject": "Biology",
@@ -9743,6 +9777,60 @@ export const SEARCH_INDEX = [
       {
         "to": "statistics/hypothesis",
         "why": "Concept · Confidence intervals, p-values and statistical power"
+      }
+    ]
+  },
+  {
+    "id": "concept:asymptotic-growth",
+    "kind": "concept",
+    "subject": "Systems",
+    "title": "Asymptotic step growth (Big-O)",
+    "formula": "O(1) &lt; O(log n ) &lt; O( n ) &lt; O( n 2 )",
+    "formulaHtml": "O(1) &lt; O(log <i>n</i>) &lt; O(<i>n</i>) &lt; O(<i>n</i><sup>2</sup>)",
+    "href": "minimal/workbench/"
+  },
+  {
+    "id": "concept:littles-law",
+    "kind": "concept",
+    "subject": "Systems",
+    "title": "Little’s Law (active requests in flight)",
+    "formula": "L = λ · W",
+    "formulaHtml": "<i>L</i> = λ · <i>W</i>",
+    "href": "systems/load-balancing/",
+    "links": [
+      {
+        "to": "systems/load-balancing",
+        "why": "Concept · Little’s Law (active requests in flight)"
+      }
+    ]
+  },
+  {
+    "id": "concept:mm1-queueing-latency",
+    "kind": "concept",
+    "subject": "Systems",
+    "title": "M/M/1 queueing latency near saturation",
+    "formula": "E [ T ] = T 0 / (1 − ρ), &nbsp; p 95 = ln(20) · E [ T ]",
+    "formulaHtml": "<i>E</i>[<i>T</i>] = <i>T</i><sub>0</sub> / (1 − ρ), &nbsp;<i>p</i><sub>95</sub> = ln(20) · <i>E</i>[<i>T</i>]",
+    "href": "systems/load-balancing/",
+    "links": [
+      {
+        "to": "systems/load-balancing",
+        "why": "Concept · M/M/1 queueing latency near saturation"
+      }
+    ]
+  },
+  {
+    "id": "concept:consistent-hashing",
+    "kind": "concept",
+    "subject": "Systems",
+    "title": "Consistent hash ring & minimal key migration",
+    "formula": "keys moved ≈ 1 / N &nbsp;(vs. ( N − 1) / N for mod N )",
+    "formulaHtml": "keys moved ≈ 1 / <i>N</i> &nbsp;(vs. (<i>N</i> − 1) / <i>N</i> for mod <i>N</i>)",
+    "href": "systems/consistent-hashing/",
+    "links": [
+      {
+        "to": "systems/consistent-hashing",
+        "why": "Concept · Consistent hash ring & minimal key migration"
       }
     ]
   },

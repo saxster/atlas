@@ -1,6 +1,6 @@
 {
   "schema": "atlas.catalog.v1",
-  "total": 58,
+  "total": 60,
   "subjects": [
     {
       "id": "biology",
@@ -36,6 +36,11 @@
       "id": "statistics",
       "name": "Atlas of Statistics",
       "count": 5
+    },
+    {
+      "id": "systems",
+      "name": "Atlas of Systems & Algorithms",
+      "count": 2
     }
   ],
   "examples": [
@@ -732,6 +737,30 @@
       "path": "examples/statistics/effort-transfer",
       "url": "examples/statistics/effort-transfer/",
       "presentUrl": "examples/statistics/effort-transfer/?present",
+      "hasModel": true,
+      "hasChecks": true
+    },
+    {
+      "subject": "systems",
+      "id": "load-balancing",
+      "grammar": "workbench",
+      "title": "Load Balancing",
+      "sub": "round robin, least connections, heavy-work skew, and health checks",
+      "path": "examples/systems/load-balancing",
+      "url": "examples/systems/load-balancing/",
+      "presentUrl": "examples/systems/load-balancing/?present",
+      "hasModel": true,
+      "hasChecks": true
+    },
+    {
+      "subject": "systems",
+      "id": "consistent-hashing",
+      "grammar": "workbench",
+      "title": "Consistent Hashing",
+      "sub": "add or remove servers while moving only a sliver of the keys",
+      "path": "examples/systems/consistent-hashing",
+      "url": "examples/systems/consistent-hashing/",
+      "presentUrl": "examples/systems/consistent-hashing/?present",
       "hasModel": true,
       "hasChecks": true
     }

@@ -16,21 +16,21 @@
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
 <!-- written by concepts/build.mjs from concepts/*.js: edit those, then run it -->
-  <header><a href="../">Atlas</a><span>64 of 64 ideas have a figure</span></header>
+  <header><a href="../">Atlas</a><span>68 of 68 ideas have a figure</span></header>
   <section class="hero">
     <h1>One idea, many subjects.</h1>
     <p>Every idea in the atlases, and the figures that show it</p>
     <div class="concept-filter-wrap">
       <input type="search" id="concept-filter" class="concept-filter" enterkeyhint="search" placeholder="Filter concepts, formulas, or subjects… (or press ⌘K)" aria-label="Filter concepts">
       <div class="concept-status-bar" role="group" aria-label="Filter by figure coverage">
-        <button type="button" data-concept-status="all" aria-pressed="true">All (64)</button>
-        <button type="button" data-concept-status="shown" aria-pressed="false">Shown (64)</button>
+        <button type="button" data-concept-status="all" aria-pressed="true">All (68)</button>
+        <button type="button" data-concept-status="shown" aria-pressed="false">Shown (68)</button>
         <button type="button" data-concept-status="gaps" aria-pressed="false">Gaps (0)</button>
         <span id="concept-copy-status" role="status" aria-live="polite" style="font:500 11px/1 var(--mono);color:var(--accent-ink,var(--muted))"></span>
       </div>
     </div>
   </section>
-  <nav><div class="in"><a href="#threads">Threads</a><a href="#physics">Physics</a><a href="#maths">Mathematics</a><a href="#statistics">Statistics</a><a href="#critical-thinking">Critical Thinking</a><a href="#chemistry">Chemistry</a><a href="#economics">Economics</a><a href="#biology">Biology</a><a href="../physics/equations/">AP equation sheets</a></div></nav>
+  <nav><div class="in"><a href="#threads">Threads</a><a href="#physics">Physics</a><a href="#maths">Mathematics</a><a href="#statistics">Statistics</a><a href="#critical-thinking">Critical Thinking</a><a href="#chemistry">Chemistry</a><a href="#economics">Economics</a><a href="#biology">Biology</a><a href="#systems">Systems &amp; Algorithms</a><a href="../physics/equations/">AP equation sheets</a></div></nav>
   <main id="main">
   <h2 class="part" id="threads">Threads</h2>
   <section class="group thread" id="thread-exponential">
@@ -186,6 +186,15 @@
       <li class="" id="central-dogma"><div class="e" translate="no">4³ = 64 codons (6 bits): DNA → mRNA → polypeptide</div><div class="m"><div class="n">Triplet genetic code: transcription and ribosomal translation<span class="home">Biology</span></div><div class="chips"><a href="../biology/central-dogma/"><span class="subj">Biology</span>Fig. Three letters a codon</a><button type="button" class="concept-remix" data-concept-remix="central-dogma" data-concept-name="Triplet genetic code: transcription and ribosomal translation">Remix</button></div></div></li>
       <li class="" id="lotka-volterra"><div class="e" translate="no"><i>dR</i>/<i>dt</i> = α<i>R</i> − β<i>RF</i>, &nbsp;<i>dF</i>/<i>dt</i> = δ<i>RF</i> − γ<i>F</i>, &nbsp;(<i>R</i>*, <i>F</i>*) = (γ/δ, α/β)</div><div class="m"><div class="n">Lotka–Volterra predator–prey cycles and Volterra’s principle<span class="home">Biology</span></div><div class="chips"><a href="../biology/lotka-volterra/"><span class="subj">Biology</span>Fig. Foxes, rabbits and the loop of life</a><button type="button" class="concept-remix" data-concept-remix="lotka-volterra" data-concept-name="Lotka–Volterra predator–prey cycles and Volterra’s principle">Remix</button></div></div></li>
       <li class="" id="leaf-gas-exchange"><div class="e" translate="no"><i>I</i>(<i>z</i>) = <i>I</i><sub>0</sub><i>e</i><sup>−μ<i>z</i></sup>, &nbsp;<i>J</i><sub>CO₂</sub> = <i>g</i><sub>s</sub>(<i>C</i><sub>a</sub> − <i>C</i><sub>i</sub>)</div><div class="m"><div class="n">Beer–Lambert light capture and Fickian stomatal conductance<span class="home">Biology</span></div><div class="chips"><a href="../biology/leaf-section/"><span class="subj">Biology</span>Fig. From 2D histology slide to 3D living leaf</a><button type="button" class="concept-remix" data-concept-remix="leaf-gas-exchange" data-concept-name="Beer–Lambert light capture and Fickian stomatal conductance">Remix</button></div></div></li>
+    </ul>
+  </section>
+  <section class="group" id="systems">
+    <h3>Systems &amp; Algorithms</h3>
+    <ul>
+      <li class="" id="asymptotic-growth"><div class="e" translate="no">O(1) &lt; O(log <i>n</i>) &lt; O(<i>n</i>) &lt; O(<i>n</i><sup>2</sup>)</div><div class="m"><div class="n">Asymptotic step growth (Big-O)<span class="home">Systems &amp; Algorithms</span></div><div class="chips"><a href="../minimal/workbench/"><span class="subj">Minimal examples</span>Fig. Big-O growth steps</a><button type="button" class="concept-remix" data-concept-remix="asymptotic-growth" data-concept-name="Asymptotic step growth (Big-O)">Remix</button></div></div></li>
+      <li class="" id="littles-law"><div class="e" translate="no"><i>L</i> = λ · <i>W</i></div><div class="m"><div class="n">Little’s Law (active requests in flight)<span class="home">Systems &amp; Algorithms</span></div><div class="chips"><a href="../systems/load-balancing/"><span class="subj">Systems &amp; Algorithms</span>Fig. Load Balancing</a><button type="button" class="concept-remix" data-concept-remix="littles-law" data-concept-name="Little’s Law (active requests in flight)">Remix</button></div></div></li>
+      <li class="" id="mm1-queueing-latency"><div class="e" translate="no"><i>E</i>[<i>T</i>] = <i>T</i><sub>0</sub> / (1 − ρ), &nbsp;<i>p</i><sub>95</sub> = ln(20) · <i>E</i>[<i>T</i>]</div><div class="m"><div class="n">M/M/1 queueing latency near saturation<span class="home">Systems &amp; Algorithms</span></div><div class="chips"><a href="../systems/load-balancing/"><span class="subj">Systems &amp; Algorithms</span>Fig. Load Balancing</a><button type="button" class="concept-remix" data-concept-remix="mm1-queueing-latency" data-concept-name="M/M/1 queueing latency near saturation">Remix</button></div></div></li>
+      <li class="" id="consistent-hashing"><div class="e" translate="no">keys moved ≈ 1 / <i>N</i> &nbsp;(vs. (<i>N</i> − 1) / <i>N</i> for mod <i>N</i>)</div><div class="m"><div class="n">Consistent hash ring &amp; minimal key migration<span class="home">Systems &amp; Algorithms</span></div><div class="chips"><a href="../systems/consistent-hashing/"><span class="subj">Systems &amp; Algorithms</span>Fig. Consistent Hashing</a><button type="button" class="concept-remix" data-concept-remix="consistent-hashing" data-concept-name="Consistent hash ring &amp; minimal key migration">Remix</button></div></div></li>
     </ul>
   </section>
   </main>

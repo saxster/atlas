@@ -21,6 +21,7 @@ const SHELF = [
   ['chemistry', 'Chemistry', 'molecules, reactions, energy'],
   ['economics', 'Economics', 'money, markets, growth'],
   ['biology', 'Biology', 'cells, molecules, living machines'],
+  ['systems', 'Systems & Algorithms', 'load balancing, consistent hashing, complexity and distributed flows'],
 ];
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 const strip = s => String(s).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
@@ -51,6 +52,7 @@ const SHELF_COLORS = {
   chemistry: '#ef6a4c',
   economics: '#c98a18',
   biology: '#226b48',
+  systems: '#2e6f40',
 };
 
 function rootPage(all) {
@@ -360,7 +362,7 @@ export function buildLlmsTxt(all) {
   });
   return `# @saxster/atlas
 
-> Paper-and-ink 3D and 2D interactive teaching figures for any subject: a pure checked \`model.js\`, independent verification in \`checks.mjs\`, 6 pedagogical grammars, 10 creator voices, stateless \`?render\` video/still tours, and textbook embeds. Zero runtime dependencies beyond \`three\`.
+> Paper-and-ink 3D and 2D interactive teaching figures for any subject: a pure checked \`model.js\`, independent verification in \`checks.mjs\`, 7 pedagogical grammars, 12 creator voices, stateless \`?render\` video/still tours, and textbook embeds. Zero runtime dependencies beyond \`three\`.
 
 ## Quickstart
 
@@ -371,7 +373,7 @@ npx atlas boot <grammar|kit|voice>
 npx atlas check examples/<subject>/<id>
 \`\`\`
 
-## 6 Grammars
+## 7 Grammars
 
 - \`book\` (\`engine/book.js\`): scroll-turned chapters with 3D camera choreography, breakdowns, practice questions, and embeds.
 - \`machine\` (\`engine/machine.js\`): numbered step sequences, Manual/Auto playback, optional \`cuts: ['solid', 'xray', 'section']\`.
@@ -379,6 +381,7 @@ npx atlas check examples/<subject>/<id>
 - \`sandbox\` (\`engine/sandbox.js\`): constructive play with presets, matrix inputs, piece palette, 3D dragging, and undo-over-confirm receipts.
 - \`teardown\` (\`examples/minimal/teardown\`): multi-part hardware/system disassembly & assembly plates.
 - \`blueprint\` (\`examples/minimal/blueprint\`): watertight CSG & orthographic architectural/floorplan construction with section cuts.
+- \`workbench\` (\`engine/workbench.js\`, \`examples/minimal/workbench\`): 3-column fixed-viewport course workbench with curriculum tree, live KPI HUD, horizontal stepper, auto-computed \`WHAT CHANGED\` step diffs, synchronized \`codeBlock\`, progressive \`YOU'LL LEARN\` (\`moments.js\`), live \`scrub()\` overrides, and light/dark isometric themes.
 
 ## Engine Modules & Kits
 
@@ -407,7 +410,7 @@ ${subjLines.join('\n')}
 
 ## Docs
 
-- \`llms-full.txt\`: full combined API reference, 10 Creator Voices catalog, and verification rubric.
+- \`llms-full.txt\`: full combined API reference, 12 Creator Voices catalog, and verification rubric.
 - \`docs/API.md\`, \`docs/voices/catalog.md\`, \`docs/decisions.md\`, \`docs/verification-rubric.md\`.
 `;
 }

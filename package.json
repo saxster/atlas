@@ -29,7 +29,7 @@
   ],
   "scripts": {
     "check": "node tools/check.mjs",
-    "test:browser": "node tools/allpages.mjs && node tools/controls.mjs && node tools/machinetest.mjs && node tools/explorertest.mjs && node tools/sandboxtest.mjs && node tools/adaptertest.mjs && node tools/inkuitest.mjs && node tools/clip.mjs --selftest && node tools/magicpatternstest.mjs && node tools/uicrafttest.mjs",
+    "test:browser": "node tools/allpages.mjs && node tools/controls.mjs && node tools/machinetest.mjs && node tools/explorertest.mjs && node tools/sandboxtest.mjs && node tools/adaptertest.mjs && node tools/inkuitest.mjs && node tools/clip.mjs --selftest && node tools/magicpatternstest.mjs && node tools/uicrafttest.mjs && node tools/workbenchtest.mjs",
     "site": "node tools/build-voices.mjs && node tools/site.mjs && node examples/concepts/build.mjs && node tools/bundle-ink-demo.mjs"
   },
   "dependencies": {

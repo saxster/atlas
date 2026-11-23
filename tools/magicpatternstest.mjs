@@ -332,7 +332,7 @@ try {
       conceptRes.summary);
   }
 
-  // 7. examples/ink-ui/ #voice-gallery (all 10 voices), #state-previews & ?render hiding
+  // 7. examples/ink-ui/ #voice-gallery (all 12 voices), #state-previews & ?render hiding
   {
     const errStartInk = runtimeErrors.length;
     await p.goto(`${base}/examples/ink-ui/`, { waitUntil: 'networkidle0' });
@@ -343,8 +343,8 @@ try {
       const btns = [...document.querySelectorAll('#voice-gallery-bar button[data-voice]')];
       const stage = document.getElementById('voice-gallery-stage');
       const statesHost = document.getElementById('state-previews-host');
-      let allMatched = btns.length === 10;
-      let allWcag = btns.length === 10;
+      let allMatched = btns.length === 12;
+      let allWcag = btns.length === 12;
       for (const b of btns) {
         b.click();
         if (stage?.dataset?.voice !== b.dataset.voice) allMatched = false;
@@ -370,9 +370,9 @@ try {
     });
 
     const inkClean = runtimeErrors.length === errStartInk;
-    check('examples/ink-ui/: 10-voice gallery (WCAG AA PASS), #state-previews matrix & hidden under ?render=1',
+    check('examples/ink-ui/: 12-voice gallery (WCAG AA PASS), #state-previews matrix & hidden under ?render=1',
       inkClean
-      && inkLive.voices === 10 && inkLive.allMatched && inkLive.allWcag
+      && inkLive.voices === 12 && inkLive.allMatched && inkLive.allWcag
       && inkLive.stateCards > 0
       && inkRenderHidden.vgHidden && inkRenderHidden.spHidden,
       `voices=${inkLive.voices} stateCards=${inkLive.stateCards} renderHidden=${JSON.stringify(inkRenderHidden)}`);

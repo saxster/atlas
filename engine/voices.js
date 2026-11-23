@@ -10,7 +10,7 @@ function deepFreeze(value) {
 
 export const DEFAULT_VOICE = "bugged-sketchbook";
 
-export const VOICE_IDS = Object.freeze(["textbook-pure","ciechanowski-mechanism","byrne-visual-proof","plotter-draft","moebius-printmaking","redblob-reactive-prose","bugged-sketchbook","ncase-playable-toy","toybox-scale-joy","whacky-lab"]);
+export const VOICE_IDS = Object.freeze(["textbook-pure","ciechanowski-mechanism","byrne-visual-proof","plotter-draft","moebius-printmaking","redblob-reactive-prose","bugged-sketchbook","ncase-playable-toy","toybox-scale-joy","whacky-lab","iso-print","system-notebook"]);
 
 export const VOICE_ALIASES = Object.freeze({
   "textbook": "textbook-pure",
@@ -29,7 +29,11 @@ export const VOICE_ALIASES = Object.freeze({
   "toy": "toybox-scale-joy",
   "toybox": "toybox-scale-joy",
   "whacky": "whacky-lab",
-  "wild": "whacky-lab"
+  "wild": "whacky-lab",
+  "isoprint": "iso-print",
+  "algo": "iso-print",
+  "notebook": "system-notebook",
+  "systems": "system-notebook"
 });
 
 export const VOICES = deepFreeze({
@@ -222,6 +226,44 @@ export const VOICES = deepFreeze({
     "sound": true,
     "doc": "docs/voices/whacky-lab.md",
     "summary": "Mad Atelier overdrive: 12 Hz stop-motion line boil, Moebius hatching + Risograph pop dots, rubber-hose springs."
+  },
+  "iso-print": {
+    "id": "iso-print",
+    "label": "Editorial Isometric Print",
+    "shortLabel": "Iso Print",
+    "register": 2,
+    "quirk": "atelier",
+    "medium": "risograph",
+    "feel": "smooth",
+    "typography": "clean",
+    "radius": "soft",
+    "accent": "#c94930",
+    "tintNeutrals": true,
+    "paper": "#f7f4ee",
+    "card": "#fbf9f5",
+    "ink": "#222328",
+    "sound": false,
+    "doc": "docs/voices/iso-print.md",
+    "summary": "High-contrast 2.5D isometric printmaking: diagonal hatched shaded faces, single coral accent, and lit-object dark stage preservation."
+  },
+  "system-notebook": {
+    "id": "system-notebook",
+    "label": "Warm Mono System Notebook",
+    "shortLabel": "Notebook",
+    "register": 2,
+    "quirk": "atelier",
+    "medium": "paper-ink",
+    "feel": "smooth",
+    "typography": "technical",
+    "radius": "soft",
+    "accent": "#2e6f40",
+    "tintNeutrals": true,
+    "paper": "#f4ebe0",
+    "card": "#faf4eb",
+    "ink": "#1d1b18",
+    "sound": false,
+    "doc": "docs/voices/system-notebook.md",
+    "summary": "Warm technical notebook & comic CAD: all-mono UI, offset hard shadows, pastel gradient isometric nodes, and warm espresso dark mode."
   }
 });
 

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f2f2ef">
+<title>Atlas of Systems &amp; Algorithms</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../engine/atlas.css">
+<link rel="stylesheet" href="../../engine/shelf.css">
+<link rel="describedby" href="../../llms.txt" type="text/plain">
+<script type="module" src="../../engine/search.js"></script>
+<script src="../../engine/cover.js" data-contents></script>
+<link rel="alternate" type="text/markdown" href="overview.md" title="Atlas of Systems &amp; Algorithms overview">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+<!-- written by tools/site.mjs from the subject.js manifests: edit those, then run it -->
+  <header><a class="home" href="../">Atlas</a><span><a href="../concepts/">Concepts</a></span></header>
+  <main id="main">
+  <section class="hero">
+    <h1>Systems that hold under load.</h1>
+    <p>Queueing math, request routing, consistent hash rings, and failover — modeled cleanly and proven by checks</p>
+  </section>
+  <h2 class="section">Scaling &amp; Distribution</h2>
+  <section class="shelf">
+    <div class="card-slot"><a class="card" href="load-balancing/">
+      <div class="no"><span>No. 01</span><span>workbench</span></div>
+      <h2>Load Balancing</h2><i>round robin, least connections, heavy-work skew, and health checks</i>
+      <img src="img/load-balancing.jpg" width="900" height="800" decoding="async" fetchpriority="high" alt="Isometric client cluster sending requests through a load balancer across three backend servers with live CPU utilization meters">
+    </a><div class="card-tools"><button type="button" data-card-remix="systems/load-balancing" data-card-grammar="workbench">Remix</button><button type="button" data-card-embed="systems/load-balancing">Embed</button><a href="load-balancing/?present">Slides</a></div></div>
+    <div class="card-slot"><a class="card" href="consistent-hashing/">
+      <div class="no"><span>No. 02</span><span>workbench</span></div>
+      <h2>Consistent Hashing</h2><i>add or remove servers while moving only a sliver of the keys</i>
+      <img src="img/consistent-hashing.jpg" width="900" height="800" decoding="async" alt="Isometric hash ring with four server nodes and keys migrating clockwise when one node fails">
+    </a><div class="card-tools"><button type="button" data-card-remix="systems/consistent-hashing" data-card-grammar="workbench">Remix</button><button type="button" data-card-embed="systems/consistent-hashing">Embed</button><a href="consistent-hashing/?present">Slides</a></div></div>
+  </section>
+  </main>
+  <div class="shelf-toast" id="shelf-toast" role="status" aria-live="polite"></div>
+  <script>
+    document.addEventListener('click', async e => {
+      const toast = document.getElementById('shelf-toast');
+      const rBtn = e.target.closest('[data-card-remix]');
+      if (rBtn) {
+        const fig = rBtn.dataset.cardRemix, g = rBtn.dataset.cardGrammar || 'machine';
+        const txt = 'Remix @saxster/atlas figure examples/' + fig + '/ (' + g + '). First run `npx atlas boot ' + g + '` and preserve pure model.js + checks.mjs.';
+        try { await navigator.clipboard?.writeText(txt); } catch {}
+        if (toast) { toast.textContent = 'Copied remix prompt for ' + fig; setTimeout(() => { toast.textContent = ''; }, 2000); }
+        return;
+      }
+      const eBtn = e.target.closest('[data-card-embed]');
+      if (eBtn) {
+        const fig = eBtn.dataset.cardEmbed;
+        const txt = ':::live atlas ' + fig + ' #0\n<!-- or HTML iframe -->\n<iframe src="https://saxster.github.io/atlas/examples/' + fig + '/?embed&page=0" loading="lazy" style="width:100%;height:480px;border:0"></iframe>';
+        try { await navigator.clipboard?.writeText(txt); } catch {}
+        if (toast) { toast.textContent = 'Copied embed snippet for ' + fig; setTimeout(() => { toast.textContent = ''; }, 2000); }
+      }
+    });
+  </script>
+</body>
+</html>

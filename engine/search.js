@@ -18,6 +18,7 @@ const KIND_WEIGHT = {
   sandbox: 1.15,
   teardown: 1.15,
   blueprint: 1.15,
+  workbench: 1.15,
   thread: 1.14,
   concept: 1.10,
   page: 1.05,

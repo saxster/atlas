@@ -19,6 +19,7 @@ export { startBook } from './book.js';
 export { startMachine, speedLabel } from './machine.js';
 export { startExplorer } from './explorer.js';
 export { startSandbox } from './sandbox.js';
+export { startWorkbench, computeWorkbenchTour, normalizeCurriculum, computeWorkbenchProgress, buildStepOutcome } from './workbench.js';
 export { part, box, cyl, xAxis, zAxis, lines, arrow, setArrow, rod, liveTube, gearGeo, gear, rackGeo, rack, spring, shadeMat, PALETTE, TONE, V, applyTheme, setLiveAccent } from './parts.js';
 export { createAssemblyController, normalPassTone } from './render.js';
 export { axes, plot, area, surface, curve, vector, field, streamline, fieldLines, flowBeads, lattice, blob, particles, molecule, parseXYZ, linkage, canvasPlate, billboard } from './prims.js';
@@ -28,7 +29,7 @@ export { checks, near, deriv, integ, bisect, rk4, mean, variance, meanWithin, ch
 export { circleIntersect, sliderCrank, fourBar, gearRatio, rackPinion, differential, createSolver, twoLinkIK, fabrik, jacobianIK } from './kinematics.js';
 export { solveLinear, solveNetwork, quantileSeeds, opticSag, traceAxisymmetricRays } from './solvers.js';
 export { playTone, playBoop, playClick, playKnock, createHum, mountSoundToggle } from './sound.js';
-export { scrub, val, term, byrne, aside, paramChip, codeBlock, badge, foilCard, diffList, frameInspector, bindProse, anatomyOverlay, bindAnatomyOverlay } from './prose.js';
+export { scrub, val, term, byrne, aside, paramChip, codeBlock, badge, foilCard, diffList, diffStepState, beatBadge, calloutBox, learnChecklist, stateTable, frameInspector, bindProse, anatomyOverlay, bindAnatomyOverlay } from './prose.js';
 export { breadboard, mcuBoard, jumperWire, ledComponent, resistorComponent, servoComponent, ultrasonicComponent, braidedRope } from './phys_kit.js';
 export * from './cad_kit.js';
 export * from './iso_kit.js';

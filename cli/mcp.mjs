@@ -47,7 +47,7 @@ function findFigureDirs(dir) {
   return hasMarker ? [dir, ...subDirs] : subDirs;
 }
 
-const KNOWN_KITS = ['cad_kit', 'iso_kit', 'draft_kit', 'phys_kit', 'solvers', 'kinematics', 'chart', 'diegetic', 'prose', 'sound', 'moments'];
+const KNOWN_KITS = ['cad_kit', 'iso_kit', 'draft_kit', 'phys_kit', 'solvers', 'kinematics', 'chart', 'diegetic', 'prose', 'sound', 'moments', 'workbench'];
 
 export function detectKitsUsed(absFigDir) {
   if (!absFigDir || !fs.existsSync(absFigDir)) return [];
@@ -92,7 +92,7 @@ const TOOLS = [
       type: 'object',
       properties: {
         subject: { type: 'string', description: 'Optional subject id filter (e.g. "physics", "maths")' },
-        grammar: { type: 'string', description: 'Optional grammar filter ("book", "machine", "explorer", "sandbox")' },
+        grammar: { type: 'string', description: 'Optional grammar filter ("book", "machine", "explorer", "sandbox", "workbench")' },
       },
     },
   },

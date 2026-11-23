@@ -157,6 +157,115 @@ export function diffList(items = [], { title = 'What changed' } = {}) {
   return `<figure class="tk-diffs">${head}<div class="tk-diffs-body">${rows}</div></figure>`;
 }
 
+// Pure step-state comparator returning diffList-ready { kind: 'added' | 'removed' | 'changed', label, detail, part } rows.
+export function diffStepState(prev, next, fields = []) {
+  if (!next || typeof next !== 'object') return [];
+  const pObj = prev && typeof prev === 'object' ? prev : null;
+  const out = [];
+  for (const f of fields || []) {
+    if (!f || !f.key) continue;
+    const label = f.label || f.key;
+    const part = f.part || '';
+    const vPrev = pObj ? pObj[f.key] : undefined;
+    const vNext = next[f.key];
+    if (f.kind === 'presence') {
+      const was = Boolean(vPrev);
+      const now = Boolean(vNext);
+      if (!was && now) out.push({ kind: 'added', label, detail: f.fmt ? f.fmt(vNext, next) : '', part });
+      else if (was && !now) out.push({ kind: 'removed', label, detail: f.removeDetail || '', part });
+      continue;
+    }
+    if (!pObj) continue;
+    const tol = Number.isFinite(f.tol) ? f.tol : 1e-6;
+    const same = (typeof vPrev === 'number' && typeof vNext === 'number')
+      ? Math.abs(vPrev - vNext) <= tol
+      : String(vPrev ?? '') === String(vNext ?? '');
+    if (same) continue;
+    if ((vPrev === null || vPrev === undefined || vPrev === false) && vNext !== null && vNext !== undefined && vNext !== false) {
+      out.push({ kind: 'added', label, detail: f.fmt ? f.fmt(vNext, next) : String(vNext), part });
+    } else if (vPrev !== null && vPrev !== undefined && vPrev !== false && (vNext === null || vNext === undefined || vNext === false)) {
+      out.push({ kind: 'removed', label, detail: '', part });
+    } else {
+      const s0 = f.fmt ? f.fmt(vPrev, pObj) : String(vPrev ?? '—');
+      const s1 = f.fmt ? f.fmt(vNext, next) : String(vNext ?? '—');
+      if (s0 !== s1) out.push({ kind: 'changed', label, detail: `${s0} → ${s1}`, part });
+    }
+  }
+  return out;
+}
+
+const BEAT_LABELS = {
+  problem: 'PROBLEM',
+  concept: 'CONCEPT',
+  technique: 'TECHNIQUE',
+  grow: 'GROW',
+  case: 'CASE',
+  tradeoff: 'TRADE-OFF',
+  recap: 'RECAP',
+  step: 'STEP',
+};
+
+export function beatBadge(kind = 'concept', text = '') {
+  const k = String(kind || 'concept').toLowerCase().trim();
+  const cls = k === 'problem' ? 'tk-beat-problem'
+    : (k === 'technique' || k === 'ok') ? 'tk-beat-technique'
+    : (k === 'case' || k === 'tradeoff') ? 'tk-beat-case'
+    : 'tk-beat-concept';
+  const label = text || BEAT_LABELS[k] || k.toUpperCase();
+  return `<span class="tk-beat ${cls}">${esc(label)}</span>`;
+}
+
+const CALLOUT_TITLES = {
+  'key-idea': 'Key idea',
+  notice: 'Notice',
+  'good-to-know': 'Good to know',
+  'read-as': 'Read it as',
+};
+
+export function calloutBox(bodyHtml, { kind = 'key-idea', title = '' } = {}) {
+  const k = CALLOUT_TITLES[kind] ? kind : 'key-idea';
+  const head = title || CALLOUT_TITLES[k];
+  const iconSvg = k === 'key-idea'
+    ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 4.7L19 9.5l-4.6 2.1L12 17l-2.4-5.4L5 9.5l5.1-1.8z"/></svg>'
+    : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.7.5 1 1.2 1 2.3h6c0-1.1.3-1.8 1-2.3A7 7 0 0 0 12 2z"/></svg>';
+  return `<aside class="tk-callout" data-callout="${esc(k)}">` +
+    `<span class="tk-callout-ic" aria-hidden="true">${iconSvg}</span>` +
+    `<div><div class="tk-callout-head">${esc(head)}</div><div class="tk-callout-body">${bodyHtml}</div></div>` +
+  `</aside>`;
+}
+
+export function learnChecklist(items = [], { title = "You'll learn", states = {} } = {}) {
+  const list = Array.isArray(items) ? items.filter(Boolean) : [];
+  if (!list.length) return '';
+  const checkSvg = '<svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.2 8.4L6.4 11.6L12.8 4.4"/></svg>';
+  const rows = list.map((it, idx) => {
+    const id = it.id || `goal-${idx}`;
+    const rawState = states[id] || it.state || 'none';
+    const st = rawState === 'own' || rawState === 'seen' ? rawState : 'none';
+    const statusLabel = st === 'own' ? 'verified' : st === 'seen' ? 'covered' : 'upcoming';
+    return `<li class="tk-learn-item" data-state="${st}" data-learn-id="${esc(id)}" aria-label="${esc(it.text)} (${statusLabel})">` +
+      `<span class="tk-learn-box" aria-hidden="true">${st === 'none' ? '' : checkSvg}</span>` +
+      `<span>${esc(it.text)}</span>` +
+    `</li>`;
+  }).join('');
+  return `<section class="tk-learn" aria-label="${esc(title)}"><div class="tk-learn-head">${esc(title)}</div><ul class="tk-learn-list">${rows}</ul></section>`;
+}
+
+export function stateTable(rows = [], { title = 'State', foot = '' } = {}) {
+  const list = Array.isArray(rows) ? rows.filter(Boolean) : [];
+  if (!list.length) return '';
+  const body = list.map(r => {
+    const pAttr = r.part ? ` data-part="${esc(normTargets(r.part))}"` : '';
+    const sub = r.sub ? `<span class="tk-state-sub">${esc(r.sub)}</span>` : '';
+    return `<div class="tk-state-row${r.active ? ' is-active' : ''}"${pAttr}>` +
+      `<span class="tk-state-lbl">${esc(r.label || '')}${sub}</span>` +
+      `<span class="tk-state-val">${esc(r.value ?? '—')}</span>` +
+    `</div>`;
+  }).join('');
+  const footHtml = foot ? `<div class="tk-state-foot">${esc(foot)}</div>` : '';
+  return `<section class="tk-state-card"><div class="tk-state-head">${esc(title)}</div><div class="tk-state-rows">${body}</div>${footHtml}</section>`;
+}
+
 // Byte-offset proportional encapsulation bar & decoded protocol/register frame inspector (from protocol-explorer).
 export function frameInspector(spec = {}) {
   const layers = Array.isArray(spec.layers) ? spec.layers.filter(Boolean) : [];
@@ -289,21 +398,21 @@ html.tk-scrubbing, html.tk-scrubbing * { cursor: ew-resize !important; user-sele
   color: var(--strong, #18181a); white-space: pre-wrap;
 }
 .tk-code-line.is-active {
-  border-left-color: #825b00;
-  background: color-mix(in srgb, #e5ad16 14%, transparent);
+  border-left-color: var(--accent, #b5651d);
+  background: color-mix(in srgb, var(--accent, #e5ad16) 15%, transparent);
 }
 .tk-ln { min-width: 2ch; text-align: right; color: var(--mid, #6e6e73); user-select: none; font-size: 0.86em; }
 .tk-src { flex: 1; min-width: 0; }
 .tk-badge {
-  display: inline-flex; align-items: center; padding: 1px 5px; margin: 0 2px; border-radius: 4px;
+  display: inline-flex; align-items: center; padding: 1px 6px; margin: 0 2px; border-radius: 4px;
   font: 600 10.5px/1.3 var(--mono, ui-monospace, monospace); letter-spacing: .02em; vertical-align: 0.06em;
   border: 1px solid var(--faint, #d4d4d6); background: var(--card, #fbfbfa); color: var(--strong, #18181a);
 }
-.tk-badge-eg, .tk-badge-chg { color: #825b00; border-color: color-mix(in srgb, #825b00 35%, transparent); }
+.tk-badge-eg, .tk-badge-chg { color: var(--strong, #5e4406); border-color: color-mix(in srgb, var(--accent, #825b00) 42%, transparent); background: color-mix(in srgb, var(--accent, #e5ad16) 10%, var(--card, #fbfbfa)); }
 .tk-badge-unobs { color: var(--text, #57575a); border-style: dashed; }
 .tk-badge-vant { color: #2c5697; border-color: color-mix(in srgb, #2c5697 35%, transparent); }
-.tk-badge-add { color: #236b43; border-color: color-mix(in srgb, #236b43 35%, transparent); }
-.tk-badge-rem { color: #b8343a; border-color: color-mix(in srgb, #b8343a 35%, transparent); }
+.tk-badge-add { color: var(--green-ink, #236b43); border-color: color-mix(in srgb, var(--green-ink, #236b43) 38%, transparent); background: var(--right-bg, #eef7f1); }
+.tk-badge-rem { color: var(--red-ink, #b8343a); border-color: color-mix(in srgb, var(--red-ink, #b8343a) 38%, transparent); background: var(--wrong-bg, #fcefef); }
 .xref.foil { border-left-color: var(--red-ink, #b8343a); }
 .foil-jump {
   border: 0; background: none; padding: 0; font: inherit; font-weight: 500;
@@ -314,12 +423,71 @@ html.tk-scrubbing, html.tk-scrubbing * { cursor: ew-resize !important; user-sele
   border: 1px solid var(--faint, #d4d4d6); background: var(--card, #fbfbfa);
 }
 .tk-diffs-head {
-  font: 600 10.5px/1.3 var(--mono, ui-monospace, monospace); letter-spacing: .04em;
-  text-transform: uppercase; color: var(--text, #57575a); margin-bottom: 6px;
+  font: 600 10.5px/1.3 var(--mono, ui-monospace, monospace); letter-spacing: .06em;
+  text-transform: uppercase; color: var(--muted, #68686d); margin-bottom: 7px;
 }
-.tk-diffs-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
-.tk-diff-item { font: 13.5px/1.45 var(--sans, sans-serif); color: var(--strong, #18181a); display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
-.tk-diff-detail { color: var(--text, #57575a); }
+.tk-diffs-body, .tk-diffs-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.tk-diff-row, .tk-diff-item {
+  font: 13px/1.4 var(--sans, sans-serif); color: var(--strong, #18181a);
+  display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; font-variant-numeric: tabular-nums;
+}
+.tk-diff-note, .tk-diff-detail { color: var(--text, #57575a); }
+.tk-beat {
+  display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 6px;
+  font: 600 10.5px/1.2 var(--mono, ui-monospace, monospace); letter-spacing: .06em; text-transform: uppercase;
+  border: 1px solid var(--faint, #d4d4d6); background: var(--surface-area, #ecece8); color: var(--strong, #18181a);
+}
+.tk-beat-problem { background: var(--wrong-bg, #fcefef); border-color: color-mix(in srgb, var(--red-ink, #b8343a) 40%, transparent); color: var(--red-ink, #b8343a); }
+.tk-beat-technique, .tk-beat-ok { background: var(--right-bg, #eef7f1); border-color: color-mix(in srgb, var(--green-ink, #236b43) 40%, transparent); color: var(--green-ink, #236b43); }
+.tk-beat-concept, .tk-beat-grow { background: var(--accent-soft, #fce4df); border-color: color-mix(in srgb, var(--accent-ink, #b5381f) 38%, transparent); color: var(--accent-ink, #b5381f); }
+.tk-beat-case, .tk-beat-tradeoff { background: color-mix(in srgb, #6a4fa3 12%, var(--card, #fbfbfa)); border-color: color-mix(in srgb, #6a4fa3 35%, transparent); color: var(--strong, #18181a); }
+.tk-callout {
+  display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; align-items: start;
+  margin: 12px 0; padding: 11px 13px; border-radius: 10px;
+  border: 1px solid var(--faint, #d4d4d6); background: var(--surface-area, #ecece8);
+  font: 13px/1.5 var(--sans, sans-serif); color: var(--text, #57575a);
+}
+.tk-callout[data-callout="key-idea"] { background: color-mix(in srgb, #6a4fa3 10%, var(--card, #fbfbfa)); border-color: color-mix(in srgb, #6a4fa3 28%, transparent); }
+.tk-callout[data-callout="good-to-know"] { background: var(--right-bg, #eef7f1); border-color: color-mix(in srgb, var(--green-ink, #236b43) 30%, transparent); }
+.tk-callout[data-callout="notice"], .tk-callout[data-callout="read-as"] { background: var(--accent-soft, #fce4df); border-color: color-mix(in srgb, var(--accent-ink, #b5381f) 30%, transparent); }
+.tk-callout-ic {
+  width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center;
+  border: 1px solid var(--faint, #d4d4d6); background: var(--card, #fbfbfa); color: var(--strong, #18181a);
+}
+.tk-callout-head { font: 600 10.5px/1.2 var(--mono, ui-monospace, monospace); letter-spacing: .07em; text-transform: uppercase; color: var(--strong, #18181a); margin-bottom: 4px; }
+.tk-callout-body { color: var(--text, #57575a); }
+.tk-callout-body p { margin: 0; }
+.tk-learn { display: grid; gap: 8px; }
+.tk-learn-head { font: 600 10.5px/1.2 var(--mono, ui-monospace, monospace); letter-spacing: .07em; text-transform: uppercase; color: var(--muted, #68686d); }
+.tk-learn-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+.tk-learn-item { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; align-items: start; font: 12.5px/1.4 var(--sans, sans-serif); color: var(--muted, #68686d); }
+.tk-learn-item[data-state="seen"], .tk-learn-item[data-state="own"] { color: var(--strong, #18181a); }
+.tk-learn-box {
+  width: 16px; height: 16px; margin-top: 1px; border-radius: 4px; display: grid; place-items: center;
+  border: 1.5px solid var(--mid, #8a8a8f); background: var(--card, #fbfbfa); color: transparent;
+}
+.tk-learn-item[data-state="seen"] .tk-learn-box {
+  border-color: var(--accent-ink, #b5381f); background: var(--accent-soft, #fce4df); color: var(--accent-ink, #b5381f);
+}
+.tk-learn-item[data-state="own"] .tk-learn-box {
+  border-color: var(--green-ink, #236b43); background: var(--green-ink, #236b43); color: #ffffff;
+}
+.tk-state-card { display: grid; gap: 8px; }
+.tk-state-head { font: 600 11.5px/1.2 var(--mono, ui-monospace, monospace); letter-spacing: .04em; color: var(--strong, #18181a); }
+.tk-state-rows { display: grid; gap: 5px; }
+.tk-state-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 9px;
+  border-radius: 7px; border: 1px solid transparent; font: 12.5px/1.3 var(--mono, ui-monospace, monospace);
+}
+.tk-state-row.is-active { background: var(--accent-soft, #fce4df); border-color: color-mix(in srgb, var(--accent-ink, #b5381f) 32%, transparent); }
+.tk-state-lbl { color: var(--strong, #18181a); font-weight: 500; }
+.tk-state-sub { color: var(--muted, #68686d); font-size: 0.9em; margin-inline-start: 6px; font-weight: 400; }
+.tk-state-val {
+  padding: 2px 7px; border-radius: 5px; border: 1px solid var(--faint, #d4d4d6); background: var(--page, #f2f2ef);
+  color: var(--strong, #18181a); font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.tk-state-row.is-active .tk-state-val { background: var(--accent, #c94930); border-color: var(--accent, #c94930); color: var(--accent-on, #ffffff); }
+.tk-state-foot { font: 12px/1.4 var(--sans, sans-serif); color: var(--muted, #68686d); }
 .tk-frame-ins {
   margin: 12px 0 16px; border-radius: 10px; border: 1px solid var(--faint, #d4d4d6);
   background: var(--card, #fbfbfa); overflow: hidden; font: 12.5px/1.45 var(--mono, ui-monospace, monospace);

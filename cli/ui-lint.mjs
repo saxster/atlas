@@ -6,6 +6,7 @@ export const DEFAULT_UI_LINT_PATHS = Object.freeze([
   'engine/atlas.css',
   'engine/book.css',
   'engine/figure.css',
+  'engine/workbench.css',
   'engine/shelf.css',
   'engine/comic.css',
   'engine/labels.css',
@@ -23,6 +24,9 @@ export const DEFAULT_UI_LINT_PATHS = Object.freeze([
   'examples/minimal/sandbox/index.html',
   'examples/minimal/teardown/index.html',
   'examples/minimal/blueprint/index.html',
+  'examples/minimal/workbench/index.html',
+  'examples/systems/load-balancing/index.html',
+  'examples/systems/consistent-hashing/index.html',
 ]);
 
 function lineAt(src, index) {

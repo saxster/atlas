@@ -783,9 +783,9 @@ C.check('samples: n + 1 points, both ends', samples(0, 1, 4, x => x * x).length 
 }
 { // Programmatic boot package assembler & strict router (cli/boot.mjs)
   const { TARGETS, boot } = await import('../cli/boot.mjs');
-  const allTargetsOk = TARGETS.length === 27 && TARGETS.every(t => {
+  const allTargetsOk = TARGETS.length === 30 && TARGETS.every(t => {
     const res = boot(t.slug);
-    const hasTemplates = t.kind !== 'grammar' || (res.templates?.['model.js'] && res.templates?.['checks.mjs'] && res.templates?.['world.js']);
+    const hasTemplates = t.kind !== 'grammar' || (res.templates?.['model.js'] && res.templates?.['checks.mjs'] && (res.templates?.['world.js'] || res.templates?.['scene.js']));
     const hasVoiceDoc = t.kind !== 'voice' || (Boolean(res.voiceDoc) && res.markdown.includes('## Creator Voice Guide'));
     return res.matched && res.exitCode === 0 && res.slug === t.slug && hasTemplates && hasVoiceDoc;
   });
@@ -799,7 +799,7 @@ C.check('samples: n + 1 points, both ends', samples(0, 1, 4, x => x * x).length 
   const noMatchRes = boot('underwater basketweaving');
   const listRes = boot('', { list: true });
 
-  C.check('cli/boot.mjs: all 6 grammars, 11 kits & 10 creator voices assemble live boot packages, complete triggers route, partial overlaps abstain (exit 0), and non-matches exit 3',
+  C.check('cli/boot.mjs: all 7 grammars, 11 kits & 12 creator voices assemble live boot packages, complete triggers route, partial overlaps abstain (exit 0), and non-matches exit 3',
     allTargetsOk
     && trigExplorer.matched && trigExplorer.slug === 'explorer'
     && trigBlueprint.matched && trigBlueprint.slug === 'blueprint'
@@ -810,7 +810,7 @@ C.check('samples: n + 1 points, both ends', samples(0, 1, 4, x => x * x).length 
     && boot('mcp server').slug === 'workflow'
     && !abstainRes.matched && abstainRes.exitCode === 0 && abstainRes.candidates?.length > 0
     && !noMatchRes.matched && noMatchRes.exitCode === 3 && noMatchRes.candidates?.length === 0
-    && !listRes.matched && listRes.exitCode === 0 && listRes.targets?.length === 27);
+    && !listRes.matched && listRes.exitCode === 0 && listRes.targets?.length === 30);
 }
 { // Pure conservation solvers, equal-flux quantileSeeds & 3D axisymmetric ray tracing (engine/solvers.js)
   const { solveNetwork, quantileSeeds, traceAxisymmetricRays } = await import('./solvers.js');
@@ -1890,7 +1890,7 @@ C.check('samples: n + 1 points, both ends', samples(0, 1, 4, x => x * x).length 
   const { createMcpServer } = await import('../cli/mcp.mjs');
 
   const voicesList = voicesMod.listVoices();
-  let allVoicesWcagOk = voicesList.length === 10 && voicesMod.VOICE_IDS.length === 10;
+  let allVoicesWcagOk = voicesList.length === 12 && voicesMod.VOICE_IDS.length === 12;
   for (const v of voicesList) {
     const t = themeMod.deriveAccentTokens(v.accent, {
       page: v.paper,
@@ -1911,10 +1911,12 @@ C.check('samples: n + 1 points, both ends', samples(0, 1, 4, x => x * x).length 
     ]);
     if (!aud.ok) allVoicesWcagOk = false;
   }
-  C.check('voices.js + theme.js: all 10 VOICES pass WCAG AA contrast & alias resolution',
+  C.check('voices.js + theme.js: all 12 VOICES pass WCAG AA contrast & alias resolution',
     allVoicesWcagOk
     && voicesMod.resolveVoice('plotter').id === 'plotter-draft'
     && voicesMod.resolveVoice('whacky').id === 'whacky-lab'
+    && voicesMod.resolveVoice('isoprint').id === 'iso-print'
+    && voicesMod.resolveVoice('notebook').id === 'system-notebook'
     && voicesMod.resolveVoice('nonexistent-voice').id === voicesMod.DEFAULT_VOICE);
 
   const pinIn = reviewMod.createReviewPin({
@@ -1999,7 +2001,7 @@ C.check('samples: n + 1 points, both ends', samples(0, 1, 4, x => x * x).length 
     && (mResRead.result?.contents?.[0]?.text || '').includes('plotter-draft')
     && mResMiss.error?.code === -32002
     && mBoot.result?.structuredContent?.slug === 'plotter-draft'
-    && mVoices.result?.structuredContent?.voices?.length === 10
+    && mVoices.result?.structuredContent?.voices?.length === 12
     && mVoices.result.structuredContent.voices.every(v => v.wcagPass)
     && mEx.result?.structuredContent?.count > 0
     && firstEx && typeof firstEx.hasModel === 'boolean' && typeof firstEx.hasChecks === 'boolean' && Array.isArray(firstEx.kits)
@@ -2007,7 +2009,7 @@ C.check('samples: n + 1 points, both ends', samples(0, 1, 4, x => x * x).length 
     && mCheck.result?.structuredContent?.failed === 0
     && mLint.result?.isError === true
     && mEsc.error?.code === -32603
-    && mStats.result?.structuredContent?.totalExamples > 0 && mStats.result?.structuredContent?.voicesCount === 10
+    && mStats.result?.structuredContent?.totalExamples > 0 && mStats.result?.structuredContent?.voicesCount === 12
     && mUiLint.result?.structuredContent?.errors === 0);
 }
 {
@@ -2156,5 +2158,109 @@ C.check('samples: n + 1 points, both ends', samples(0, 1, 4, x => x * x).length 
   C.check('tools/site.mjs: buildCatalogJson & buildWellKnownSkillsIndex emit SHA-256 discovery manifests',
     catJson.schema === 'atlas.catalog.v1' && catJson.total === 1
     && skJson.schema === 'atlas.skills-index.v1' && /^[0-9a-f]{64}$/.test(skJson.entries[0]?.sha256 || ''));
+}
+
+// Workbench, iso_kit, prose helpers, dark-theme audits, figure purity, and boot routing
+{
+  const darkAudit = (p, c, ink, muted, acc, accInk, accOn) => auditTheme([
+    { role: 'ink/paper', fg: ink, bg: p, kind: 'text' },
+    { role: 'ink/card', fg: ink, bg: c, kind: 'text' },
+    { role: 'muted/paper', fg: muted, bg: p, kind: 'text' },
+    { role: 'accentInk/paper', fg: accInk, bg: p, kind: 'text' },
+    { role: 'accentOn/accent', fg: accOn, bg: acc, kind: 'text' },
+  ]);
+  const isoDark = darkAudit('#0c0d10', '#15161b', '#f2f0ec', '#9a9894', '#e2684d', '#e2684d', '#0c0d10');
+  const sysDark = darkAudit('#211e1a', '#28241f', '#efe6d6', '#b5aa98', '#79bd74', '#79bd74', '#211e1a');
+  C.check('theme.js: iso-print & system-notebook dark themes pass WCAG AA auditTheme()',
+    isoDark.ok && sysDark.ok,
+    JSON.stringify({ isoDark: isoDark.findings, sysDark: sysDark.findings }));
+
+  const isoMod = await import('./iso_kit.js');
+  const gDefs = isoMod.isoGradientDefs('st');
+  const hDefs = isoMod.isoHatchDefs('st');
+  const gridSvg = isoMod.isoGrid({ prefix: 'st', w: 620, h: 420 });
+  const nodeSvg = isoMod.isoNode({ x: 180, y: 150, title: 'API', sub: 'node-a', icon: 'server', hatch: true, defsPrefix: 'st' });
+  const badgeSvg = isoMod.isoBadge({ x: 90, y: 80, text: 'p95 18ms', tone: 'accent', anchor: [110, 110], halo: true });
+  const meterSvg = isoMod.isoNodeMeter({ x: 120, y: 180, ratio: 0.65, label: '65%' });
+  const wireSvg = isoMod.isoWire({ pts: [[40, 40], [140, 90]], arrow: true, label: 'RPC' });
+  const flowA = isoMod.isoPacketFlow({ pts: [[0, 0], [100, 50]], t: 0.25, count: 3, period: 2.0 });
+  const flowA2 = isoMod.isoPacketFlow({ pts: [[0, 0], [100, 50]], t: 0.25, count: 3, period: 2.0 });
+  const flowB = isoMod.isoPacketFlow({ pts: [[0, 0], [100, 50]], t: 0.75, count: 3, period: 2.0 });
+  const flowR1 = isoMod.isoPacketFlow({ pts: [[0, 0], [100, 50]], t: 0.1, reduced: true });
+  const flowR2 = isoMod.isoPacketFlow({ pts: [[0, 0], [100, 50]], t: 1.4, reduced: true });
+  C.check('iso_kit.js: gradient/hatch defs, clipped isoGrid, isoNode/Badge/Meter/Wire & pure stateless isoPacketFlow',
+    Object.keys(isoMod.ISO_GRADIENT_TONES).length >= 6
+    && /id="st-sky-top"/.test(gDefs) && /id="st-dense"/.test(hDefs)
+    && /<clipPath/.test(gridSvg) && /<mask/.test(gridSvg)
+    && /class="iso-node"/.test(nodeSvg) && /--wb-node-text/.test(nodeSvg)
+    && /iso-badge-halo/.test(badgeSvg) && /p95 18ms/.test(badgeSvg)
+    && /class="iso-node-meter"/.test(meterSvg)
+    && /class="iso-wire"/.test(wireSvg) && /RPC/.test(wireSvg)
+    && flowA.length > 0 && flowA === flowA2 && flowA !== flowB && flowR1 === flowR2);
+
+  const proseMod = await import('./prose.js');
+  const diffs = proseMod.diffStepState(
+    { rps: 100, cache: false, legacy: true },
+    { rps: 250, cache: true, legacy: false },
+    [
+      { key: 'rps', label: 'RPS' },
+      { key: 'cache', label: 'Cache', kind: 'presence', fmt: () => 'enabled' },
+      { key: 'legacy', label: 'Legacy', kind: 'presence' },
+    ],
+  );
+  const diffHtml = proseMod.diffList(diffs);
+  const beatHtml = proseMod.beatBadge('problem', 'Bottleneck');
+  const calloutHtml = proseMod.calloutBox('Keep keys balanced.', { kind: 'notice' });
+  const learnHtml = proseMod.learnChecklist([
+    { id: 'a', text: 'Owned goal', state: 'own' },
+    { id: 'b', text: 'Seen goal', state: 'seen' },
+  ]);
+  const tableHtml = proseMod.stateTable([{ label: 'p95', value: '18 ms' }]);
+  C.check('prose.js: diffStepState, diffList, beatBadge, calloutBox, learnChecklist & stateTable',
+    diffs.some(d => d.kind === 'changed' && d.label === 'RPS')
+    && diffs.some(d => d.kind === 'added' && d.label === 'Cache')
+    && diffs.some(d => d.kind === 'removed' && d.label === 'Legacy')
+    && /tk-diffs-body/.test(diffHtml) && /tk-diff-row/.test(diffHtml)
+    && /tk-beat-problem/.test(beatHtml) && /Bottleneck/.test(beatHtml)
+    && /data-callout="notice"/.test(calloutHtml)
+    && /data-state="own"/.test(learnHtml) && /data-state="seen"/.test(learnHtml)
+    && /tk-state-card/.test(tableHtml));
+
+  const wbMod = await import('./workbench.js');
+  const tour = wbMod.computeWorkbenchTour([{ title: 'S1' }, { title: 'S2' }, { title: 'S3' }], { dwell: 3.0 });
+  const cur = wbMod.normalizeCurriculum({
+    courseId: 'sys',
+    title: 'Systems',
+    modules: [{ id: 'm1', title: 'Core', lessons: [{ id: 'lb', title: 'LB', href: './' }, { id: 'ch', title: 'CH', href: '../ch/' }] }],
+  }, 'lb');
+  const prog = wbMod.computeWorkbenchProgress('sys', ['lb'], 2);
+  const out = wbMod.buildStepOutcome(
+    [{ title: 'S1', goalId: 'g1' }, { title: 'S2', goalId: 'g2' }],
+    [0, 1],
+    ['g1'],
+    [{ id: 'g1', text: 'G1' }, { id: 'g2', text: 'G2' }],
+  );
+  C.check('workbench.js: tour, normalizeCurriculum, computeWorkbenchProgress & buildStepOutcome',
+    tour.duration === 9.0 && tour.at(0).step === 0 && tour.at(3.5).step === 1
+    && cur.totalLessons === 2 && cur.activeLessonIndex === 0
+    && prog.done === 1 && prog.pct === 50
+    && out.statesById.g1 === 'own' && out.statesById.g2 === 'seen' && out.outcome.next === 'g2' && !out.outcome.complete);
+
+  const { auditFigureDir } = await import('../cli/check.mjs');
+  for (const dir of ['examples/minimal/workbench', 'examples/systems/load-balancing', 'examples/systems/consistent-hashing']) {
+    const res = auditFigureDir(dir);
+    C.check(`model purity (${dir}): independent checks & pure model pass`, res.ok, res.errors.join(' | '));
+  }
+
+  const { boot } = await import('../cli/boot.mjs');
+  const bw = boot('workbench');
+  const bi = boot('iso-print');
+  const bn = boot('system-notebook');
+  const ba = boot('create a lesson tracker doc for the course');
+  C.check('cli/boot.mjs: routes workbench, iso-print & system-notebook and abstains on unrequested doc prompt',
+    bw.matched && bw.kind === 'grammar' && bw.slug === 'workbench'
+    && bi.matched && bi.kind === 'voice' && bi.slug === 'iso-print'
+    && bn.matched && bn.kind === 'voice' && bn.slug === 'system-notebook'
+    && !ba.matched);
 }
 C.report();

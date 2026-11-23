@@ -1,6 +1,6 @@
 # @saxster/atlas
 
-> Paper-and-ink 3D and 2D interactive teaching figures for any subject: a pure checked `model.js`, independent verification in `checks.mjs`, 6 pedagogical grammars, 10 creator voices, stateless `?render` video/still tours, and textbook embeds. Zero runtime dependencies beyond `three`.
+> Paper-and-ink 3D and 2D interactive teaching figures for any subject: a pure checked `model.js`, independent verification in `checks.mjs`, 7 pedagogical grammars, 12 creator voices, stateless `?render` video/still tours, and textbook embeds. Zero runtime dependencies beyond `three`.
 
 ## Quickstart
 
@@ -11,7 +11,7 @@ npx atlas boot <grammar|kit|voice>
 npx atlas check examples/<subject>/<id>
 ```
 
-## 6 Grammars
+## 7 Grammars
 
 - `book` (`engine/book.js`): scroll-turned chapters with 3D camera choreography, breakdowns, practice questions, and embeds.
 - `machine` (`engine/machine.js`): numbered step sequences, Manual/Auto playback, optional `cuts: ['solid', 'xray', 'section']`.
@@ -19,6 +19,7 @@ npx atlas check examples/<subject>/<id>
 - `sandbox` (`engine/sandbox.js`): constructive play with presets, matrix inputs, piece palette, 3D dragging, and undo-over-confirm receipts.
 - `teardown` (`examples/minimal/teardown`): multi-part hardware/system disassembly & assembly plates.
 - `blueprint` (`examples/minimal/blueprint`): watertight CSG & orthographic architectural/floorplan construction with section cuts.
+- `workbench` (`engine/workbench.js`, `examples/minimal/workbench`): 3-column fixed-viewport course workbench with curriculum tree, live KPI HUD, horizontal stepper, auto-computed `WHAT CHANGED` step diffs, synchronized `codeBlock`, progressive `YOU'LL LEARN` (`moments.js`), live `scrub()` overrides, and light/dark isometric themes.
 
 ## Engine Modules & Kits
 
@@ -38,7 +39,7 @@ npx atlas check examples/<subject>/<id>
 - `npx atlas takes <figure>` & `npx atlas slides <figure> --pdf deck.pdf`: synchronized 3-take exploration boards and 16:9 presentation slide PDFs.
 - URL modes on any figure: `?voice=<id>`, `?present`, `?inspect`, `?reviewData=<base64url>`, `?embed`, `?calm`, `?render`.
 
-## Published Examples (58 Figures & Chapters + Showcases)
+## Published Examples (60 Figures & Chapters + Showcases)
 
 - **Atlas of Biology** (`examples/biology/` · `examples/biology/overview.md`): 7 figures/chapters — cells, molecules and living machines
 - **Atlas of Chemistry** (`examples/chemistry/` · `examples/chemistry/overview.md`): 6 figures/chapters — orbitals, molecules, reactions and energy
@@ -47,13 +48,14 @@ npx atlas check examples/<subject>/<id>
 - **Atlas of Mathematics** (`examples/maths/` · `examples/maths/overview.md`): 8 figures/chapters — trigonometry, calculus, linear algebra, differential equations and Fourier series
 - **Atlas of Physics** (`examples/physics/` · `examples/physics/overview.md`): 18 figures/chapters —
 - **Atlas of Statistics** (`examples/statistics/` · `examples/statistics/overview.md`): 5 figures/chapters — probability, sampling and inference
+- **Atlas of Systems & Algorithms** (`examples/systems/` · `examples/systems/overview.md`): 2 figures/chapters — load balancing, consistent hashing, and distributed flows
 - **Corner Atelier** (`examples/ink-ui/`): 24 live 2.5D ink widgets, Theme Studio, Voice Gallery, State Matrix, Floating Dock, Split Compare, Span Timeline, Orbs & Space Deck, plus UI Craft & Stress Lab.
 - **Concepts & Threads** (`examples/concepts/`): cross-subject concept ledger & spatial thread board.
 - **Full Catalog & Discovery**: `examples/catalog.md`, `catalog.json`, and `.well-known/skills/index.json`.
 
 ## Docs
 
-- `llms-full.txt`: full combined API reference, 10 Creator Voices catalog, and verification rubric.
+- `llms-full.txt`: full combined API reference, 12 Creator Voices catalog, and verification rubric.
 - `docs/API.md`, `docs/voices/catalog.md`, `docs/decisions.md`, `docs/verification-rubric.md`.
 
 ---
@@ -213,7 +215,7 @@ Flat-stroke 2D technical drafting primitives (`@saxster/atlas/draft_kit.js`, gen
 - Canvas: **560 × 440**; arrowhead: **6**-unit legs at **45°**; dimension slashes: **8** units (clearance **3**); hatch pitch: **12** units; label opacity: **0.82** / note opacity: **0.66**; region highlight `fill-opacity`: **0.06**.
 <!-- END GENERATED: draft-standard -->
 
-## Four grammars
+## Seven grammars
 
 Each takes one description object and owns the page around the figure. The full field list is in the comment at the
 top of each file.
@@ -224,7 +226,7 @@ is `{ kicker, title, sub, body, cam, lit, look, fig, alt, parts?, foil?, molecul
 `practice.js` and support 4-choice (`choices`), numeric entry (`numeric: { answer, tol }`), 3D drag-position verification (`target: { label, hint, check(state, W, E) }`), and direct 3D part-click identification (`pickPart: 'assemblyKey'` or `{ asm, label? }`).
 
 **Machine** (`startMachine(figure)`, `machine.js`). Numbered steps, only the next one live. Manual by default, Auto
-on request (with simulated operator cursor and 25 s pointer-interaction handover), and the choice is remembered. A step is `{ label, hint, run, play, real?, cam, look?, lit? }`: `run`
+on request (with simulated operator cursor and 25 s pointer-interaction handover), and the choice is remembered. A step is `{ label, hint, run, play, real?, cam, look?, lit?, beat?, diff? }`: `run`
 model seconds shown in `play` seconds on screen, with a speed badge. `chips` fill in from the step that earns them.
 Optional `cuts: ['solid', 'xray', 'section']` (with `xrayKeys`, `cutKeys`, `cutPlane`) mounts a cutaway pill bar (also supported in `sandbox.js`).
 
@@ -234,14 +236,16 @@ is `{ key, label, min, max, step, fmt?, rebuild? }`.
 
 **Sandbox** (`startSandbox(figure)`, `sandbox.js`). Constructive play: presets (`presets`), a 2×2 matrix or parameter editor (`matrix`, `controls`), and a palette (`palette`) to place, remove and drag 3D pieces (`items`) directly on the stage while chips and charts update live.
 
+**Workbench** (`startWorkbench(figure)`, `workbench.js`). 3-column fixed-viewport course workbench (`examples/minimal/workbench/`) pairing a collapsible curriculum tree (`normalizeCurriculum`, `computeWorkbenchProgress`) with a center 2.5D isometric (`iso_kit.js`: `isoSvg`, `isoGrid`, `isoHatchDefs`, `isoGradientDefs`, `isoNode`, `isoNodeMeter`, `isoWire`, `isoPacketFlow`, `isoBadge`) or 3D stage, live HUD chips, pan/zoom, horizontal stepper, `WHAT CHANGED` auto-diffs (`diffStepState`), synchronized `codeBlock`, `moments.js`-backed `YOU'LL LEARN` (`buildStepOutcome`), live inline `scrub()` overrides, light/dark themes, and real `Practice` verification. Pure tour helper: `computeWorkbenchTour(steps)`.
+
 All four draw through `createStage` (`stage.js`), respond live to OS `prefers-reduced-motion` and tab visibility changes via `bindPlaybackLifecycle` (`S.setReduced`), and support shareable state URLs (`?t=...`, `?step=...`, `?key=val`, `?medium=...`).
 
 ## Art-direction mediums, 5-Stop Quirk Spectrum, Creator Voices, reactive prose & solvers
 
 - **5-Stop Design Quirk & Expressiveness Spectrum (`engine/render.js`, `engine/stage.js`):** Every chapter or figure supports `quirk: 'bland' | 'atelier' | 'slightly-quirky' | 'playful' | 'wild'` (aliases `'whacky'`, `'over-the-top'`, or numeric `0.0..1.0`) via `QUIRKS`, `DEFAULT_QUIRK` (`'slightly-quirky'`), `QUIRK_PRESETS`, `resolveQuirk`, and `mountQuirkBar`. By default, figures launch at **`'slightly-quirky'` (`level: 0.5`, `medium: 'pencil-wash'`)** — warm sketchbook watercolour wash, gentle graphite wobble, and lively springs — ranging down to **`'bland'`** (`0.0`, clinical `paper-ink` reference plate) on one end and up to **`'wild'`** (`1.0`, Mad Atelier overdrive combining 12 Hz stop-motion line boil, Moebius cross-hatching, CMYK Risograph pop dots, and double-inked comic keylines) on the other.
 - **Art-direction mediums (`engine/render.js`, `engine/stage.js`):** Every chapter or figure accepts `medium: 'paper-ink' | 'ciechanow' | 'pencil-wash' | 'moebius' | 'risograph'` and optional `mediums: [...]` to mount a live switcher pill (`mountMediumBar`). Flush coplanar meshes inside one assembly carry sub-bucket `idOff` offsets (`±0.05` in `normalRT.a`) so mating parts draw crisp ink seams.
-- **Creator Voices (`docs/voices/catalog.md`, `npx atlas boot <voice>`):** Ten curated voices across four registers—*Bland / Textbook-Pure* (`textbook-pure`), *Creative Atelier* (`ciechanowski-mechanism`, `byrne-visual-proof`, `plotter-draft`, `moebius-printmaking`, `redblob-reactive-prose`), *Slightly Quirky & Playful (Default)* (`bugged-sketchbook`, `ncase-playable-toy`, `toybox-scale-joy`), and *Wild, Whacky & Over-the-Top* (`whacky-lab`).
-- **Reactive prose & visual proofs (`@saxster/atlas/prose.js`, `@saxster/atlas/theme.js`):** `scrub(key, opts)` (Bret Victor `5px = 1 step` spinbutton), `paramChip(key, { value, choices, part })` (discrete clickable code/formula parameter pill), `codeBlock(lines, { lineVar })` (numbered read-only execution trace synced to `state[lineVar]`), `badge(kind, text)` (epistemic `'eg'` / `'unobserved'` / `'vantage'` and `'added'` / `'removed'` / `'changed'` diff pills), `foilCard(foil, opts)` (1-tap lookalike comparison card), `diffList(items, opts)` (`+`/`−`/`~` step change cards), `frameInspector(spec)` (capture-vantage header + proportional byte-width bar + `[from..to]` byte-offset field rows), `val(key)` (live `<output>` formatted via `proseFormat` / `formatters`), `term(targets, text, { isolate: true | 'wash' })` (bidirectional `[data-part]` hover/click lock), `byrne.{seg,angle,poly}` (Oliver Byrne inline SVG proof glyphs with `theme: BYRNE_THEME`), and `aside(trigger, body)` (Nicky Case `:nutshell` expandable card), bound automatically by `bindProse`.
+- **Creator Voices (`docs/voices/catalog.md`, `npx atlas boot <voice>`):** Twelve curated voices across four registers—*Bland / Textbook-Pure* (`textbook-pure`), *Creative Atelier* (`ciechanowski-mechanism`, `byrne-visual-proof`, `plotter-draft`, `moebius-printmaking`, `redblob-reactive-prose`, `iso-print`, `system-notebook`), *Slightly Quirky & Playful (Default)* (`bugged-sketchbook`, `ncase-playable-toy`, `toybox-scale-joy`), and *Wild, Whacky & Over-the-Top* (`whacky-lab`).
+- **Reactive prose & visual proofs (`@saxster/atlas/prose.js`, `@saxster/atlas/theme.js`):** `scrub(key, opts)` (Bret Victor `5px = 1 step` spinbutton), `paramChip(key, { value, choices, part })` (discrete clickable code/formula parameter pill), `codeBlock(lines, { lineVar })` (numbered read-only execution trace synced to `state[lineVar]`), `badge(kind, text)` (epistemic `'eg'` / `'unobserved'` / `'vantage'` and `'added'` / `'removed'` / `'changed'` diff pills), `foilCard(foil, opts)` (1-tap lookalike comparison card), `diffList(items, opts)` + `diffStepState(prev, next, fields)` (`+`/`−`/`~` step change cards), `beatBadge`, `calloutBox`, `learnChecklist`, `stateTable`, `frameInspector(spec)` (capture-vantage header + proportional byte-width bar + `[from..to]` byte-offset field rows), `val(key)` (live `<output>` formatted via `proseFormat` / `formatters`), `term(targets, text, { isolate: true | 'wash' })` (bidirectional `[data-part]` hover/click lock), `byrne.{seg,angle,poly}` (Oliver Byrne inline SVG proof glyphs with `theme: BYRNE_THEME`), and `aside(trigger, body)` (Nicky Case `:nutshell` expandable card), bound automatically by `bindProse`.
 - **3D Electronics, Microcontroller, Breadboard & Braided Rope Kit (`@saxster/atlas/phys_kit.js`):** `breadboard`, `mcuBoard` (`'uno'` / `'esp32'`), `jumperWire` (arched `CatmullRomCurve3` with DuPont housings), `ledComponent`, `resistorComponent` (automatic 4-band EIA color rings from `ohms`), `servoComponent`, `ultrasonicComponent`, and `braidedRope` (centripetal `CatmullRomCurve3` with `.morph(ptsA, ptsB, u)`).
 - **Pure STEM solvers (`@saxster/atlas/solvers.js`):** Zero-DOM/Three.js math for `model.js`: `solveNetwork` ($G_{\min}$-regularized MNA conservation networks), `quantileSeeds` (inverse-CDF equal-flux seeding for `fieldLines`), and `traceAxisymmetricRays` (3D conic/aspheric Snell refraction + total internal reflection along `+X`).
 - **Tactile rails, fields & procedural audio (`@saxster/atlas/stage.js`, `@saxster/atlas/prims.js`, `@saxster/atlas/sound.js`):** `draggable(mesh, { axis, load })` (`rayAxisClosest`, `stepDraggableLoad`), `fieldLines` + `flowBeads`, `{ key, svg, update }` live charts (`moveTangent`, `setLivePath` in `engine/chart.js`), and opt-in `sonify(ctx, state, ...)` (`playTone`, `playBoop`, `playClick`, `playKnock`, `createHum`, `mountSoundToggle`).
@@ -289,7 +293,7 @@ Run from the repo that holds the figures; a figure is its folder, relative to he
 
 | Command | Does |
 |---|---|
-| `npx atlas new <subject>/<id> --grammar book\|machine\|explorer\|sandbox\|teardown\|blueprint` | copies a working minimal example to start from |
+| `npx atlas new <subject>/<id> --grammar book\|machine\|explorer\|sandbox\|teardown\|blueprint\|workbench` | copies a working minimal example to start from |
 | `npx atlas boot [<grammar\|kit\|voice\|task>] [--intent polish\|distill\|audit] [--deal] [--register 1..5] [--history <json>] [--list] [--json]` | assembles a boot package, playbook, or LRU Creator Voice |
 | `npx atlas check [dir]` | audits `model.js` purity and runs every `checks.mjs` under the folder |
 | `npx atlas gate [<file\|dir>] [--transcript <jsonl>] [--finish] [--hook] [--done] [--round <n>] [--max-rounds 3] [--waivers <json>] [--evidence <json>]` | verifies Model-First / Read-Before-Write & bounded finish gates |
@@ -356,6 +360,8 @@ Load any **Creator Voice** with `npx atlas boot <voice>` alongside `npx atlas bo
 - **`plotter-draft`** (`docs/voices/plotter-draft.md`) — Pure 2D orthographic construction plate (`engine/draft_kit.js`, `engine/draft_standard.json`): flat `1px` line hierarchy via opacity tokens (`primary`..`grid`), tip-first dashed transfer arrows, witness-broken dimensions, clipped H1/H2 hatching & S1 support ticks, even-odd inverse clips & luminance clearance masks, `draftCompactSvg` LOD, and non-boosting mark isolation.
 - **`moebius-printmaking`** (`docs/voices/moebius-printmaking.md`) — Moebius ligne-claire & Risograph printmaking (Maxime Heckel): `medium: 'moebius'` (hard specular islands + 3-tier screen-space cross-hatching) or `medium: 'risograph'` (CMYK rotated cell-center halftone dots + warm paper grain).
 - **`redblob-reactive-prose`** (`docs/voices/redblob-reactive-prose.md`) — Amit Patel (Red Blob Games) & Bret Victor (`Tangle`): 4-surface semantic hue lock across inline `scrub()`, live `val()`, bidirectional `[data-part]` `term()`, 2D chart `tangents`/`livePaths`, and 3D assemblies.
+- **`iso-print`** (`docs/voices/iso-print.md`) — Editorial 2.5D isometric printmaking: diagonal accent-hatched shaded faces, vignetted isometric grid, synchronized pseudocode/state tables, and lit-object dark stage preservation.
+- **`system-notebook`** (`docs/voices/system-notebook.md`) — Warm monospaced system architecture notebook: offset hard shadows, pastel gradient `isoNode` topologies, inline `isoNodeMeter` telemetry, stateless `isoPacketFlow` beads, and warm espresso dark mode.
 
 ## Register 3 — Slightly Quirky & Playful (Default Tactile Sketchbook & Toy-First · `quirk: 'slightly-quirky' | 'playful'`)
 - **`bugged-sketchbook`** *(Default Voice)* (`docs/voices/bugged-sketchbook.md`) — `thebuggeddev` interactive STEM sketchbook: `medium: 'pencil-wash'` (misregistered watercolor wash + subtle graphite edge wobble), flush-seam coplanar parts (`idOff`), 1D `axis` / damped `load` direct manipulation, hold-to-stall probes, `fieldLines` + `flowBeads`, and opt-in `sonify: true` (`createHum`, `playClick`).
@@ -380,6 +386,8 @@ Load any **Creator Voice** with `npx atlas boot <voice>` alongside `npx atlas bo
 | `ncase-playable-toy` | R3 | `playful` | `risograph` | `spring` | `clean` | `round` | `#c83b32` | `#efe8d8` / `#f7f2e7` |
 | `toybox-scale-joy` | R3 | `playful` | `risograph` | `spring` | `clean` | `round` | `#a86d0c` | `#f6efe0` / `#fffcf5` |
 | `whacky-lab` | R4 | `wild` | `moebius` | `spring` | `technical` | `round` | `#7654a3` | `#f3ead8` / `#fffaf0` |
+| `iso-print` | R2 | `atelier` | `risograph` | `smooth` | `clean` | `soft` | `#c94930` | `#f7f4ee` / `#fbf9f5` |
+| `system-notebook` | R2 | `atelier` | `paper-ink` | `smooth` | `technical` | `soft` | `#2e6f40` | `#f4ebe0` / `#faf4eb` |
 <!-- END GENERATED: voice-matrix -->
 
 ---
