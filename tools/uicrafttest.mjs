@@ -45,31 +45,38 @@ try {
     waffleCells: document.querySelectorAll('#craft-waffle-host svg .waffle-cell').length,
     brushHandles: document.querySelectorAll('#craft-brush-host [data-brush-handle]').length,
     holdBtn: Boolean(document.querySelector('#craft-hold-host [data-htc]')),
+    slideTrack: Boolean(document.querySelector('#craft-slide-host [role="slider"]')),
+    loupeBtn: Boolean(document.querySelector('#craft-loupe-btn')),
     digitStrips: document.querySelectorAll('#craft-digits-host .rd-strip').length,
     railTabs: document.querySelectorAll('#craft-rail-host [role="tab"]').length,
   }));
 
-  // Brush keyboard interaction + rollDigits step + previewRail ArrowRight
+  // Brush keyboard interaction + rollDigits step + previewRail ArrowRight + slideToConfirm Enter
   await pInk.evaluate(() => document.querySelector('#craft-brush-host [data-brush-handle="start"]')?.focus());
   await pInk.keyboard.press('ArrowRight');
   await pInk.click('#craft-digit-step');
   const railFirst = await pInk.$('#craft-rail-host [role="tab"]');
   await railFirst?.focus();
   await pInk.keyboard.press('ArrowRight');
+  await pInk.focus('#craft-slide-host [role="slider"]');
+  await pInk.keyboard.press('End');
+  await wait(140);
   const interactionsOk = await pInk.evaluate(() => ({
     brushNow: document.querySelector('#craft-brush-host [data-brush-handle="start"]')?.getAttribute('aria-valuenow'),
     digitsLabel: document.querySelector('#craft-digits-host .rd-wrap')?.getAttribute('aria-label') || '',
     railSecondSelected: document.querySelectorAll('#craft-rail-host [role="tab"]')[1]?.getAttribute('aria-selected'),
+    slideState: document.querySelector('#craft-slide-host [data-stc]')?.dataset?.stcState,
   }));
   check('ink-ui #craft-lab: mounts STEM charts (slope/100-cell waffle/brush) & tactile controls without altering 24 bento cards',
     chartsInit.bentoCount === 24
     && chartsInit.slopeLines === 3
     && chartsInit.waffleCells === 100
     && chartsInit.brushHandles === 2
-    && chartsInit.holdBtn && chartsInit.digitStrips >= 2 && chartsInit.railTabs === 3
+    && chartsInit.holdBtn && chartsInit.slideTrack && chartsInit.loupeBtn && chartsInit.digitStrips >= 2 && chartsInit.railTabs === 3
     && Number(interactionsOk.brushNow) === 22
-    && interactionsOk.digitsLabel.includes('25')
-    && interactionsOk.railSecondSelected === 'true',
+    && interactionsOk.digitsLabel.includes('26')
+    && interactionsOk.railSecondSelected === 'true'
+    && interactionsOk.slideState === 'confirmed',
     JSON.stringify({ chartsInit, interactionsOk }));
 
   // Check all 5 stress modes on desktop & mobile 390px
@@ -100,6 +107,7 @@ try {
   await pBundle.waitForFunction('window.__atlas');
   const bundleOk = await pBundle.evaluate(() => (
     document.querySelectorAll('#craft-waffle-host svg .waffle-cell').length === 100
+    && Boolean(document.querySelector('#craft-slide-host [role="slider"]'))
     && Boolean(document.querySelector('#stress-stage'))
   ));
   check('examples/ink-ui/atelier-ink-ui.html: bundled #craft-lab & #stress-lab render with zero errors', bundleOk);
@@ -121,9 +129,18 @@ try {
   }));
   await pExp.click('[data-ov-act="toggle-guides"]');
   const guidesCleared = await pExp.evaluate(() => !document.querySelector('#atlas-gridlines-layer'));
-  check('minimal/explorer/?inspect: keeps 4 ov-mode buttons & toggles #atlas-gridlines-layer via Guides',
-    modeCount === 4 && guidesMounted.pressed === 'true' && guidesMounted.hasLayer && guidesCleared,
-    JSON.stringify({ modeCount, guidesMounted, guidesCleared }));
+  await pExp.click('[data-ov-act="toggle-loupe"]');
+  await wait(40);
+  const loupeMounted = await pExp.evaluate(() => ({
+    pressed: document.querySelector('[data-ov-act="toggle-loupe"]')?.getAttribute('aria-pressed'),
+    hasLoupe: Boolean(document.querySelector('.atlas-loupe')),
+  }));
+  await pExp.click('[data-ov-act="toggle-loupe"]');
+  const loupeCleared = await pExp.evaluate(() => !document.querySelector('.atlas-loupe'));
+  check('minimal/explorer/?inspect: keeps 4 ov-mode buttons & toggles #atlas-gridlines-layer + .atlas-loupe',
+    modeCount === 4 && guidesMounted.pressed === 'true' && guidesMounted.hasLayer && guidesCleared
+    && loupeMounted.pressed === 'true' && loupeMounted.hasLoupe && loupeCleared,
+    JSON.stringify({ modeCount, guidesMounted, guidesCleared, loupeMounted, loupeCleared }));
   await pExp.close();
 
   const pMach = await browser.newPage();

@@ -15,7 +15,7 @@
 //   - Automatic 2D Canvas paper-and-ink fallback when WebGL is disabled
 import { createStage, QUIRKS, DEFAULT_QUIRK, resolveQuirk, mountQuirkBar, mountMediumBar } from '../engine/stage.js';
 import { foilCard } from '../engine/prose.js';
-import { readTheme, srgbLuminance, deriveAccentTokens, applyAccentTokens } from '../engine/theme.js';
+import { readTheme, srgbLuminance, deriveAccentTokens, applyAccentTokens, observeThemeChanges } from '../engine/theme.js';
 
 const CSS = `
 .atlas-stage { position: relative; width: 100%; border-radius: 6px; overflow: hidden; background: var(--sheet); touch-action: pan-y; box-sizing: border-box; }
@@ -311,6 +311,11 @@ export function mountAtlas(stage, params, api, rawChapter, defaults = {}) {
         frameParts: true,
         labelTopInset: () => title.offsetHeight || 24,
         retainContext: true,
+        onContextLost: () => {
+          fallback2D = true;
+          badge.textContent = '2D Schematic View · WebGL context lost';
+          drawFallback(0, false);
+        },
       });
       S.clock = clock;
       S.hooks.onPointerDown = kick;
@@ -431,11 +436,11 @@ export function mountAtlas(stage, params, api, rawChapter, defaults = {}) {
   visibilityObs.observe(wrap);
   window.addEventListener('resize', kick, { passive: true });
 
-  const themeObs = new MutationObserver(() => {
+  const themeObs = observeThemeChanges(() => {
+    if (destroyed) return;
     build();
     draw(0, false);
   });
-  themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
   // ---------- 1. Multi-Page Stepper Tabs ----------
   let pageButtons = [];

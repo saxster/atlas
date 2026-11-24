@@ -645,14 +645,16 @@
       </div>
       <div class="ink-card bento-card ink-craft-stack">
         <h2>Tactile Controls &amp; Preview Rail</h2>
-        <p class="ink-studio-sub">Critically damped <code>holdToConfirm</code>, rolling odometer digits (<code>rollDigits</code>), and roving-tab <code>previewRail</code>.</p>
+        <p class="ink-studio-sub">Critically damped <code>holdToConfirm</code>, Promise-backed <code>slideToConfirm</code>, rolling odometer digits (<code>rollDigits</code>), 2× <code>mountOpticalLoupe</code>, and roving-tab <code>previewRail</code>.</p>
         <div class="ink-craft-row">
           <div id="craft-hold-host"></div>
           <div class="ink-craft-row">
             <div id="craft-digits-host"></div>
             <button type="button" class="ink-btn secondary" id="craft-digit-step">+1 batch</button>
+            <button type="button" class="ink-btn secondary" id="craft-loupe-btn" aria-pressed="false">2× Loupe</button>
           </div>
         </div>
+        <div id="craft-slide-host"></div>
         <div id="craft-rail-host"></div>
       </div>
       <div class="ink-card bento-card ink-craft-full" id="stress-lab">

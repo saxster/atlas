@@ -20,6 +20,7 @@ import {
   settledFlowPhase, createMotionGovernor, sharedAnchorDelta,
   sCurveIndex, snapLogStop, eventKeyframes,
   MOTION_FEELS, MOTION_PRESETS, SPRING_PRESETS, springFromDurationBounce, normalizeMotionFeel, applyMotionFeel,
+  stepSpring, areaSquash, leadFollowAxes, sizeWeightedPull,
 } from './motion.js';
 
 export {
@@ -33,6 +34,7 @@ export {
   settledFlowPhase, createMotionGovernor, sharedAnchorDelta,
   sCurveIndex, snapLogStop, eventKeyframes,
   MOTION_FEELS, MOTION_PRESETS, SPRING_PRESETS, springFromDurationBounce, normalizeMotionFeel, applyMotionFeel,
+  stepSpring, areaSquash, leadFollowAxes, sizeWeightedPull,
 };
 
 // Live playback lifecycle tracker: responds dynamically to prefers-reduced-motion changes,
@@ -116,10 +118,31 @@ export function rayAxisClosest(rayOrigin, rayDir, axisOrigin, axisVec) {
 }
 
 // Advances a damped/loaded draggable one dt step toward d.targetValue.
-// Accepts d.load as either a custom function (target, cur, dt) => next or a numeric time-constant in seconds.
+// Accepts d.load as a custom function (target, cur, dt) => next, a numeric time-constant in seconds,
+// or an analytical spring config object `{ omega, zeta }` / `{ duration, bounce }`.
 export function stepDraggableLoad(d, dt) {
   if (!d?.load || d.targetValue === null || d.targetValue === undefined || d.value === null || d.value === undefined) return null;
   if (typeof d.load === 'function') return d.load(d.targetValue, d.value, dt);
+  if (typeof d.load === 'object') {
+    if (typeof d.targetValue === 'number' && typeof d.value === 'number') {
+      const s = { x: d.value, v: d._vel || 0 };
+      const moving = stepSpring(s, d.targetValue, d.load, dt);
+      d._vel = moving ? s.v : 0;
+      return s.x;
+    }
+    if (Array.isArray(d.targetValue) && Array.isArray(d.value)) {
+      if (!Array.isArray(d._velArr) || d._velArr.length !== d.targetValue.length) {
+        d._velArr = new Array(d.targetValue.length).fill(0);
+      }
+      return d.targetValue.map((tv, i) => {
+        const s = { x: d.value[i] ?? tv, v: d._velArr[i] || 0 };
+        const moving = stepSpring(s, tv, d.load, dt);
+        d._velArr[i] = moving ? s.v : 0;
+        return s.x;
+      });
+    }
+    return d.targetValue;
+  }
   const tau = Math.max(0.015, Number(d.load) || 0.15);
   const a = 1 - Math.exp(-Math.max(0, dt) / tau);
   if (typeof d.targetValue === 'number' && typeof d.value === 'number') {
@@ -300,6 +323,8 @@ export function draggable(target, opts = {}) {
     active: false,
     value: null,
     targetValue: null,
+    _vel: 0,
+    _velArr: null,
     rubberOffset: 0,
     _wasRubber: false,
     get() {
@@ -307,6 +332,8 @@ export function draggable(target, opts = {}) {
     },
     set(pt) {
       spec.targetValue = null;
+      spec._vel = 0;
+      spec._velArr = null;
       spec.rubberOffset = 0;
       return spec.project(pt);
     },
@@ -339,6 +366,8 @@ export function draggable(target, opts = {}) {
     reset() {
       spec.value = null;
       spec.targetValue = null;
+      spec._vel = 0;
+      spec._velArr = null;
       spec.rubberOffset = 0;
       spec._wasRubber = false;
       spec.active = false;
@@ -353,7 +382,7 @@ export function draggable(target, opts = {}) {
 // chapter: { PAGES, buildWorld(E), lookKeys, state(clock, reduced), medium?, quirk?, voice?, forceLook?(selected, look), clock0? }
 // opts: { reduced, touch, theme (see parts.js applyTheme), medium, quirk, voice, dprCap }
 // hooks (assign after creating): onHover(key | null), onSelect(key | null), onPointerDown(), onDrag(spec, pt)
-export function createStage(canvas, labelsEl, chapter, { reduced = false, touch = false, theme = null, medium = null, quirk = null, voice = null, transparent = false, dprCap, frameParts = false, labelTopInset = () => 24, retainContext = false } = {}) {
+export function createStage(canvas, labelsEl, chapter, { reduced = false, touch = false, theme = null, medium = null, quirk = null, voice = null, transparent = false, dprCap, frameParts = false, labelTopInset = () => 24, retainContext = false, onContextLost = null, onContextRestored = null } = {}) {
   const { PAGES } = chapter;
   const N = PAGES.length;
   const urlParams = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null;
@@ -375,7 +404,7 @@ export function createStage(canvas, labelsEl, chapter, { reduced = false, touch 
     if (resolvedVoice) applyVoice(document.documentElement, resolvedVoice, { setSurfaces: false });
     ensureInkChromeDefs();
   }
-  const E = createEngine(canvas, { fov: 18, near: 0.2, far: 300, transparent: Boolean(transparent || chapter.transparent), theme: theme || chapter.theme || null, medium: activeMedium, quirk: activeQuirk.id, retainContext });
+  const E = createEngine(canvas, { fov: 18, near: 0.2, far: 300, transparent: Boolean(transparent || chapter.transparent), theme: theme || chapter.theme || null, medium: activeMedium, quirk: activeQuirk.id, retainContext, onContextLost, onContextRestored });
   E.draggable = draggable;
   const W = chapter.buildWorld(E);
   E.setMedium(activeMedium);                     // apply headlight/poche uniforms to newly built world meshes

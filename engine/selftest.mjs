@@ -2263,4 +2263,129 @@ C.check('samples: n + 1 points, both ends', samples(0, 1, 4, x => x * x).length 
     && bn.matched && bn.kind === 'voice' && bn.slug === 'system-notebook'
     && !ba.matched);
 }
+
+// Liquid-glass derived primitives: analytical springs, refraction fields, render diffing, CSS color probing, loupe/slideToConfirm, import closure & grammars.md
+{
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { stepSpring, areaSquash, leadFollowAxes, sizeWeightedPull } = await import('./motion.js');
+  const { perceptualGlow, computeRefractionField } = await import('./solvers.js');
+  const { createRenderDiff, computeBlitViewport } = await import('./render.js');
+  const { stepDraggableLoad } = await import('./stage.js');
+  const { resolveCssColor, observeThemeChanges } = await import('./theme.js');
+  const { createRefractionMap, refractionFilterSvg, slideToConfirm, mountOpticalLoupe } = await import('./diegetic.js');
+  const { auditImportClosure } = await import('../tools/style.mjs');
+  const { buildGrammarsMd, buildLlmsTxt } = await import('../tools/site.mjs');
+
+  // 1. stepSpring across critical, underdamped, overdamped, large-dt stability & target-scaled settle
+  const sCrit = { x: 0, v: 0 };
+  for (let i = 0; i < 60; i++) stepSpring(sCrit, 100, { omega: 18, zeta: 1 }, 1 / 60);
+  const sUnder = { x: 0, v: 0 };
+  let maxUnder = 0;
+  for (let i = 0; i < 40; i++) { stepSpring(sUnder, 1, { omega: 16, zeta: 0.4 }, 1 / 60); maxUnder = Math.max(maxUnder, sUnder.x); }
+  const sOver = { x: 0, v: 0 };
+  let maxOver = 0;
+  for (let i = 0; i < 60; i++) { stepSpring(sOver, 1, { duration: 0.25, bounce: -0.4 }, 1 / 60); maxOver = Math.max(maxOver, sOver.x); }
+  const sSpike = { x: 0, v: 0 };
+  for (let i = 0; i < 10; i++) stepSpring(sSpike, 1, { omega: Math.sqrt(90), zeta: 1 }, 0.5);
+  const sq = areaSquash(0.2, 0.05);
+  const lf = leadFollowAxes(0.5);
+  const swSmall = sizeWeightedPull(100, 0, { width: 48, height: 32 });
+  const swLarge = sizeWeightedPull(100, 0, { width: 220, height: 48 });
+  C.check('motion.js: analytical stepSpring (critical/under/over/spike-safe), areaSquash, leadFollowAxes & sizeWeightedPull',
+    sCrit.x === 100 && sCrit.v === 0
+    && maxUnder > 1.05
+    && maxOver <= 1.0001 && sOver.x > 0.9
+    && near(sSpike.x, 1, 1e-2) && Number.isFinite(sSpike.v)
+    && near(sq.sx, 1.2 / Math.sqrt(1.05), 1e-9) && sq.sy < 1
+    && lf.primary > 0.5 && lf.cross < 0.5
+    && swSmall.isSmall && !swLarge.isSmall && swLarge.followSec > swSmall.followSec);
+
+  // 2. perceptualGlow & computeRefractionField
+  const blk = perceptualGlow([0, 0, 0], 3.0);
+  const wht = perceptualGlow([1, 1, 1], 3.0);
+  const mid = perceptualGlow([0.3, 0.4, 0.5], 2.0);
+  const rfCirc = computeRefractionField({ shape: 'circle', width: 32, height: 32, strength: 0.08 });
+  const rfRect = computeRefractionField({ shape: 'rounded', width: 32, height: 32, radius: 4, fieldRadius: 12, strength: 0.08 });
+  const centerIdx = (16 * 32 + 16) * 2;
+  C.check('solvers.js: perceptualGlow preserves black/white while lifting midtones & computeRefractionField packs valid SDF fields',
+    blk[0] === 0 && blk[1] === 0 && blk[2] === 0
+    && wht[0] === 1 && wht[1] === 1 && wht[2] === 1
+    && mid[0] > 0.3 && mid[1] > 0.4 && mid[2] > 0.5
+    && rfCirc.offsets.length === 32 * 32 * 2
+    && rfCirc.rgba.length === 32 * 32 * 4
+    && Math.hypot(rfCirc.offsets[centerIdx], rfCirc.offsets[centerIdx + 1]) < 0.5
+    && rfRect.maxOffset > 0 && rfRect.scale >= rfRect.maxOffset * 2);
+
+  // 3. createRenderDiff, computeBlitViewport, analytical stepExplode & spring stepDraggableLoad
+  const diff = createRenderDiff();
+  const d1 = diff.shouldDraw([1, 2, 'paper-ink']);
+  if (d1) diff.markDrawn([1, 2, 'paper-ink']);
+  const d2 = diff.shouldDraw([1, 2, 'paper-ink']);
+  const d3 = diff.shouldDraw([1, 3, 'paper-ink']);
+  diff.invalidate();
+  const d4 = diff.shouldDraw([1, 2, 'paper-ink']);
+  const vp = computeBlitViewport(100, 100, 200, 120);
+
+  const exCtrl = createAssemblyController();
+  const exGrp = exCtrl.asm('partA', new THREE.Group());
+  const exMesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1));
+  exMesh.userData = { part: 'p', home: new THREE.Vector3(), ex: new THREE.Vector3(0, 2, 0) };
+  exGrp.add(exMesh);
+  exCtrl.setExplode(1);
+  for (let i = 0; i < 12; i++) exCtrl.stepExplode(0.5); // large dt spike must stay bounded & converge
+
+  const springMesh = new THREE.Mesh();
+  const dSpring = draggable(springMesh, { axis: { origin: [0, 0, 0], dir: [1, 0, 0], min: 0, max: 5 }, load: { omega: 16, zeta: 1 } });
+  dSpring.set(0);
+  dSpring.targetValue = 3;
+  const springStep1 = stepDraggableLoad(dSpring, 1 / 60);
+
+  C.check('render.js & stage.js: createRenderDiff, computeBlitViewport, spike-safe stepExplode & spring stepDraggableLoad',
+    d1 && !d2 && d3 && d4 && diff.draws === 1 && diff.skips === 1
+    && vp.nextGlW === 200 && vp.nextGlH === 120 && vp.srcY === 0
+    && near(exGrp.userData.explode, 1, 1e-2) && Number.isFinite(exMesh.position.y)
+    && springStep1 > 0 && springStep1 < 3 && dSpring._vel > 0);
+
+  // 4. resolveCssColor, observeThemeChanges, diegetic refraction/loupe/slideToConfirm
+  const cHex = resolveCssColor('#ef6a4c');
+  const cRgba = resolveCssColor('rgba(16, 32, 64, 0.5)');
+  const cBlack = resolveCssColor('black');
+  const obsNoop = observeThemeChanges(() => {});
+  obsNoop.disconnect();
+  const rMap = createRefractionMap({ width: 16, height: 16 });
+  const fSvg = refractionFilterSvg({ id: 'test refract', href: 'data:image/png;base64,AA==', scale: 8, width: 16, height: 16, chromatic: 0.25 });
+  const stcHtml = slideToConfirm({ id: 'stc-test', label: 'Slide to run' });
+  const loupeNoop = mountOpticalLoupe(null);
+  loupeNoop.destroy();
+
+  C.check('theme.js & diegetic.js: resolveCssColor Node parsing, observeThemeChanges no-op, refractionFilterSvg & slideToConfirm SSR',
+    cHex?.hex === '#ef6a4c' && near(cRgba?.a, 0.5, 1e-6) && cBlack?.hex === '#000000'
+    && rMap.width === 16 && rMap.href === null
+    && fSvg.includes('id="testrefract"') && fSvg.includes('feDisplacementMap') && fSvg.includes('feBlend')
+    && stcHtml.includes('role="slider"') && stcHtml.includes('data-stc-state="idle"')
+    && loupeNoop.el === null);
+
+  // 5. auditImportClosure (repo clean + catches bad relative/alias/node/three) & buildGrammarsMd
+  const repoClosure = auditImportClosure();
+  const tmpCls = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-closure-'));
+  let badClosureRes = null;
+  try {
+    fs.mkdirSync(path.join(tmpCls, 'engine'));
+    fs.writeFileSync(path.join(tmpCls, 'engine', 'motion.js'), `import * as THREE from 'three';\nimport fs from 'node:fs';\nimport '@/bad';\nimport './missing.js';\n`);
+    badClosureRes = auditImportClosure({ root: tmpCls, dirs: ['engine'] });
+  } finally {
+    fs.rmSync(tmpCls, { recursive: true, force: true });
+  }
+  const grammarsMd = buildGrammarsMd();
+  const llms = buildLlmsTxt([{ id: 'physics', name: 'Physics', chapters: ['newton'], figures: [], cards: {} }]);
+
+  C.check('tools/style.mjs & tools/site.mjs: auditImportClosure passes repo & catches violations; grammars.md + llms.txt include Use-for/Not-for',
+    repoClosure.ok && repoClosure.filesChecked >= 30
+    && !badClosureRes.ok && badClosureRes.issues.length === 4
+    && grammarsMd.includes('**Use it for:**') && grammarsMd.includes('**Not for:**') && grammarsMd.includes('examples/minimal/workbench/model.js')
+    && llms.includes('7 Grammars (One Verb Each)') && llms.includes('Use it for:'),
+    repoClosure.issues.join('; '));
+}
 C.report();

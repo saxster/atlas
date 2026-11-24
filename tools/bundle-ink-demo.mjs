@@ -17,6 +17,7 @@ const MODULE_MAP = {
   '@saxster/atlas/theme.js': path.join(ROOT, 'engine', 'theme.js'),
   '@saxster/atlas/iso_kit.js': path.join(ROOT, 'engine', 'iso_kit.js'),
   '@saxster/atlas/motion.js': path.join(ROOT, 'engine', 'motion.js'),
+  '@saxster/atlas/solvers.js': path.join(ROOT, 'engine', 'solvers.js'),
   '@saxster/atlas/prose.js': path.join(ROOT, 'engine', 'prose.js'),
   '@saxster/atlas/chart.js': path.join(ROOT, 'engine', 'chart.js'),
   '@saxster/atlas/diegetic.js': path.join(ROOT, 'engine', 'diegetic.js'),
@@ -55,6 +56,7 @@ function buildBundle() {
     './motion.js': '@saxster/atlas/motion.js',
   });
   const isoSrc = fs.readFileSync(MODULE_MAP['@saxster/atlas/iso_kit.js'], 'utf8');
+  const solversSrc = fs.readFileSync(MODULE_MAP['@saxster/atlas/solvers.js'], 'utf8');
   const proseSrc = fs.readFileSync(MODULE_MAP['@saxster/atlas/prose.js'], 'utf8');
   const soundSrc = fs.readFileSync(MODULE_MAP['@saxster/atlas/sound.js'], 'utf8');
   const modelSrc = fs.readFileSync(MODULE_MAP['https://atlas.local/ink-ui/model.js'], 'utf8');
@@ -65,6 +67,7 @@ function buildBundle() {
   imports['@saxster/atlas/theme.js'] = toDataUri(themeSrc);
   imports['@saxster/atlas/iso_kit.js'] = toDataUri(isoSrc);
   imports['@saxster/atlas/motion.js'] = toDataUri(motionSrc);
+  imports['@saxster/atlas/solvers.js'] = toDataUri(solversSrc);
   imports['@saxster/atlas/prose.js'] = toDataUri(proseSrc);
   imports['@saxster/atlas/sound.js'] = toDataUri(soundSrc);
   imports['https://atlas.local/ink-ui/model.js'] = toDataUri(modelSrc);
@@ -77,6 +80,7 @@ function buildBundle() {
   const diegeticSrc = rewriteRelativeImports(fs.readFileSync(MODULE_MAP['@saxster/atlas/diegetic.js'], 'utf8'), {
     './iso_kit.js': '@saxster/atlas/iso_kit.js',
     './motion.js': '@saxster/atlas/motion.js',
+    './solvers.js': '@saxster/atlas/solvers.js',
   });
   imports['@saxster/atlas/diegetic.js'] = toDataUri(diegeticSrc);
 

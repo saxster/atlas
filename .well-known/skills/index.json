@@ -6,15 +6,15 @@
       "name": "llms-summary",
       "path": "llms.txt",
       "mediaType": "text/plain",
-      "size": 5967,
-      "sha256": "d6e56e5e8c8315981bac69f2f4df4833c915793d67b69f5bc039b89abe4c7f98"
+      "size": 7637,
+      "sha256": "8108fe86faadc947d5fea7a69cede7ff67e8b603ba4cd18c6fb9bff01a2bcea4"
     },
     {
       "name": "llms-full",
       "path": "llms-full.txt",
       "mediaType": "text/plain",
-      "size": 58108,
-      "sha256": "8c1d39ed6422689c0c5b5e23a5b329e0c1b2f6d38298a19673ea61f42831f49e"
+      "size": 60772,
+      "sha256": "917eb5ee4dea663bfb1b6b12b845f3ec85e333285045dff2e2ada99b6c087f36"
     },
     {
       "name": "examples-catalog-json",
@@ -29,6 +29,13 @@
       "mediaType": "text/markdown",
       "size": 12924,
       "sha256": "17cc00bb69640d2aedb13a63d8b54a6c71ee7ac19e80dea59a03efb938f64131"
+    },
+    {
+      "name": "examples-grammars-md",
+      "path": "examples/grammars.md",
+      "mediaType": "text/markdown",
+      "size": 12984,
+      "sha256": "37610dc7a4bb9ec308fbd903412770718e5933af88aae1a5dd93c837d44f6a04"
     }
   ]
 }

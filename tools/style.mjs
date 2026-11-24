@@ -4,12 +4,88 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ROOT } from './chapters.mjs';
 import { TARGETS, boot } from '../cli/boot.mjs';
 import { lintUiFiles, DEFAULT_UI_LINT_PATHS } from '../cli/ui-lint.mjs';
 
-const fail = [];
+export const DEFAULT_PURE_LEAVES = Object.freeze([
+  'engine/motion.js',
+  'engine/solvers.js',
+  'engine/kinematics.js',
+  'engine/checks.js',
+  'engine/rng.js',
+  'engine/moments.js',
+  'engine/voices.js',
+  'engine/draft_standard.js',
+  'engine/iso_kit.js',
+  'engine/draft_kit.js',
+  'engine/prose.js',
+]);
+
+const STATIC_SPEC_RE = /^\s*(?:import|export)\s+(?:[^'"]*?\sfrom\s+)?['"]([^'"]+)['"]/gm;
+
+/**
+ * Walks relative ESM imports across shipped library directories (`engine/`, `adapters/`)
+ * and fails on broken relative paths, non-portable `@/` or `#/` aliases, `node:*` imports,
+ * or Three.js / WebGL coupling inside pure-leaf modules.
+ */
+export function auditImportClosure({
+  root = ROOT,
+  dirs = ['engine', 'adapters'],
+  pureLeaves = DEFAULT_PURE_LEAVES,
+} = {}) {
+  const issues = [];
+  const files = [];
+  const pureSet = new Set(pureLeaves);
+
+  for (const d of dirs) {
+    const absDir = path.join(root, d);
+    if (!fs.existsSync(absDir)) continue;
+    for (const entry of fs.readdirSync(absDir, { withFileTypes: true })) {
+      if (entry.isFile() && /\.js$/.test(entry.name)) {
+        files.push(`${d}/${entry.name}`);
+      }
+    }
+  }
+  files.sort();
+
+  for (const rel of files) {
+    const abs = path.join(root, rel);
+    const src = fs.readFileSync(abs, 'utf8');
+    const isPureLeaf = pureSet.has(rel);
+
+    for (const m of src.matchAll(STATIC_SPEC_RE)) {
+      const spec = m[1];
+      if (spec.startsWith('@/') || spec.startsWith('#/')) {
+        issues.push(`${rel}: non-portable alias import "${spec}"`);
+        continue;
+      }
+      if (spec.startsWith('node:')) {
+        issues.push(`${rel}: Node built-in import "${spec}" not allowed in browser library modules`);
+        continue;
+      }
+      if (spec.startsWith('.')) {
+        const resolved = path.normalize(path.join(path.dirname(abs), spec));
+        if (!fs.existsSync(resolved) || fs.statSync(resolved).isDirectory()) {
+          issues.push(`${rel}: unresolved relative import "${spec}"`);
+          continue;
+        }
+        const targetRel = path.relative(root, resolved).split(path.sep).join('/');
+        if (isPureLeaf && /^engine\/(?:render|stage|parts|prims|cad_kit|phys_kit|chem_kit|math_kit|bio_kit)\.js$/.test(targetRel)) {
+          issues.push(`${rel}: pure leaf module imports WebGL/Three module "${targetRel}"`);
+        }
+      } else if (isPureLeaf && (spec === 'three' || spec.startsWith('three/'))) {
+        issues.push(`${rel}: pure leaf module imports "${spec}"`);
+      }
+    }
+  }
+
+  return { ok: issues.length === 0, filesChecked: files.length, issues };
+}
+
+async function runStyleChecks() {
+  const fail = [];
 
 // 1. CLAUDE.md byte budget (< 32 KiB so agent instruction loaders never truncate it)
 const claudePath = path.join(ROOT, 'CLAUDE.md');
@@ -197,16 +273,27 @@ if (bNoMatch.matched || bNoMatch.exitCode !== 3) {
   fail.push(`boot("underwater basketweaving") must fail with exitCode 3 (got ${bNoMatch.exitCode})`);
 }
 
-// 8. Static UI craft, motion-perf & accessibility lint on core engine & showcase HTML/CSS/JS
-const uiLint = lintUiFiles(DEFAULT_UI_LINT_PATHS, { root: ROOT });
-for (const iss of uiLint.findings) {
-  if (iss.severity === 'error' || iss.severity === 'warn') {
-    fail.push(`ui-lint ${iss.file}:${iss.line} [${iss.rule}] ${iss.message}`);
+  // 8. Static UI craft, motion-perf & accessibility lint on core engine & showcase HTML/CSS/JS
+  const uiLint = lintUiFiles(DEFAULT_UI_LINT_PATHS, { root: ROOT });
+  for (const iss of uiLint.findings) {
+    if (iss.severity === 'error' || iss.severity === 'warn') {
+      fail.push(`ui-lint ${iss.file}:${iss.line} [${iss.rule}] ${iss.message}`);
+    }
   }
+
+  // 9. Shipped ESM import-closure & pure-leaf boundary validation
+  const closureRes = auditImportClosure({ root: ROOT });
+  for (const iss of closureRes.issues) {
+    fail.push(`import-closure ${iss}`);
+  }
+
+  if (fail.length) {
+    for (const f of fail) console.error('FAIL style:', f);
+    process.exit(1);
+  }
+  console.log(`style, live symbol exports, import closure (${closureRes.filesChecked} files) & boot self-check: clean`);
 }
 
-if (fail.length) {
-  for (const f of fail) console.error('FAIL style:', f);
-  process.exit(1);
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
+  await runStyleChecks();
 }
-console.log('style, live symbol exports & boot self-check: clean');

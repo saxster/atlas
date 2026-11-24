@@ -7,6 +7,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { TONE, ATLAS_INKS, applyTheme } from './parts.js';
+import { stepSpring } from './motion.js';
 
 export const MEDIUMS = ['paper-ink', 'ciechanow', 'pencil-wash', 'moebius', 'risograph'];
 const MEDIUM_ID = Object.fromEntries(MEDIUMS.map((m, i) => [m, i]));
@@ -248,9 +249,10 @@ export function createAssemblyController(ASM = {}) {
   function stepExplode(dt) {
     for (const g of Object.values(ASM)) {
       const u = g.userData;
-      u.vel += (-(u.explode - u.target) * 90 - u.vel * 2 * Math.sqrt(90)) * dt;
-      u.explode += u.vel * dt;
-      if (Math.abs(u.explode - u.target) < 1e-4 && Math.abs(u.vel) < 1e-4) { u.explode = u.target; u.vel = 0; }
+      const s = { x: u.explode, v: u.vel };
+      stepSpring(s, u.target, { omega: Math.sqrt(90), zeta: 1 }, dt);
+      u.explode = s.x;
+      u.vel = s.v;
       const e = Math.max(u.explode, 0);
       g.traverse(o => { if (o !== g && o.userData.home && o.userData.ex && o.userData.ex.lengthSq() > 0) applyEx(o, e); });
     }
@@ -258,9 +260,117 @@ export function createAssemblyController(ASM = {}) {
   return { ASM, meshesOf, asm, setLit, setCutaway, setXray, setIsolate, resetExplode, setExplode, stepExplode };
 }
 
+/**
+ * Element-by-element uniform/camera signature diffing helper so idle frames skip redundant GPU draws.
+ */
+export function createRenderDiff() {
+  let prev = null;
+  let draws = 0;
+  let skips = 0;
+  return {
+    shouldDraw(sig) {
+      if (!Array.isArray(sig) || !prev) return true;
+      if (sig.length === prev.length && sig.every((v, i) => v === prev[i])) {
+        skips++;
+        return false;
+      }
+      return true;
+    },
+    markDrawn(sig) {
+      prev = Array.isArray(sig) ? sig.slice() : null;
+      draws++;
+    },
+    invalidate() {
+      prev = null;
+    },
+    get draws() { return draws; },
+    get skips() { return skips; },
+  };
+}
+
+/**
+ * Pure grow-only shared WebGL blit viewport math (bottom-left WebGL origin -> 2D canvas top-left).
+ */
+export function computeBlitViewport(glW, glH, devW, devH) {
+  const gw = Math.max(0, Math.round(Number(glW) || 0));
+  const gh = Math.max(0, Math.round(Number(glH) || 0));
+  const dw = Math.max(1, Math.round(Number(devW) || 1));
+  const dh = Math.max(1, Math.round(Number(devH) || 1));
+  const nextGlW = Math.max(gw, dw);
+  const nextGlH = Math.max(gh, dh);
+  return {
+    nextGlW,
+    nextGlH,
+    srcX: 0,
+    srcY: nextGlH - dh,
+    width: dw,
+    height: dh,
+  };
+}
+
+/**
+ * Shared grow-only offscreen WebGL canvas -> 2D canvas blit pool with async-compile pixel verification.
+ */
+export function createSharedBlitPool({ maxDpr = 2 } = {}) {
+  let sharedGlCanvas = null;
+  const ctxMap = new WeakMap();
+  const ensureGlCanvas = (glCanvas = null) => {
+    if (glCanvas) return glCanvas;
+    if (!sharedGlCanvas && typeof document !== 'undefined') {
+      sharedGlCanvas = document.createElement('canvas');
+    }
+    return sharedGlCanvas;
+  };
+  const get2d = targetCanvas => {
+    if (!targetCanvas || typeof targetCanvas.getContext !== 'function') return null;
+    let ctx = ctxMap.get(targetCanvas);
+    if (!ctx) {
+      ctx = targetCanvas.getContext('2d');
+      if (ctx) ctxMap.set(targetCanvas, ctx);
+    }
+    return ctx;
+  };
+  return {
+    maxDpr,
+    ensureSize(glCanvas, devW, devH) {
+      const src = ensureGlCanvas(glCanvas);
+      if (!src) return computeBlitViewport(0, 0, devW, devH);
+      const vp = computeBlitViewport(src.width, src.height, devW, devH);
+      if (src.width !== vp.nextGlW) src.width = vp.nextGlW;
+      if (src.height !== vp.nextGlH) src.height = vp.nextGlH;
+      return vp;
+    },
+    blit(glCanvas, targetCanvas, devW, devH) {
+      const src = ensureGlCanvas(glCanvas);
+      const ctx = get2d(targetCanvas);
+      if (!src || !ctx) return false;
+      const vp = computeBlitViewport(src.width, src.height, devW, devH);
+      if (targetCanvas.width !== vp.width) targetCanvas.width = vp.width;
+      if (targetCanvas.height !== vp.height) targetCanvas.height = vp.height;
+      ctx.clearRect(0, 0, vp.width, vp.height);
+      ctx.drawImage(src, vp.srcX, vp.srcY, vp.width, vp.height, 0, 0, vp.width, vp.height);
+      return true;
+    },
+    verifyPixelOpaque(targetCanvas, x = 0, y = 0) {
+      const ctx = get2d(targetCanvas);
+      if (!ctx || targetCanvas.width <= 0 || targetCanvas.height <= 0) return false;
+      const px = Math.max(0, Math.min(targetCanvas.width - 1, Math.round(x)));
+      const py = Math.max(0, Math.min(targetCanvas.height - 1, Math.round(y)));
+      try {
+        return ctx.getImageData(px, py, 1, 1).data[3] > 0;
+      } catch {
+        return false;
+      }
+    },
+    dispose() {
+      sharedGlCanvas = null;
+    },
+  };
+}
+
 // theme: a host book's colours ({ sheet, ink, red?, blue?, … }, see parts.js applyTheme); without one, the atlas's paper
 // quirk: design expressiveness preset ('bland' [0.0] -> 'atelier' [0.25] -> 'slightly-quirky' [0.5, default] -> 'playful' [0.75] -> 'wild' [1.0])
-export function createEngine(canvas, { fov = 18, near = 0.1, far = 400, bg = '#fbfbfa', transparent = false, theme = null, medium = null, quirk = DEFAULT_QUIRK, retainContext = false } = {}) {
+export function createEngine(canvas, { fov = 18, near = 0.1, far = 400, bg = '#fbfbfa', transparent = false, theme = null, medium = null, quirk = DEFAULT_QUIRK, retainContext = false, onContextLost = null, onContextRestored = null } = {}) {
   const th = applyTheme(theme);
   let curQuirk = resolveQuirk(quirk);
   const isTransparent = Boolean(transparent || bg === 'transparent');
@@ -530,8 +640,16 @@ export function createEngine(canvas, { fov = 18, near = 0.1, far = 400, bg = '#f
     risograph: '#f7f2e7',
   };
   let curMedium = MEDIUMS.includes(medium) ? medium : curQuirk.medium;
+  let isContextLost = false;
+  let renderEpoch = 0;
+  const frameDiff = createRenderDiff();
+  const invalidate = () => {
+    renderEpoch++;
+    frameDiff.invalidate();
+  };
   function setMedium(nextMedium, { boil = 0 } = {}) {
     const mName = MEDIUMS.includes(nextMedium) ? nextMedium : curQuirk.medium;
+    if (curMedium !== mName || edges.uniforms.uBoil.value !== boil) renderEpoch++;
     curMedium = mName;
     if (!th) {
       const mHex = MEDIUM_BG[mName] || sheetHex;
@@ -551,6 +669,7 @@ export function createEngine(canvas, { fov = 18, near = 0.1, far = 400, bg = '#f
     });
   }
   function setQuirk(nextQuirk, { syncMedium = true, boil = 0 } = {}) {
+    renderEpoch++;
     curQuirk = resolveQuirk(nextQuirk);
     edges.uniforms.uQuirk.value = curQuirk.level;
     if (syncMedium && MEDIUMS.includes(curQuirk.medium)) {
@@ -565,6 +684,7 @@ export function createEngine(canvas, { fov = 18, near = 0.1, far = 400, bg = '#f
   let dprCap = 2, size = [1, 1];
   const setDprCap = c => { dprCap = c; resize(...size); };
   function resize(w, h) {
+    renderEpoch++;
     size = [w, h];
     const dpr = Math.min(devicePixelRatio || 1, dprCap);
     renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
@@ -575,8 +695,30 @@ export function createEngine(canvas, { fov = 18, near = 0.1, far = 400, bg = '#f
     camera.aspect = w / h; camera.updateProjectionMatrix();
   }
 
+  const handleContextLost = e => {
+    e?.preventDefault?.();
+    isContextLost = true;
+    frameDiff.invalidate();
+    onContextLost?.(e);
+  };
+  const handleContextRestored = e => {
+    isContextLost = false;
+    invalidate();
+    if (size[0] > 0 && size[1] > 0) resize(...size);
+    setMedium(curMedium);
+    onContextRestored?.(e);
+  };
+  canvas?.addEventListener?.('webglcontextlost', handleContextLost, false);
+  canvas?.addEventListener?.('webglcontextrestored', handleContextRestored, false);
+
   const swap = [];
-  function render() {
+  function render(opts = null) {
+    if (isContextLost) return false;
+    let fullSig = null;
+    if (opts?.skipIfClean && Array.isArray(opts.signature)) {
+      fullSig = [renderEpoch, ...opts.signature];
+      if (!frameDiff.shouldDraw(fullSig)) return false;
+    }
     scene.traverse(o => {
       if (o.isMesh && o.material.uniforms && o.material.uniforms.uLit && !o.onBeforeRender.__lit) {
         o.onBeforeRender = (r, s, c, g, mat) => { if (mat.uniforms && mat.uniforms.uLit) { mat.uniforms.uLit.value = o.userData.lit || 0; mat.uniformsNeedUpdate = true; } };
@@ -610,6 +752,8 @@ export function createEngine(canvas, { fov = 18, near = 0.1, far = 400, bg = '#f
     renderer.setClearColor(new THREE.Color(activeHex).convertSRGBToLinear(), isTransparent ? 0 : 1);
     for (const [o, m] of swap) { if (m) o.material = m; else o.visible = true; }
     composer.render();
+    if (fullSig) frameDiff.markDrawn(fullSig);
+    return true;
   }
 
   // Parallel off-thread shader warm-up (compileAsync) so the first interactive frame never stalls on integrated GPUs
@@ -678,6 +822,8 @@ export function createEngine(canvas, { fov = 18, near = 0.1, far = 400, bg = '#f
   function toScreen(p, w, h) { v.copy(p).project(camera); return [(v.x * 0.5 + 0.5) * w, (-v.y * 0.5 + 0.5) * h, v.z < 1]; }
 
   function dispose() {
+    canvas?.removeEventListener?.('webglcontextlost', handleContextLost, false);
+    canvas?.removeEventListener?.('webglcontextrestored', handleContextRestored, false);
     scene.traverse(o => {
       if (o.isInstancedMesh) o.dispose();
       if (o.geometry) o.geometry.dispose();
@@ -694,6 +840,8 @@ export function createEngine(canvas, { fov = 18, near = 0.1, far = 400, bg = '#f
   return {
     THREE, renderer, scene, camera, ASM, asm, resize, setDprCap, render, setLit, setCutaway, setXray, setIsolate,
     resetExplode, setExplode, warm, pick, stepExplode, placeCamera, distFor, toScreen, theme: th,
+    invalidate, frameDiff,
+    get contextLost() { return isContextLost; },
     setMedium, get medium() { return curMedium; },
     setQuirk, get quirk() { return curQuirk.id; }, get quirkPreset() { return curQuirk; },
     dispose,

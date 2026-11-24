@@ -17,17 +17,131 @@ export const BYRNE_THEME = {
   green: '#226b48',
 };
 
+const ABSOLUTE_COLOR_RE = /^(?:#[0-9a-f]{3,8}|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([^()]*\)|black|white|transparent)$/i;
+const resolvedColorCache = new Map();
+let probeCtx = null;
+
+function getProbeCtx() {
+  if (probeCtx || typeof document === 'undefined') return probeCtx;
+  const c = document.createElement('canvas');
+  c.width = c.height = 1;
+  probeCtx = c.getContext('2d', { willReadFrequently: true });
+  return probeCtx;
+}
+
+const rgbToHex = (r, g, b) => '#' + [r, g, b]
+  .map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0'))
+  .join('');
+
+/**
+ * Resolves any CSS color string (including `oklch(...)`, `color-mix(...)`, `var(--...)`, named colors, hex/rgb)
+ * into `{ r, g, b, a, hex }` (`r,g,b` in `0..255`, `a` in `0..1`).
+ * Uses a single reused 1×1 probe canvas + bounded static color cache in browsers, and `parseColor` fallback in Node.
+ */
+export function resolveCssColor(css, { rootEl = null } = {}) {
+  const raw = String(css ?? '').trim();
+  if (!raw) return null;
+
+  const isFixed = ABSOLUTE_COLOR_RE.test(raw) && !/currentcolor/i.test(raw);
+  if (isFixed && resolvedColorCache.has(raw)) {
+    const cached = resolvedColorCache.get(raw);
+    return { ...cached };
+  }
+
+  if (typeof document === 'undefined') {
+    const low = raw.toLowerCase();
+    let parsed = null;
+    if (low === 'black') parsed = { r: 0, g: 0, b: 0, a: 1 };
+    else if (low === 'white') parsed = { r: 255, g: 255, b: 255, a: 1 };
+    else if (low === 'transparent') parsed = { r: 0, g: 0, b: 0, a: 0 };
+    else {
+      try { parsed = parseColor(raw); } catch { return null; }
+    }
+    const out = { r: parsed.r, g: parsed.g, b: parsed.b, a: parsed.a, hex: rgbToHex(parsed.r, parsed.g, parsed.b) };
+    if (isFixed) {
+      if (resolvedColorCache.size > 400) resolvedColorCache.clear();
+      resolvedColorCache.set(raw, out);
+    }
+    return { ...out };
+  }
+
+  const probe = getProbeCtx();
+  if (!probe) return null;
+
+  let computed = raw;
+  const host = rootEl || document.body || document.documentElement;
+  if (host && typeof getComputedStyle === 'function') {
+    const span = document.createElement('span');
+    span.style.color = raw;
+    span.style.display = 'none';
+    host.appendChild(span);
+    computed = getComputedStyle(span).color || raw;
+    span.remove();
+  }
+
+  probe.clearRect(0, 0, 1, 1);
+  probe.fillStyle = '#000';
+  probe.fillStyle = computed;
+  probe.fillRect(0, 0, 1, 1);
+  const [r, g, b, aByte] = probe.getImageData(0, 0, 1, 1).data;
+  const out = { r, g, b, a: aByte / 255, hex: rgbToHex(r, g, b) };
+  if (isFixed) {
+    if (resolvedColorCache.size > 400) resolvedColorCache.clear();
+    resolvedColorCache.set(raw, out);
+  }
+  return { ...out };
+}
+
 export function readTheme(el = document.documentElement, names = KYM) {
-  const cs = getComputedStyle(el), g = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
-  const hex = v => {
-    if (!v) return null;
-    g.fillStyle = '#000'; g.fillStyle = v; g.clearRect(0, 0, 1, 1); g.fillRect(0, 0, 1, 1);
-    const [r, gg, b] = g.getImageData(0, 0, 1, 1).data;
-    return '#' + [r, gg, b].map(x => x.toString(16).padStart(2, '0')).join('');
-  };
+  if (!el || typeof getComputedStyle !== 'function') return null;
+  const cs = getComputedStyle(el);
   const t = {};
-  for (const [k, prop] of Object.entries(names)) { const v = hex(cs.getPropertyValue(prop).trim()); if (v) t[k] = v; }
+  for (const [k, prop] of Object.entries(names)) {
+    const raw = cs.getPropertyValue(prop).trim();
+    if (!raw) continue;
+    const c = resolveCssColor(raw, { rootEl: el });
+    if (c && c.a > 0) t[k] = c.hex;
+  }
   return t.sheet && t.ink ? t : null;          // without paper and ink there is no theme to follow
+}
+
+/**
+ * Observes `class`, `data-theme`, `style` on `documentElement`, `data-theme` in `body`,
+ * and `prefers-color-scheme: dark` changes. Safe no-op in pure Node.
+ */
+export function observeThemeChanges(onChange, { root = null, body = null } = {}) {
+  if (typeof MutationObserver === 'undefined' || typeof document === 'undefined' || typeof onChange !== 'function') {
+    return { disconnect() {} };
+  }
+  const rootEl = root || document.documentElement;
+  const bodyEl = body || document.body;
+  let queued = false;
+  const notify = () => {
+    if (queued) return;
+    queued = true;
+    queueMicrotask(() => {
+      queued = false;
+      onChange();
+    });
+  };
+  const rootObs = new MutationObserver(notify);
+  if (rootEl) rootObs.observe(rootEl, { attributes: true, attributeFilter: ['class', 'data-theme', 'style'] });
+  const bodyObs = bodyEl ? new MutationObserver(notify) : null;
+  if (bodyObs && bodyEl) bodyObs.observe(bodyEl, { attributes: true, attributeFilter: ['data-theme'], subtree: true });
+
+  const mq = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null;
+  const onMq = () => notify();
+  if (mq?.addEventListener) mq.addEventListener('change', onMq);
+  else if (mq?.addListener) mq.addListener(onMq);
+
+  return {
+    disconnect() {
+      rootObs.disconnect();
+      bodyObs?.disconnect();
+      if (mq?.removeEventListener) mq.removeEventListener('change', onMq);
+      else if (mq?.removeListener) mq.removeListener(onMq);
+    },
+  };
 }
 
 // Parse #rgb, #rrggbb, #rrggbbaa, rgb(r,g,b), or rgba(r,g,b,a) into { r, g, b, a } with r,g,b in [0..255], a in [0..1].

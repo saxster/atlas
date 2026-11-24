@@ -266,3 +266,122 @@ export function traceAxisymmetricRays(surfaces, rays, { xEnd = null, virtualBack
     return { points, exitOrigin: [ox, oy, oz], dir: [dx, dy, dz], tir, clipped, virtualBack };
   });
 }
+
+const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
+const smoothstep = (a, b, x) => {
+  const t = clamp01((x - a) / (b - a));
+  return t * t * (3 - 2 * t);
+};
+
+/**
+ * Luminance-preserving power-curve brightening: `L' = L^(1 / (1 + amount))`.
+ * Pure black `[0, 0, 0]` and pure white `[1, 1, 1]` remain exact while midtones brighten without washing out ink.
+ */
+export function perceptualGlow(rgb, amount = 0) {
+  const r = clamp01(Number(rgb?.[0]) || 0);
+  const g = clamp01(Number(rgb?.[1]) || 0);
+  const b = clamp01(Number(rgb?.[2]) || 0);
+  const amt = Math.max(0, Number(amount) || 0);
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  if (amt <= 0 || lum <= 1e-6) return [r, g, b];
+  const nextLum = Math.pow(Math.min(1, lum), 1 / (1 + amt));
+  const gain = nextLum / lum;
+  return [clamp01(r * gain), clamp01(g * gain), clamp01(b * gain)];
+}
+
+function sdRoundBox(px, py, bx, by, r = 0) {
+  const qx = Math.abs(px) - bx + r;
+  const qy = Math.abs(py) - by + r;
+  return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
+}
+
+function sdEllipse2D(px, py, a, b) {
+  const ax = Math.max(1e-4, a);
+  const by = Math.max(1e-4, b);
+  const k0 = Math.hypot(px / ax, py / by);
+  const k1 = Math.hypot(px / (ax * ax), py / (by * by));
+  return k1 === 0 ? -Math.min(ax, by) : (k0 * (k0 - 1)) / k1;
+}
+
+/**
+ * Pure analytical 2D optical refraction displacement field (`Float32Array` + packed R/G `Uint8ClampedArray`).
+ * Supports separated geometry vs `fieldRadius` SDFs so near-square shapes avoid diagonal optical creases.
+ */
+export function computeRefractionField({
+  shape = 'circle',
+  width = 128,
+  height = 128,
+  radius = 24,
+  fieldRadius = null,
+  strength = 0.08,
+  power = 4,
+  basis = null,
+} = {}) {
+  const w = Math.max(2, Math.round(Number(width) || 128));
+  const h = Math.max(2, Math.round(Number(height) || 128));
+  const bw = Math.max(1, Number(basis?.width) || w);
+  const bh = Math.max(1, Number(basis?.height) || h);
+  const hx = w * 0.5;
+  const hy = h * 0.5;
+  const minHalf = Math.min(hx, hy);
+  const rGeom = Math.max(0, Math.min(Number(radius) || 0, minHalf));
+  const rField = fieldRadius !== null && fieldRadius !== undefined
+    ? Math.max(rGeom, Math.min(Number(fieldRadius) || 0, minHalf))
+    : rGeom;
+  const str = Math.max(0, Number(strength) || 0);
+  const expPow = Math.max(0.5, Number(power) || 4);
+
+  const offsets = new Float32Array(w * h * 2);
+  let maxAbs = 0;
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const px = x + 0.5 - hx;
+      const py = y + 0.5 - hy;
+      let dGeom;
+      let dField;
+      let ratio;
+      if (shape === 'circle') {
+        const rad = Math.hypot(px, py);
+        dGeom = rad - minHalf;
+        dField = dGeom;
+        ratio = clamp01(rad / Math.max(1e-4, minHalf));
+      } else if (shape === 'ellipse') {
+        dGeom = sdEllipse2D(px, py, hx, hy);
+        dField = dGeom;
+        ratio = clamp01(Math.hypot(px / hx, py / hy));
+      } else if (shape === 'rectangle') {
+        dGeom = sdRoundBox(px, py, hx, hy, 0);
+        dField = rField > 0 ? sdRoundBox(px, py, hx, hy, rField) : dGeom;
+        ratio = clamp01(1 - Math.abs(dField) / Math.max(1e-4, minHalf));
+      } else {
+        dGeom = sdRoundBox(px, py, hx, hy, rGeom);
+        dField = sdRoundBox(px, py, hx, hy, rField);
+        ratio = clamp01(1 - Math.abs(dField) / Math.max(1e-4, minHalf));
+      }
+
+      const len = Math.max(Math.hypot(px, py), 1e-4);
+      const k = str * Math.pow(ratio, expPow) * smoothstep(1.5, -0.5, dGeom);
+      const ox = (-px / len) * k * bw;
+      const oy = (-py / len) * k * bh;
+      const idx = (y * w + x) * 2;
+      offsets[idx] = ox;
+      offsets[idx + 1] = oy;
+      if (Math.abs(ox) > maxAbs) maxAbs = Math.abs(ox);
+      if (Math.abs(oy) > maxAbs) maxAbs = Math.abs(oy);
+    }
+  }
+
+  const scale = Math.max(maxAbs * 2, 1);
+  const rgba = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < w * h; i++) {
+    const ox = offsets[i * 2];
+    const oy = offsets[i * 2 + 1];
+    rgba[i * 4] = Math.max(0, Math.min(255, Math.round((ox / scale + 0.5) * 255)));
+    rgba[i * 4 + 1] = Math.max(0, Math.min(255, Math.round((oy / scale + 0.5) * 255)));
+    rgba[i * 4 + 2] = 128;
+    rgba[i * 4 + 3] = 255;
+  }
+
+  return { shape, width: w, height: h, scale, maxOffset: maxAbs, offsets, rgba };
+}

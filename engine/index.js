@@ -11,6 +11,7 @@ export {
   settledFlowPhase, createMotionGovernor, sharedAnchorDelta,
   sCurveIndex, snapLogStop, eventKeyframes, bindPlaybackLifecycle,
   MOTION_FEELS, MOTION_PRESETS, SPRING_PRESETS, springFromDurationBounce, normalizeMotionFeel, applyMotionFeel,
+  stepSpring, areaSquash, leadFollowAxes, sizeWeightedPull,
 } from './stage.js';
 export { auditDeliverable } from './mesh-audit.js';
 export { mountFigure } from './mount.js';
@@ -21,13 +22,13 @@ export { startExplorer } from './explorer.js';
 export { startSandbox } from './sandbox.js';
 export { startWorkbench, computeWorkbenchTour, normalizeCurriculum, computeWorkbenchProgress, buildStepOutcome } from './workbench.js';
 export { part, box, cyl, xAxis, zAxis, lines, arrow, setArrow, rod, liveTube, gearGeo, gear, rackGeo, rack, spring, shadeMat, PALETTE, TONE, V, applyTheme, setLiveAccent } from './parts.js';
-export { createAssemblyController, normalPassTone } from './render.js';
+export { createAssemblyController, normalPassTone, createRenderDiff, computeBlitViewport, createSharedBlitPool } from './render.js';
 export { axes, plot, area, surface, curve, vector, field, streamline, fieldLines, flowBeads, lattice, blob, particles, molecule, parseXYZ, linkage, canvasPlate, billboard } from './prims.js';
 export { chart, samples, scale, moveCursor, moveTangent, setLivePath, interpViewBox, focusViewBox, samplePolyline, beadSlots, pathBeads, sequenceLanes, textAdvanceEm, waterfallWalk, waterfallChart, sankeyLayout, sankeyChart, computeBarDelta, isoStackChart, updateIsoStackChart, spanTimelineLayout, spanTimeline, bindSpanTimeline, setSpanTimelineCursor, slopeLayout, slopeChart, waffleLayout, waffleChart, brushChart, setBrushRange, bindBrushChart } from './chart.js';
-export { renderControl, updateControl, bindControls, mountControlModeBar, createAutoplayDirector, ensureDiegeticStyles, STATUS_ORB_VARIANTS, statusOrb, compareCurtain, bindCompareCurtain, previewStage, bindPreviewStage, mountFloatingDock, createUndoStack, showActionReceipt, stepSpaceDeck, mountSpaceDeck, holdToConfirm, bindHoldToConfirm, rollDigits, updateRollDigits, previewRail, bindPreviewRail } from './diegetic.js';
+export { renderControl, updateControl, bindControls, mountControlModeBar, createAutoplayDirector, ensureDiegeticStyles, STATUS_ORB_VARIANTS, statusOrb, compareCurtain, bindCompareCurtain, previewStage, bindPreviewStage, mountFloatingDock, createUndoStack, showActionReceipt, stepSpaceDeck, mountSpaceDeck, holdToConfirm, bindHoldToConfirm, rollDigits, updateRollDigits, previewRail, bindPreviewRail, createRefractionMap, refractionFilterSvg, mountOpticalLoupe, slideToConfirm, bindSlideToConfirm, bindPullPhysics } from './diegetic.js';
 export { checks, near, deriv, integ, bisect, rk4, mean, variance, meanWithin, chiSquare, chiSquareCDF, chiSquareCritical, normalQuantile, binomial, checkLinkLengths } from './checks.js';
 export { circleIntersect, sliderCrank, fourBar, gearRatio, rackPinion, differential, createSolver, twoLinkIK, fabrik, jacobianIK } from './kinematics.js';
-export { solveLinear, solveNetwork, quantileSeeds, opticSag, traceAxisymmetricRays } from './solvers.js';
+export { solveLinear, solveNetwork, quantileSeeds, opticSag, traceAxisymmetricRays, perceptualGlow, computeRefractionField } from './solvers.js';
 export { playTone, playBoop, playClick, playKnock, createHum, mountSoundToggle } from './sound.js';
 export { scrub, val, term, byrne, aside, paramChip, codeBlock, badge, foilCard, diffList, diffStepState, beatBadge, calloutBox, learnChecklist, stateTable, frameInspector, bindProse, anatomyOverlay, bindAnatomyOverlay } from './prose.js';
 export { breadboard, mcuBoard, jumperWire, ledComponent, resistorComponent, servoComponent, ultrasonicComponent, braidedRope } from './phys_kit.js';
@@ -35,7 +36,7 @@ export * from './cad_kit.js';
 export * from './iso_kit.js';
 export * from './draft_kit.js';
 export { rng } from './rng.js';
-export { readTheme, KYM, BYRNE_THEME, parseColor, compositeOver, srgbLuminance, wcagContrast, auditTheme, ACCENT_SWATCHES, TONAL_STOPS, tonalScale, TYPOGRAPHY_PRESETS, RADIUS_PRESETS, controlRadius, deriveNeutralTokens, deriveAccentTokens, applyAccentTokens, applyVoice, transitionVoice, mountVoiceBar, buildThemeCssSnippet, mountThemeStudio } from './theme.js';
+export { readTheme, resolveCssColor, observeThemeChanges, KYM, BYRNE_THEME, parseColor, compositeOver, srgbLuminance, wcagContrast, auditTheme, ACCENT_SWATCHES, TONAL_STOPS, tonalScale, TYPOGRAPHY_PRESETS, RADIUS_PRESETS, controlRadius, deriveNeutralTokens, deriveAccentTokens, applyAccentTokens, applyVoice, transitionVoice, mountVoiceBar, buildThemeCssSnippet, mountThemeStudio } from './theme.js';
 export { DEFAULT_VOICE, VOICE_IDS, VOICE_ALIASES, VOICES, resolveVoice, listVoices } from './voices.js';
 export { PIN_SOURCES, PIN_SEVERITIES, createReviewPin, encodeReviewPins, decodeReviewPins, formatInspectPacket, formatCameraPatch, mountStageOverlay } from './review.js';
 export { computeOpticalBox, analyzeGridContainer, DEFAULT_GRIDLINE_CONTAINERS, measureGridlines, clearGridlines } from './gridlines-probe.js';

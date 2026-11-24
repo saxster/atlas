@@ -881,5 +881,136 @@ export function eventKeyframes(t0, t1, { fps = 60, events = [] } = {}) {
   return out;
 }
 
+/**
+ * Interactive-only analytical damped-harmonic spring integrator (`state = { x, v }`).
+ * Never call inside stateless `?render` `model.js` or `world.js` time curves (use `spring(u)` there).
+ * Mutates `state.x` and `state.v` in place and returns `true` while still moving, `false` once settled.
+ */
+export function stepSpring(state, target, opts = {}, dt = 1 / 60) {
+  if (!state || typeof state !== 'object') throw new TypeError('stepSpring: state must be an object { x, v }');
+  const tgt = Number(target);
+  if (!Number.isFinite(tgt)) throw new RangeError('stepSpring: target must be finite');
+  const h = clamp(Number(dt) || 0, 0, 0.1);
+
+  let omega = Number(opts?.omega);
+  let zeta = Number(opts?.zeta);
+  if (!(omega > 0) || !Number.isFinite(omega)) {
+    const dur = Number(opts?.duration);
+    if (dur > 0 && Number.isFinite(dur)) {
+      omega = TAU / Math.max(0.01, dur);
+    } else {
+      omega = 16;
+    }
+  }
+  if (!Number.isFinite(zeta)) {
+    if (opts?.bounce !== undefined && opts?.bounce !== null && Number.isFinite(Number(opts.bounce))) {
+      const b = clamp(Number(opts.bounce), -0.95, 0.98);
+      zeta = b >= 0 ? Math.max(0.02, 1 - b) : 1 / (1 + b);
+    } else {
+      zeta = 1;
+    }
+  }
+  zeta = Math.max(0.01, zeta);
+
+  const scale = Math.max(1, Math.abs(tgt));
+  const posTol = 5e-4 * scale;
+  const velTol = 0.005 * scale;
+  const x0 = Number.isFinite(Number(state.x)) ? Number(state.x) : tgt;
+  const v0 = Number.isFinite(Number(state.v)) ? Number(state.v) : 0;
+
+  if (h <= 0) {
+    state.x = x0;
+    state.v = v0;
+    const settled = Math.abs(x0 - tgt) < posTol && Math.abs(v0) < velTol;
+    if (settled) {
+      state.x = tgt;
+      state.v = 0;
+    }
+    return !settled;
+  }
+
+  const d = x0 - tgt;
+  let xNext;
+  let vNext;
+  if (Math.abs(zeta - 1) <= 5e-4) {
+    const b = v0 + omega * d;
+    const e = Math.exp(-omega * h);
+    xNext = tgt + (d + b * h) * e;
+    vNext = (v0 - omega * b * h) * e;
+  } else if (zeta < 1 - 5e-4) {
+    const wd = omega * Math.sqrt(1 - zeta * zeta);
+    const b = (v0 + zeta * omega * d) / wd;
+    const e = Math.exp(-zeta * omega * h);
+    const cos = Math.cos(wd * h);
+    const sin = Math.sin(wd * h);
+    const xDisp = (d * cos + b * sin) * e;
+    xNext = tgt + xDisp;
+    vNext = e * wd * (b * cos - d * sin) - zeta * omega * xDisp;
+  } else {
+    const wh = omega * Math.sqrt(zeta * zeta - 1);
+    const r1 = -zeta * omega + wh;
+    const r2 = -zeta * omega - wh;
+    const c1 = (v0 - r2 * d) / (r1 - r2);
+    const c2 = d - c1;
+    const e1 = Math.exp(r1 * h);
+    const e2 = Math.exp(r2 * h);
+    xNext = tgt + c1 * e1 + c2 * e2;
+    vNext = c1 * r1 * e1 + c2 * r2 * e2;
+  }
+
+  const settled = Math.abs(xNext - tgt) < posTol && Math.abs(vNext) < velTol;
+  if (settled) {
+    state.x = tgt;
+    state.v = 0;
+    return false;
+  }
+  state.x = xNext;
+  state.v = vNext;
+  return true;
+}
+
+/**
+ * Area-preserving 2D squash and stretch scale factors `{ sx, sy }` for directional extensions `kx >= 0, ky >= 0`.
+ */
+export function areaSquash(kx = 0, ky = 0, { power = 0.5 } = {}) {
+  const ax = Math.max(0, Number(kx) || 0);
+  const ay = Math.max(0, Number(ky) || 0);
+  const p = clamp(Number(power) || 0.5, 0, 1);
+  return {
+    sx: (1 + ax) / Math.pow(1 + ay, p),
+    sy: (1 + ay) / Math.pow(1 + ax, p),
+  };
+}
+
+/**
+ * Asymmetric two-axis expansion curve (`primary` leads as `1 - (1 - u)^lead`, `cross` follows as `u^follow`).
+ */
+export function leadFollowAxes(p, { lead = 1.6, follow = 1.4 } = {}) {
+  const u = clamp01(p);
+  if (u <= 0) return { primary: 0, cross: 0 };
+  if (u >= 1) return { primary: 1, cross: 1 };
+  return {
+    primary: 1 - Math.pow(1 - u, Math.max(0.1, Number(lead) || 1.6)),
+    cross: Math.pow(u, Math.max(0.1, Number(follow) || 1.4)),
+  };
+}
+
+/**
+ * Size-adaptive rubberband pull displacement and inertia-weighted follow time constant.
+ */
+export function sizeWeightedPull(dx, dy, { width = 48, height = 48, smallUntil = 72, resistance = 0.55 } = {}) {
+  const size = Math.max(1, Number(width) || 0, Number(height) || 0);
+  const isSmall = size <= smallUntil;
+  const limit = isSmall ? 4 + 0.15 * size : Math.min(10, 3 + 0.04 * size);
+  const followSec = 0.18 + 5e-4 * size;
+  return {
+    tx: rubberband(Number(dx) || 0, limit, resistance),
+    ty: rubberband(Number(dy) || 0, limit, resistance),
+    limit,
+    followSec,
+    isSmall,
+  };
+}
+
 
 

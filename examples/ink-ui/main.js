@@ -14,6 +14,7 @@ import {
   STATUS_ORB_VARIANTS, statusOrb, compareCurtain, bindCompareCurtain, previewStage, bindPreviewStage,
   mountFloatingDock, createUndoStack, showActionReceipt, mountSpaceDeck,
   holdToConfirm, bindHoldToConfirm, rollDigits, updateRollDigits, previewRail, bindPreviewRail,
+  slideToConfirm, bindSlideToConfirm, mountOpticalLoupe,
 } from '@saxster/atlas/diegetic.js';
 import {
   spanTimeline, bindSpanTimeline,
@@ -684,6 +685,8 @@ window.seek = t => {
   const holdHost = $('craft-hold-host');
   const digitsHost = $('craft-digits-host');
   const stepBtn = $('craft-digit-step');
+  const loupeBtn = $('craft-loupe-btn');
+  const slideHost = $('craft-slide-host');
   const railHost = $('craft-rail-host');
   const stressBar = $('stress-bar');
   const stressStage = $('stress-stage');
@@ -735,6 +738,40 @@ window.seek = t => {
         soundCue('knock');
         setTimeout(() => hCtl.reset(), 1200);
       },
+    });
+  }
+  if (slideHost) {
+    slideHost.innerHTML = slideToConfirm({
+      id: 'craft-slide-confirm',
+      label: 'Slide to dispatch batch',
+      pendingLabel: 'Dispatching…',
+      confirmedLabel: 'Dispatched ✓',
+      errorLabel: 'Retry dispatch',
+    });
+    const sCtl = bindSlideToConfirm(slideHost, {
+      onConfirm: async () => {
+        await new Promise(r => setTimeout(r, 80));
+        batchCount = (batchCount + 1) % 100;
+        if (digitsHost) updateRollDigits(digitsHost, batchCount, { pad: 2, unit: 'cups', label: 'Batches brewed' });
+        soundCue('boop');
+        setTimeout(() => sCtl.reset(), 1600);
+      },
+    });
+  }
+  if (loupeBtn) {
+    let loupeCtl = null;
+    loupeBtn.addEventListener('click', () => {
+      const targetHost = $('token-studio-preview') || $('craft-lab');
+      if (!targetHost) return;
+      if (loupeCtl) {
+        loupeCtl.destroy();
+        loupeCtl = null;
+        loupeBtn.setAttribute('aria-pressed', 'false');
+      } else {
+        loupeCtl = mountOpticalLoupe(targetHost, { size: 128, zoom: 2 });
+        loupeBtn.setAttribute('aria-pressed', 'true');
+      }
+      soundCue('click');
     });
   }
   if (railHost) {

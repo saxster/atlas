@@ -15,7 +15,8 @@ import {
   isoSvg, isoCup, isoCoin, isoCoinStack, isoDiscSlot, isoJar, isoCarton,
   isoPunchCard, isoTicket, isoSignRow, isoTray, isoBox, isoCyl,
 } from './iso_kit.js';
-import { rubberband, projectMomentum } from './motion.js';
+import { rubberband, projectMomentum, stepSpring, areaSquash, sizeWeightedPull } from './motion.js';
+import { computeRefractionField, perceptualGlow } from './solvers.js';
 
 export function wireModeBar(barEl) {
   if (!barEl || typeof document === 'undefined') return null;
@@ -408,8 +409,30 @@ export function bindControls(rootEl, {
     }
   });
 
-  // Roving arrow-key navigation for radiogroups
+  // Roving arrow-key navigation for radiogroups, largeStep on range sliders, and Space/Enter visual press parity
   on(rootEl, 'keydown', e => {
+    const rangeInp = e.target.closest?.('input[type="range"][data-key]');
+    if (rangeInp && !rangeInp.disabled && (e.key === 'PageUp' || e.key === 'PageDown' || (e.shiftKey && ['ArrowRight', 'ArrowUp', 'ArrowLeft', 'ArrowDown'].includes(e.key)))) {
+      const min = Number(rangeInp.min ?? 0);
+      const max = Number(rangeInp.max ?? 100);
+      const step = Math.max(1e-6, Number(rangeInp.step ?? 1) || 1);
+      const large = Math.max(step, Math.round(((max - min) / 10) / step) * step);
+      const dir = (e.key === 'PageUp' || e.key === 'ArrowRight' || e.key === 'ArrowUp') ? 1 : -1;
+      const next = clamp(Number(rangeInp.value) + dir * large, min, max);
+      const snapped = +(Math.round((next - min) / step) * step + min).toFixed(6);
+      if (String(snapped) !== String(rangeInp.value)) {
+        e.preventDefault();
+        rangeInp.value = String(clamp(snapped, min, max));
+        rangeInp.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      return;
+    }
+
+    const pressBtn = e.target.closest?.('button.dg-hit, button.htc-btn');
+    if (pressBtn && !pressBtn.disabled && (e.key === ' ' || e.key === 'Enter')) {
+      pressBtn.classList.add('is-key-press');
+    }
+
     const radioBtn = e.target.closest?.('button[role="radio"][data-ctl-key]');
     if (!radioBtn) return;
     if (!['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'].includes(e.key)) return;
@@ -424,6 +447,14 @@ export function bindControls(rootEl, {
     nextBtn.focus();
     nextBtn.click();
   });
+
+  const clearKeyPress = e => {
+    const btn = e.target?.closest?.('.is-key-press');
+    if (btn) btn.classList.remove('is-key-press');
+    else rootEl.querySelectorAll('.is-key-press').forEach(el => el.classList.remove('is-key-press'));
+  };
+  on(rootEl, 'keyup', clearKeyPress);
+  on(rootEl, 'focusout', clearKeyPress);
 
   return {
     sync(specs = [], params = {}) {
@@ -855,6 +886,7 @@ export function mountFloatingDock(containerEl, {
   function collapse() {
     nav.querySelectorAll('.dock-group[data-dock-group]').forEach(grp => {
       grp.dataset.open = 'false';
+      grp.classList.remove('is-closing');
       grp.querySelector('[data-dock-trigger]')?.setAttribute('aria-expanded', 'false');
       const inline = grp.querySelector('[data-dock-inline]');
       if (inline) inline.hidden = true;
@@ -1583,6 +1615,568 @@ export function bindPreviewRail(rootEl, { items = [], onSelect = null } = {}) {
     destroy() {
       wrap.removeEventListener('click', onClick);
       wrap.removeEventListener('keydown', onKey);
+    },
+  };
+}
+
+// ---------- 8. Optical Refraction Map & Magnifying Inspection Loupe ----------
+export function createRefractionMap(opts = {}) {
+  const field = computeRefractionField(opts);
+  if (typeof document === 'undefined') {
+    return { href: null, scale: field.scale, width: field.width, height: field.height, field };
+  }
+  const c = document.createElement('canvas');
+  c.width = field.width;
+  c.height = field.height;
+  const ctx = c.getContext('2d');
+  if (!ctx) {
+    return { href: null, scale: field.scale, width: field.width, height: field.height, field };
+  }
+  const img = ctx.createImageData(field.width, field.height);
+  img.data.set(field.rgba);
+  ctx.putImageData(img, 0, 0);
+  return { href: c.toDataURL(), scale: field.scale, width: field.width, height: field.height, field };
+}
+
+export function refractionFilterSvg({
+  id = 'atlas-refract',
+  href = '',
+  scale = 12,
+  width = 128,
+  height = 128,
+  chromatic = 0,
+} = {}) {
+  const cleanId = String(id || 'atlas-refract').replace(/[^a-zA-Z0-9_-]/g, '');
+  const w = Math.max(2, Math.round(Number(width) || 128));
+  const h = Math.max(2, Math.round(Number(height) || 128));
+  const s = +(Number(scale) || 12).toFixed(3);
+  const chr = Math.max(0, Number(chromatic) || 0);
+  if (chr > 0) {
+    const sR = +(s * (1 + chr)).toFixed(3);
+    const sB = +(s * Math.max(0.1, 1 - chr)).toFixed(3);
+    return `<filter id="${cleanId}" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">` +
+      `<feImage href="${esc(href)}" x="0" y="0" width="${w}" height="${h}" result="map"/>` +
+      `<feDisplacementMap in="SourceGraphic" in2="map" scale="${sR}" xChannelSelector="R" yChannelSelector="G" result="dispR"/>` +
+      `<feDisplacementMap in="SourceGraphic" in2="map" scale="${s}" xChannelSelector="R" yChannelSelector="G" result="dispG"/>` +
+      `<feDisplacementMap in="SourceGraphic" in2="map" scale="${sB}" xChannelSelector="R" yChannelSelector="G" result="dispB"/>` +
+      `<feColorMatrix in="dispR" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="r"/>` +
+      `<feColorMatrix in="dispG" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="g"/>` +
+      `<feColorMatrix in="dispB" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="b"/>` +
+      `<feBlend in="r" in2="g" mode="screen" result="rg"/>` +
+      `<feBlend in="rg" in2="b" mode="screen"/>` +
+      `</filter>`;
+  }
+  return `<filter id="${cleanId}" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">` +
+    `<feImage href="${esc(href)}" x="0" y="0" width="${w}" height="${h}" result="map"/>` +
+    `<feDisplacementMap in="SourceGraphic" in2="map" scale="${s}" xChannelSelector="R" yChannelSelector="G"/>` +
+    `</filter>`;
+}
+
+export function mountOpticalLoupe(hostEl, {
+  size = 136,
+  zoom = 2,
+  strength = 0.08,
+  label = 'Optical inspection loupe',
+} = {}) {
+  if (!hostEl || typeof document === 'undefined') {
+    return { el: null, setPosition() {}, setZoom() {}, destroy() {} };
+  }
+  const sz = clamp(Math.round(Number(size) || 136), 88, 240);
+  let curZoom = clamp(Number(zoom) || 2, 1.25, 5);
+  const map = createRefractionMap({ shape: 'circle', width: sz, height: sz, strength, power: 4 });
+  const filterId = `atlas-loupe-refract-${Math.random().toString(36).slice(2, 8)}`;
+
+  const defsSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  defsSvg.setAttribute('aria-hidden', 'true');
+  defsSvg.setAttribute('width', '0');
+  defsSvg.setAttribute('height', '0');
+  defsSvg.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;pointer-events:none';
+  if (map.href) {
+    defsSvg.innerHTML = `<defs>${refractionFilterSvg({ id: filterId, href: map.href, scale: map.scale, width: sz, height: sz })}</defs>`;
+  }
+
+  const loupe = document.createElement('div');
+  loupe.className = 'atlas-loupe';
+  loupe.tabIndex = 0;
+  loupe.setAttribute('role', 'region');
+  loupe.setAttribute('aria-label', label);
+  loupe.style.width = `${sz}px`;
+  loupe.style.height = `${sz}px`;
+
+  const lensCanvas = document.createElement('canvas');
+  lensCanvas.className = 'atlas-loupe-canvas';
+  lensCanvas.width = sz;
+  lensCanvas.height = sz;
+  lensCanvas.setAttribute('aria-hidden', 'true');
+
+  const ring = document.createElement('div');
+  ring.className = 'atlas-loupe-ring';
+  ring.setAttribute('aria-hidden', 'true');
+  if (map.href) ring.style.filter = `url(#${filterId})`;
+
+  const reticle = document.createElement('div');
+  reticle.className = 'atlas-loupe-reticle';
+  reticle.setAttribute('aria-hidden', 'true');
+
+  const readout = document.createElement('span');
+  readout.className = 'atlas-loupe-readout';
+  readout.setAttribute('aria-live', 'polite');
+
+  loupe.append(lensCanvas, ring, reticle, readout);
+
+  const prevPos = getComputedStyle(hostEl).position;
+  let restoredPosition = false;
+  if (prevPos === 'static') {
+    hostEl.style.position = 'relative';
+    restoredPosition = true;
+  }
+  hostEl.append(defsSvg, loupe);
+
+  const ctx = lensCanvas.getContext('2d');
+  const rect0 = hostEl.getBoundingClientRect();
+  const initX = Math.max(sz * 0.5, (rect0.width || sz * 2) * 0.5);
+  const initY = Math.max(sz * 0.5, (rect0.height || sz * 2) * 0.5);
+  const sx = { x: initX, v: 0 };
+  const sy = { x: initY, v: 0 };
+  let targetX = initX;
+  let targetY = initY;
+  let rafId = 0;
+  let lastTs = 0;
+  let destroyed = false;
+
+  const isInstant = () => {
+    const mq = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)').matches : false;
+    return mq || document.documentElement?.dataset?.motion === 'instant' || document.documentElement?.classList?.contains('render');
+  };
+
+  function paintLoupe(x, y) {
+    const w = hostEl.clientWidth || sz * 2;
+    const h = hostEl.clientHeight || sz * 2;
+    const cx = clamp(x, 0, w);
+    const cy = clamp(y, 0, h);
+    loupe.style.transform = `translate3d(${(cx - sz * 0.5).toFixed(1)}px, ${(cy - sz * 0.5).toFixed(1)}px, 0)`;
+    const glowTint = perceptualGlow([0.16, 0.14, 0.12], 0.25);
+    loupe.style.setProperty('--loupe-rim', `rgb(${Math.round(glowTint[0] * 255)} ${Math.round(glowTint[1] * 255)} ${Math.round(glowTint[2] * 255)})`);
+    readout.textContent = `${Math.round(cx)},${Math.round(cy)} · ${curZoom.toFixed(1)}×`;
+
+    if (!ctx) return;
+    ctx.clearRect(0, 0, sz, sz);
+    const srcCanvas = hostEl.querySelector('canvas:not(.atlas-loupe-canvas)');
+    if (srcCanvas && srcCanvas.width > 0 && srcCanvas.height > 0) {
+      const cRect = srcCanvas.getBoundingClientRect();
+      const hRect = hostEl.getBoundingClientRect();
+      const lx = cx - (cRect.left - hRect.left);
+      const ly = cy - (cRect.top - hRect.top);
+      const ratioX = srcCanvas.width / Math.max(1, cRect.width || w);
+      const ratioY = srcCanvas.height / Math.max(1, cRect.height || h);
+      const srcW = (sz / curZoom) * ratioX;
+      const srcH = (sz / curZoom) * ratioY;
+      const srcX = lx * ratioX - srcW * 0.5;
+      const srcY = ly * ratioY - srcH * 0.5;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(sz * 0.5, sz * 0.5, sz * 0.5 - 1, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(srcCanvas, srcX, srcY, srcW, srcH, 0, 0, sz, sz);
+      ctx.restore();
+    }
+  }
+
+  function tick(now) {
+    rafId = 0;
+    if (destroyed) return;
+    const dt = lastTs ? Math.min((now - lastTs) / 1000, 0.05) : 1 / 60;
+    lastTs = now;
+    if (isInstant()) {
+      sx.x = targetX; sx.v = 0;
+      sy.x = targetY; sy.v = 0;
+      paintLoupe(sx.x, sy.x);
+      return;
+    }
+    const mx = stepSpring(sx, targetX, { omega: 24, zeta: 0.92 }, dt);
+    const my = stepSpring(sy, targetY, { omega: 24, zeta: 0.92 }, dt);
+    paintLoupe(sx.x, sy.x);
+    if (mx || my) rafId = requestAnimationFrame(tick);
+    else lastTs = 0;
+  }
+
+  function wake() {
+    if (destroyed) return;
+    if (isInstant()) {
+      sx.x = targetX; sx.v = 0;
+      sy.x = targetY; sy.v = 0;
+      paintLoupe(sx.x, sy.x);
+      return;
+    }
+    if (!rafId && typeof requestAnimationFrame === 'function') rafId = requestAnimationFrame(tick);
+  }
+
+  function setPosition(x, y) {
+    targetX = Number(x) || 0;
+    targetY = Number(y) || 0;
+    wake();
+  }
+
+  function setZoom(nextZ) {
+    curZoom = clamp(Number(nextZ) || 2, 1.25, 5);
+    paintLoupe(sx.x, sy.x);
+  }
+
+  const onMove = e => {
+    const r = hostEl.getBoundingClientRect();
+    setPosition(e.clientX - r.left, e.clientY - r.top);
+  };
+  const onKey = e => {
+    const stepPx = e.shiftKey ? 24 : 8;
+    if (e.key === 'ArrowRight') { e.preventDefault(); setPosition(targetX + stepPx, targetY); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); setPosition(targetX - stepPx, targetY); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); setPosition(targetX, targetY + stepPx); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setPosition(targetX, targetY - stepPx); }
+    else if (e.key === '+' || e.key === '=') { e.preventDefault(); setZoom(curZoom + 0.5); }
+    else if (e.key === '-') { e.preventDefault(); setZoom(curZoom - 0.5); }
+  };
+
+  hostEl.addEventListener('pointermove', onMove, { passive: true });
+  loupe.addEventListener('keydown', onKey);
+  paintLoupe(sx.x, sy.x);
+
+  return {
+    el: loupe,
+    setPosition,
+    setZoom,
+    destroy() {
+      destroyed = true;
+      if (rafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
+      hostEl.removeEventListener('pointermove', onMove);
+      loupe.removeEventListener('keydown', onKey);
+      loupe.remove();
+      defsSvg.remove();
+      if (restoredPosition) hostEl.style.position = '';
+    },
+  };
+}
+
+// ---------- 9. Promise-Driven Slide-to-Confirm & Size-Adaptive Pull Physics ----------
+export function slideToConfirm({
+  id = '',
+  label = 'Slide to confirm',
+  pendingLabel = 'Confirming…',
+  confirmedLabel = 'Confirmed',
+  errorLabel = 'Try again',
+  className = '',
+} = {}) {
+  const idAttr = id ? ` id="${esc(id)}"` : '';
+  const cls = className ? ` ${esc(className)}` : '';
+  return `<div class="stc-wrap${cls}"${idAttr} data-stc data-stc-state="idle" data-stc-label="${esc(label)}" data-stc-pending="${esc(pendingLabel)}" data-stc-done="${esc(confirmedLabel)}" data-stc-err="${esc(errorLabel)}">` +
+    `<div class="stc-track" role="slider" tabindex="0" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">` +
+    `<span class="stc-fill" aria-hidden="true"></span>` +
+    `<span class="stc-label" aria-live="polite">${esc(label)}</span>` +
+    `<span class="stc-thumb" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h9"/><path d="M8.5 4.5 12 8l-3.5 3.5"/></svg></span>` +
+    `</div></div>`;
+}
+
+export function bindSlideToConfirm(rootEl, {
+  threshold = 0.88,
+  onConfirm = null,
+  onReset = null,
+} = {}) {
+  const wrap = rootEl?.matches?.('[data-stc], .stc-wrap') ? rootEl : rootEl?.querySelector?.('[data-stc], .stc-wrap');
+  if (!wrap || typeof document === 'undefined') {
+    return { reset() {}, getState: () => 'idle', destroy() {} };
+  }
+  const track = wrap.querySelector('.stc-track');
+  const lblEl = wrap.querySelector('.stc-label');
+  const baseLabel = wrap.dataset?.stcLabel || lblEl?.textContent || 'Slide to confirm';
+  const pendingLabel = wrap.dataset?.stcPending || 'Confirming…';
+  const doneLabel = wrap.dataset?.stcDone || 'Confirmed';
+  const errLabel = wrap.dataset?.stcErr || 'Try again';
+
+  let state = 'idle'; // 'idle' | 'dragging' | 'pending' | 'confirmed' | 'error'
+  const pos = { x: 0, v: 0 };
+  let dragInfo = null;
+  let rafId = 0;
+  let lastTs = 0;
+  let destroyed = false;
+
+  const isInstant = () => {
+    const mq = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)').matches : false;
+    return mq || document.documentElement?.dataset?.motion === 'instant';
+  };
+
+  const maxTravelPx = () => {
+    const tw = track?.clientWidth || 220;
+    const thumbW = wrap.querySelector('.stc-thumb')?.offsetWidth || 34;
+    return Math.max(40, tw - thumbW - 10);
+  };
+
+  function syncTravel() {
+    wrap.style.setProperty('--stc-travel', `${maxTravelPx()}px`);
+  }
+
+  function setProgress(u) {
+    const p = clamp(u, 0, 1);
+    pos.x = p;
+    syncTravel();
+    wrap.style.setProperty('--stc-p', p.toFixed(4));
+    track?.setAttribute('aria-valuenow', String(Math.round(p * 100)));
+  }
+
+  function setState(next, text) {
+    state = next;
+    wrap.dataset.stcState = next;
+    if (lblEl && text !== undefined) lblEl.textContent = text;
+    if (track) track.setAttribute('aria-busy', String(next === 'pending'));
+  }
+
+  function cancelSpring() {
+    if (rafId && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+    lastTs = 0;
+  }
+
+  function springToZero() {
+    cancelSpring();
+    if (isInstant() || typeof requestAnimationFrame !== 'function') {
+      pos.v = 0;
+      setProgress(0);
+      return;
+    }
+    const tick = now => {
+      rafId = 0;
+      if (destroyed || dragInfo || state === 'pending' || state === 'confirmed') return;
+      const dt = lastTs ? Math.min((now - lastTs) / 1000, 0.05) : 1 / 60;
+      lastTs = now;
+      const moving = stepSpring(pos, 0, { omega: 18, zeta: 0.72 }, dt);
+      setProgress(pos.x);
+      if (moving) rafId = requestAnimationFrame(tick);
+      else lastTs = 0;
+    };
+    rafId = requestAnimationFrame(tick);
+  }
+
+  async function triggerConfirm() {
+    if (state === 'pending' || state === 'confirmed') return;
+    cancelSpring();
+    setProgress(1);
+    setState('pending', pendingLabel);
+    try {
+      await Promise.resolve(onConfirm?.());
+      if (destroyed) return;
+      setProgress(1);
+      setState('confirmed', doneLabel);
+    } catch {
+      if (destroyed) return;
+      setState('error', errLabel);
+      springToZero();
+    }
+  }
+
+  function reset() {
+    cancelSpring();
+    dragInfo = null;
+    pos.v = 0;
+    setProgress(0);
+    setState('idle', baseLabel);
+    onReset?.();
+  }
+
+  const onDown = e => {
+    if (e.button !== undefined && e.button !== 0) return;
+    if (state === 'pending' || state === 'confirmed') return;
+    cancelSpring();
+    setState('dragging', baseLabel);
+    dragInfo = { id: e.pointerId, x0: e.clientX, p0: pos.x };
+    try { track?.setPointerCapture?.(e.pointerId); } catch {}
+    e.preventDefault();
+  };
+
+  const onMove = e => {
+    if (!dragInfo || e.pointerId !== dragInfo.id) return;
+    const nextP = clamp(dragInfo.p0 + (e.clientX - dragInfo.x0) / maxTravelPx(), 0, 1);
+    setProgress(nextP);
+    if (nextP >= threshold) {
+      dragInfo = null;
+      try { track?.releasePointerCapture?.(e.pointerId); } catch {}
+      triggerConfirm();
+    }
+  };
+
+  const onUp = e => {
+    if (!dragInfo || (e.pointerId !== undefined && e.pointerId !== dragInfo.id)) return;
+    dragInfo = null;
+    try { track?.releasePointerCapture?.(e.pointerId); } catch {}
+    if (pos.x >= threshold) {
+      triggerConfirm();
+    } else {
+      setState('idle', baseLabel);
+      springToZero();
+    }
+  };
+
+  const onKey = e => {
+    if (state === 'pending' || state === 'confirmed') return;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const next = clamp(pos.x + 0.25, 0, 1);
+      setProgress(next);
+      if (next >= threshold) triggerConfirm();
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown' || e.key === 'Home' || e.key === 'Escape') {
+      e.preventDefault();
+      setState('idle', baseLabel);
+      springToZero();
+    } else if (e.key === 'End' || e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      triggerConfirm();
+    }
+  };
+
+  let ro = null;
+  if (typeof ResizeObserver !== 'undefined' && track) {
+    ro = new ResizeObserver(syncTravel);
+    ro.observe(track);
+  }
+  syncTravel();
+  track?.addEventListener('pointerdown', onDown);
+  track?.addEventListener('pointermove', onMove);
+  track?.addEventListener('pointerup', onUp);
+  track?.addEventListener('pointercancel', onUp);
+  track?.addEventListener('keydown', onKey);
+
+  return {
+    reset,
+    getState: () => state,
+    destroy() {
+      destroyed = true;
+      cancelSpring();
+      ro?.disconnect();
+      track?.removeEventListener('pointerdown', onDown);
+      track?.removeEventListener('pointermove', onMove);
+      track?.removeEventListener('pointerup', onUp);
+      track?.removeEventListener('pointercancel', onUp);
+      track?.removeEventListener('keydown', onKey);
+    },
+  };
+}
+
+export function bindPullPhysics(el, {
+  smallUntil = 72,
+  resistance = 0.55,
+  stretch = 0.5,
+  maxStretch = 0.14,
+} = {}) {
+  if (!el || typeof document === 'undefined') return { destroy() {} };
+  const px = { x: 0, v: 0 };
+  const py = { x: 0, v: 0 };
+  let by = null;
+  let ownTranslate = null;
+  let rafId = 0;
+  let lastTs = 0;
+  let destroyed = false;
+
+  const isOff = () => {
+    const mq = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)').matches : false;
+    return mq || document.documentElement?.dataset?.motion === 'instant' || document.documentElement?.classList?.contains('render');
+  };
+
+  function applyTransform(sx = 1, sy = 1) {
+    const moved = Math.abs(px.x) > 0.02 || Math.abs(py.x) > 0.02;
+    if (!moved) {
+      el.style.translate = ownTranslate ? ownTranslate.join(' ') : '';
+    } else {
+      const dx = `${px.x.toFixed(2)}px`;
+      const dy = `${py.x.toFixed(2)}px`;
+      el.style.translate = ownTranslate ? `calc(${ownTranslate[0]} + ${dx}) calc(${ownTranslate[1] ?? '0px'} + ${dy})` : `${dx} ${dy}`;
+    }
+    const even = Math.abs(sx - 1) < 1e-3 && Math.abs(sy - 1) < 1e-3;
+    el.style.scale = even ? '' : `${sx.toFixed(4)} ${sy.toFixed(4)}`;
+  }
+
+  function tick(now) {
+    rafId = 0;
+    if (destroyed) return;
+    if (isOff()) {
+      px.x = px.v = py.x = py.v = 0;
+      applyTransform(1, 1);
+      return;
+    }
+    const dt = lastTs ? Math.min((now - lastTs) / 1000, 0.05) : 1 / 60;
+    lastTs = now;
+    const w = Math.max(1, el.offsetWidth);
+    const h = Math.max(1, el.offsetHeight);
+    let tx = 0;
+    let ty = 0;
+    let springCfg = { duration: 0.5, bounce: 0.42 };
+    if (by) {
+      const r = el.getBoundingClientRect();
+      const restX = r.left + r.width * 0.5 - px.x;
+      const restY = r.top + r.height * 0.5 - py.x;
+      const pull = sizeWeightedPull(by.nowX - by.x, by.nowY - by.y, { width: w, height: h, smallUntil, resistance });
+      if (pull.isSmall) {
+        tx = pull.tx;
+        ty = pull.ty;
+      } else {
+        const edgeDx = by.nowX - clamp(by.nowX, restX - w * 0.5, restX + w * 0.5);
+        const edgeDy = by.nowY - clamp(by.nowY, restY - h * 0.5, restY + h * 0.5);
+        const edgePull = sizeWeightedPull(edgeDx, edgeDy, { width: w, height: h, smallUntil, resistance });
+        tx = edgePull.tx;
+        ty = edgePull.ty;
+      }
+      springCfg = { duration: pull.followSec, bounce: 0 };
+    }
+    const mx = stepSpring(px, tx, springCfg, dt);
+    const my = stepSpring(py, ty, springCfg, dt);
+    const kx = Math.min(maxStretch, (stretch * Math.abs(px.x)) / w + 7e-5 * Math.abs(px.v));
+    const ky = Math.min(maxStretch, (stretch * Math.abs(py.x)) / h + 7e-5 * Math.abs(py.v));
+    const sq = areaSquash(kx, ky, { power: 0.5 });
+    applyTransform(sq.sx, sq.sy);
+    if (by || mx || my) rafId = requestAnimationFrame(tick);
+    else lastTs = 0;
+  }
+
+  function wake() {
+    if (!rafId && !destroyed && typeof requestAnimationFrame === 'function') rafId = requestAnimationFrame(tick);
+  }
+
+  const onDown = e => {
+    if (e.button !== 0 || isOff()) return;
+    if (!by && !px.x && !py.x) {
+      const own = getComputedStyle(el).translate;
+      ownTranslate = !own || own === 'none' ? null : own.split(/\s+/);
+    }
+    by = { id: e.pointerId, x: e.clientX, y: e.clientY, nowX: e.clientX, nowY: e.clientY };
+    wake();
+  };
+  const onMove = e => {
+    if (!by || e.pointerId !== by.id) return;
+    by.nowX = e.clientX;
+    by.nowY = e.clientY;
+    wake();
+  };
+  const onUp = e => {
+    if (!by || (e.pointerId !== undefined && e.pointerId !== by.id)) return;
+    by = null;
+    wake();
+  };
+
+  el.addEventListener('pointerdown', onDown, { passive: true });
+  window.addEventListener('pointermove', onMove, { passive: true });
+  window.addEventListener('pointerup', onUp, { passive: true });
+  window.addEventListener('pointercancel', onUp, { passive: true });
+  window.addEventListener('blur', onUp, { passive: true });
+
+  return {
+    destroy() {
+      destroyed = true;
+      if (rafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
+      el.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      window.removeEventListener('blur', onUp);
+      el.style.translate = ownTranslate ? ownTranslate.join(' ') : '';
+      el.style.scale = '';
     },
   };
 }
