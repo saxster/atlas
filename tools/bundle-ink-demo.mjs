@@ -14,6 +14,8 @@ const MODULE_MAP = {
   '@saxster/atlas/draft_standard.js': path.join(ROOT, 'engine', 'draft_standard.js'),
   '@saxster/atlas/draft_kit.js': path.join(ROOT, 'engine', 'draft_kit.js'),
   '@saxster/atlas/voices.js': path.join(ROOT, 'engine', 'voices.js'),
+  '@saxster/atlas/rng.js': path.join(ROOT, 'engine', 'rng.js'),
+  '@saxster/atlas/sfx.js': path.join(ROOT, 'engine', 'sfx.js'),
   '@saxster/atlas/theme.js': path.join(ROOT, 'engine', 'theme.js'),
   '@saxster/atlas/iso_kit.js': path.join(ROOT, 'engine', 'iso_kit.js'),
   '@saxster/atlas/motion.js': path.join(ROOT, 'engine', 'motion.js'),
@@ -45,7 +47,12 @@ function buildBundle() {
   // Encode engine leaf modules first, then modules that import them
   const imports = {};
   const draftStdSrc = fs.readFileSync(MODULE_MAP['@saxster/atlas/draft_standard.js'], 'utf8');
+  const rngSrc = fs.readFileSync(MODULE_MAP['@saxster/atlas/rng.js'], 'utf8');
   const voicesSrc = fs.readFileSync(MODULE_MAP['@saxster/atlas/voices.js'], 'utf8');
+  const sfxSrc = rewriteRelativeImports(fs.readFileSync(MODULE_MAP['@saxster/atlas/sfx.js'], 'utf8'), {
+    './rng.js': '@saxster/atlas/rng.js',
+    './voices.js': '@saxster/atlas/voices.js',
+  });
   const motionSrc = fs.readFileSync(MODULE_MAP['@saxster/atlas/motion.js'], 'utf8');
   const draftKitSrc = rewriteRelativeImports(fs.readFileSync(MODULE_MAP['@saxster/atlas/draft_kit.js'], 'utf8'), {
     './draft_standard.js': '@saxster/atlas/draft_standard.js',
@@ -58,11 +65,16 @@ function buildBundle() {
   const isoSrc = fs.readFileSync(MODULE_MAP['@saxster/atlas/iso_kit.js'], 'utf8');
   const solversSrc = fs.readFileSync(MODULE_MAP['@saxster/atlas/solvers.js'], 'utf8');
   const proseSrc = fs.readFileSync(MODULE_MAP['@saxster/atlas/prose.js'], 'utf8');
-  const soundSrc = fs.readFileSync(MODULE_MAP['@saxster/atlas/sound.js'], 'utf8');
+  const soundSrc = rewriteRelativeImports(fs.readFileSync(MODULE_MAP['@saxster/atlas/sound.js'], 'utf8'), {
+    './sfx.js': '@saxster/atlas/sfx.js',
+    './voices.js': '@saxster/atlas/voices.js',
+  });
   const modelSrc = fs.readFileSync(MODULE_MAP['https://atlas.local/ink-ui/model.js'], 'utf8');
 
   imports['@saxster/atlas/draft_standard.js'] = toDataUri(draftStdSrc);
+  imports['@saxster/atlas/rng.js'] = toDataUri(rngSrc);
   imports['@saxster/atlas/voices.js'] = toDataUri(voicesSrc);
+  imports['@saxster/atlas/sfx.js'] = toDataUri(sfxSrc);
   imports['@saxster/atlas/draft_kit.js'] = toDataUri(draftKitSrc);
   imports['@saxster/atlas/theme.js'] = toDataUri(themeSrc);
   imports['@saxster/atlas/iso_kit.js'] = toDataUri(isoSrc);

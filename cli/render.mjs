@@ -64,14 +64,16 @@ export function serve(root = process.cwd()) {
   const server = http.createServer((req, res) => {
     const urlObj = new URL(req.url, 'http://x');
     let p = path.join(ROOT, decodeURIComponent(urlObj.pathname));
+    const insideRoot = p === ROOT || p.startsWith(ROOT + path.sep);
+    if (!insideRoot) { res.writeHead(404); return res.end(); }
     if (fs.existsSync(p) && fs.statSync(p).isDirectory()) p = path.join(p, 'index.html');
     const dir = path.dirname(p), base = path.basename(p);
-    const isHeadlessChapter = p.startsWith(ROOT) && fs.existsSync(path.join(dir, 'chapter.js')) && !fs.existsSync(path.join(dir, 'main.js'));
+    const isHeadlessChapter = (p === ROOT || p.startsWith(ROOT + path.sep)) && fs.existsSync(path.join(dir, 'chapter.js')) && !fs.existsSync(path.join(dir, 'main.js'));
     if (isHeadlessChapter && base === 'index.html' && (!fs.existsSync(p) || urlObj.searchParams.has('render'))) {
       res.writeHead(200, { 'content-type': 'text/html' });
       return res.end(headlessBookIndexHtml(path.basename(dir)));
     }
-    if (p.startsWith(ROOT) && !fs.existsSync(p) && fs.existsSync(path.join(dir, 'chapter.js'))) {
+    if (p.startsWith(ROOT + path.sep) && !fs.existsSync(p) && fs.existsSync(path.join(dir, 'chapter.js'))) {
       if (base === 'main.js') {
         res.writeHead(200, { 'content-type': 'text/javascript' });
         return res.end(`import { startBook } from '@saxster/atlas/book.js';\nimport { CHAPTER } from './chapter.js';\nstartBook(CHAPTER);\n`);
@@ -81,7 +83,7 @@ export function serve(root = process.cwd()) {
         return res.end(`export const PRACTICE = {};\n`);
       }
     }
-    if (!p.startsWith(ROOT) || !fs.existsSync(p)) { res.writeHead(404); return res.end(); }
+    if (!p.startsWith(ROOT + path.sep) || !fs.existsSync(p)) { res.writeHead(404); return res.end(); }
     res.writeHead(200, { 'content-type': types[path.extname(p)] || 'application/octet-stream' });
     fs.createReadStream(p).pipe(res);
   }).listen(0);
@@ -92,14 +94,21 @@ export async function launch() {
   return puppeteer.launch({ executablePath: CHROME, headless: 'new', args: GL_ARGS });
 }
 
-export async function open(browser, base, chapter, w = 1440, h = 900, query = 'render') {
+export async function open(browser, base, chapter, w = 1440, h = 900, query = 'render', { onConsole = null, onPageError = null } = {}) {
   const page = await browser.newPage();
   const errors = [];
   let rejectBoot;
   const bootErrPromise = new Promise((_, rej) => { rejectBoot = rej; });
   bootErrPromise.catch(() => {});
-  page.on('pageerror', e => { errors.push(e.message); rejectBoot?.(new Error(`Page error in ${chapter}: ${e.stack || e.message}`)); });
-  page.on('console', m => { if (m.type() === 'error' && !m.location().url?.includes('/_vercel/insights/')) errors.push(m.text()); });
+  page.on('pageerror', e => {
+    errors.push(e.message);
+    onPageError?.(e);
+    rejectBoot?.(new Error(`Page error in ${chapter}: ${e.stack || e.message}`));
+  });
+  page.on('console', m => {
+    onConsole?.(m);
+    if (m.type() === 'error' && !m.location().url?.includes('/_vercel/insights/')) errors.push(m.text());
+  });
   await page.setViewport({ width: w, height: h, deviceScaleFactor: 1 });
   await page.goto(`${base}/${chapter}/?${query}`, { waitUntil: 'networkidle0' });
   if (errors.length && !(await page.evaluate(() => Boolean(window.seek)))) {

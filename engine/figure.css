@@ -187,13 +187,17 @@ div.chart > svg.chart { margin-top: 0; }
   .corner.tr { font-size: 15px; }
   .bigidea { font-size: 18px; }
 }
-/* an explorer or sandbox on a phone: the question, then the figure, then controls */
+/* an explorer, sandbox, or story on a phone: the question, then the figure, then controls */
 @media (max-width: 900px) {
   .figpage.explorer .side, .figpage.explorer .figwrap,
-  .figpage.sandbox .side, .figpage.sandbox .figwrap { display: contents; }
-  .figpage.explorer .question, .figpage.sandbox .question { order: 0; }
-  .figpage.explorer .figure, .figpage.sandbox .figure { order: 1; }
-  .figpage.explorer .predict, .figpage.sandbox .presets { order: 2; }
+  .figpage.sandbox .side, .figpage.sandbox .figwrap,
+  .figpage.story .side, .figpage.story .figwrap { display: contents; }
+  .figpage.explorer .question, .figpage.sandbox .question, .figpage.story .question { order: 0; }
+  .figpage.explorer .figure, .figpage.sandbox .figure, .figpage.story .figure { order: 1; }
+  .figpage.explorer .predict, .figpage.sandbox .presets, .figpage.story .story-mastery { order: 2; }
+  .figpage.story .story-log { order: 3; }
+  .figpage.story .story-choices { order: 4; }
+  .figpage.story .story-nav { order: 5; }
   .figpage.explorer .mediumbar, .figpage.sandbox .mediumbar, .figpage.sandbox .cutbar,
   .figpage.explorer .controlmodebar, .figpage.sandbox .controlmodebar,
   .figpage.explorer .swatchbar, .figpage.sandbox .swatchbar { order: 3; }
@@ -204,10 +208,10 @@ div.chart > svg.chart { margin-top: 0; }
   .figpage.explorer .run { order: 6; }
   .figpage.explorer .again, .figpage.sandbox .again, .figpage.explorer .soundtoggle, .figpage.sandbox .soundtoggle { order: 7; }
   .figpage.explorer .why { order: 7; }
-  .figpage.explorer .chips, .figpage.sandbox .chips { order: 8; }
+  .figpage.explorer .chips, .figpage.sandbox .chips, .figpage.story .chips { order: 8; }
   .figpage.explorer .chart, .figpage.sandbox .chart { order: 9; }
-  .figpage.explorer .bigidea, .figpage.sandbox .bigidea { order: 10; }
-  .figpage.explorer .plate, .figpage.sandbox .plate { order: 11; }
+  .figpage.explorer .bigidea, .figpage.sandbox .bigidea, .figpage.story .bigidea { order: 10; }
+  .figpage.explorer .plate, .figpage.sandbox .plate, .figpage.story .plate { order: 11; }
 }
 .prose-note { font: 400 15.5px/1.58 var(--serif); color: var(--text); margin: 4px 0 6px; }
 html.render *, html.render *::before, html.render *::after { transition: none !important; animation: none !important; }
@@ -218,7 +222,8 @@ html.present .fig-body { overflow: hidden; background: var(--card); }
 html.present .figpage { display: block; max-width: none; padding: 0; margin: 0; width: 100vw; height: 100vh; height: 100dvh; }
 html.present .figpage .side { display: none; }
 html.present .figpage.explorer .side,
-html.present .figpage.sandbox .side {
+html.present .figpage.sandbox .side,
+html.present .figpage.story .side {
   display: flex; position: fixed; left: 16px; top: 16px; bottom: 92px; width: min(296px, calc(100vw - 32px));
   overflow-y: auto; z-index: 10; padding: 14px; border-radius: var(--atlas-r-card, 14px);
   border: 1px solid var(--faint); background: color-mix(in srgb, var(--card) 92%, transparent);
@@ -233,3 +238,32 @@ html.embed .topbar, html.embed .side, html.embed .bigidea, html.embed .chips, ht
 html.embed, html.embed body { overflow: hidden; background: var(--card); }
 html.embed .figpage { display: block; max-width: none; padding: 0; margin: 0; width: 100vw; height: 100vh; height: 100dvh; }
 html.embed .figwrap, html.embed .figure { width: 100%; height: 100%; border-radius: 0; box-shadow: none; }
+
+/* 8th Grammar: Branching Story (story-runner.js) & Explorer Classroom Poll (room.js) */
+.story-mastery { display: flex; flex-wrap: wrap; gap: 6px; }
+.story-skill { font: 500 10.5px/1.2 var(--mono); padding: 3px 8px; border-radius: 999px; border: 1px solid var(--faint); background: var(--card); color: var(--muted); }
+.story-skill.state-own { border-color: var(--green-ink); color: var(--green-ink); background: var(--right-bg, #eef7f1); }
+.story-skill.state-help { border-color: var(--red-ink); color: var(--red-ink); }
+.story-log { display: grid; gap: 10px; max-height: 280px; overflow-y: auto; padding-right: 4px; }
+.story-beat { padding: 10px 12px; border-radius: 10px; background: var(--card); border: 1px solid var(--faint); font: 400 14.5px/1.5 var(--sans); color: var(--text); }
+.story-beat.is-current { border-color: var(--hi); box-shadow: var(--lift); }
+.story-beat p { margin: 0 0 6px; }
+.story-beat p:last-child { margin-bottom: 0; }
+.story-picked { font: 500 11.5px/1.3 var(--mono); color: var(--muted); margin-bottom: 6px; }
+.story-choices { display: grid; gap: 6px; }
+.story-choice { width: 100%; display: flex; align-items: baseline; gap: 8px; text-align: left; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--faint); background: var(--card); color: var(--strong); font: 500 13.5px/1.35 var(--sans); cursor: pointer; transition: border-color 140ms, background 140ms; }
+.story-choice:focus-visible { outline: 2px solid var(--accent, #b8343a); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) {
+  .story-choice:hover { border-color: var(--hi); background: var(--page); }
+}
+@media (max-width: 900px), (pointer: coarse) {
+  .predict .choices, .story-choices { gap: 8px; }
+  .predict .choices button, .story-choice { min-height: 44px; align-items: center; }
+}
+.story-choice .n { font: 600 11px/1 var(--mono); color: var(--muted); }
+.story-end { font: 500 12px/1.4 var(--mono); color: var(--muted); padding: 6px 2px; }
+.story-nav { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.room-tally { margin-top: 8px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--faint); background: var(--card); display: grid; gap: 4px; }
+.room-tally-row { display: grid; grid-template-columns: 16px 1fr 22px; align-items: center; gap: 6px; font: 500 11px/1 var(--mono); color: var(--muted); }
+.room-tally-bar { height: 7px; border-radius: 999px; background: var(--page); overflow: hidden; }
+.room-tally-bar i { display: block; height: 100%; background: var(--hi); border-radius: 999px; }

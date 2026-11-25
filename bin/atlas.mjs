@@ -4,7 +4,7 @@
 // isn't at the usual place); record also needs ffmpeg.
 import fs from 'node:fs';
 import path from 'node:path';
-const USAGE = `atlas new <subject>/<id> [--grammar book|machine|explorer|sandbox|teardown|blueprint]   start a figure from a working example
+const USAGE = `atlas new <subject>/<id> [--grammar book|machine|explorer|sandbox|teardown|blueprint|workbench|story]   start a figure from a working example
 atlas boot [<grammar|kit|voice|task>] [--intent polish|distill|audit] [--deal] [--register 1..5] [--history <json>] [--list] [--json]   assemble a boot package or deal a fresh voice
 atlas check [dir]                                          audit model.js purity and run every checks.mjs under dir (default: here)
 atlas gate [<file|dir>] [--transcript <jsonl>] [--finish] [--hook] [--done] [--round <n>] [--max-rounds <3>] [--waivers <json>] [--evidence <json>]   verify Model-First, Read-Before-Write & finish gates

@@ -7970,6 +7970,15 @@ export const SEARCH_INDEX = [
     ]
   },
   {
+    "id": "physics/contact-sandbox",
+    "kind": "explorer",
+    "subject": "Physics",
+    "title": "Contact & Impulse Sandbox",
+    "sub": "how normal impulses, Coulomb friction, and restitution reshape multi-body collisions",
+    "text": "A tilted ramp with sliding blocks, rolling sphere, and live normal and friction contact-force arrows",
+    "href": "physics/contact-sandbox/"
+  },
+  {
     "id": "statistics/galton",
     "kind": "explorer",
     "subject": "Statistics",

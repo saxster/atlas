@@ -158,6 +158,26 @@ export const TARGETS = [
     ],
   },
   {
+    slug: 'story',
+    kind: 'grammar',
+    summary: 'Branching Socratic case studies & diagnostics driven by Ink-subset scripts whose # cam:, # set:, # lit:, # sfx:, # voice:, and # check: tags control the 3D stage and moments.js mastery.',
+    triggers: ['branching story', 'ink script', 'socratic narrative', 'diagnostic story', 'case study story', 'story grammar'],
+    modules: {
+      '@saxster/atlas/story-runner.js': ['startStory'],
+      '@saxster/atlas/story.js': ['parseInk', 'createStory', 'auditStoryGraph'],
+      '@saxster/atlas/adapters/ink.js': ['loadInkJs'],
+      '@saxster/atlas/moments.js': ['stampEvidence', 'computeOutcome'],
+      '@saxster/atlas/motion.js': ['defineParamSchema', 'validateParams', 'fuzzParamSamples'],
+      '@saxster/atlas/checks.js': ['checks', 'near'],
+    },
+    templateDir: 'examples/minimal/story',
+    templateFiles: ['model.js', 'story.ink.js', 'checks.mjs', 'world.js', 'figure.js', 'main.js'],
+    invariants: [
+      'Verify zero unreachable knots, dangling diverts, dead ends, and out-of-bounds # set: params in checks.mjs via auditStoryGraph().',
+      'Provide figure.tourChoices so ?render window.seek(t) steps deterministically across beats.',
+    ],
+  },
+  {
     slug: 'prims',
     kind: 'kit',
     summary: 'Core 3D paper-and-ink mathematical and scientific building blocks (axes, plots, surfaces, vector fields, streamlines, equal-flux fieldLines, flowBeads, lattices, molecules, particles, diegetic canvasPlate, ink-outlined billboard).',
@@ -188,22 +208,23 @@ export const TARGETS = [
   {
     slug: 'solvers',
     kind: 'kit',
-    summary: 'Pure conservation-network solver (MNA circuits/hydraulics/thermal), inverse-CDF equal-flux streamline seeding, and 3D axisymmetric Snell/TIR ray-tracing.',
-    triggers: ['circuit solver', 'nodal analysis', 'flow network', 'equal flux', 'quantile seeds', 'ray tracing', 'snell refraction', 'optical bench'],
+    summary: 'Pure conservation-network solver (MNA circuits/hydraulics/thermal), inverse-CDF equal-flux streamline seeding, 3D axisymmetric Snell/TIR ray-tracing, and 2D rigid-body impulse physics (+ optional Rapier WASM adapter).',
+    triggers: ['circuit solver', 'nodal analysis', 'flow network', 'equal flux', 'quantile seeds', 'ray tracing', 'snell refraction', 'optical bench', 'rigid body physics', 'contact impulse', 'rapier physics'],
     modules: {
-      '@saxster/atlas/solvers.js': ['solveLinear', 'solveNetwork', 'quantileSeeds', 'opticSag', 'traceAxisymmetricRays'],
+      '@saxster/atlas/solvers.js': ['solveLinear', 'solveNetwork', 'quantileSeeds', 'opticSag', 'traceAxisymmetricRays', 'createWorld2D', 'addBody2D', 'addConstraint2D', 'stepWorld2D', 'worldMomentum2D', 'worldEnergy2D', 'simulateWorld2D'],
+      '@saxster/atlas/adapters/physics.js': ['loadRapier', 'createCheckpointedWorld', 'extractContactForces', 'syncPhysicsToStage'],
       '@saxster/atlas/checks.js': ['checks', 'near', 'deriv', 'integ'],
     },
     invariants: [
       'solvers.js is pure math (zero DOM, zero three.js) and belongs in model.js and checks.mjs.',
-      'Verify KCL residual (maxKclResidual < 1e-8) and power conservation (sum(powers) === 0) in checks.mjs.',
+      'Verify KCL residual (maxKclResidual < 1e-8) and power conservation (sum(powers) === 0), or physics momentum/energy/Coulomb laws in checks.mjs.',
     ],
   },
   {
     slug: 'motion',
     kind: 'kit',
-    summary: 'Stateless closed-loop procedural motion, 31 easings, cubic-bezier, boundary rubberband & momentum projection, choreography (stagger, dwell, anticipate, followThrough), seamless loopNoise, and 3D camera moves.',
-    triggers: ['procedural motion', 'camera moves', 'dolly zoom', 'spring easing', 'loop noise', 'stagger animation', 'stateless time', 'rubberband', 'momentum projection'],
+    summary: 'Stateless closed-loop procedural motion, 31 easings, cubic-bezier, boundary rubberband & momentum projection, choreography, declarative timeline, fixed-timestep stepper, @export paramSchema, seamless loopNoise, and 3D camera moves.',
+    triggers: ['procedural motion', 'camera moves', 'dolly zoom', 'spring easing', 'loop noise', 'stagger animation', 'stateless time', 'rubberband', 'momentum projection', 'fixed timestep', 'param schema'],
     modules: {
       '@saxster/atlas/motion.js': [
         'TAU', 'clamp01', 'clamp', 'lerp', 'fract', 'mod', 'smooth', 'smoothstep', 'ease',
@@ -212,7 +233,9 @@ export const TARGETS = [
         'planArea', 'planBounds', 'planPose', 'logFovLerp', 'glide',
         'cubicBezier', 'bez', 'rubberband', 'projectMomentum', 'stagger', 'dwell', 'pingPong', 'anticipate', 'followThrough', 'pulseBeat', 'posterizeTime',
         'camDolly', 'camZoom', 'camOrbit', 'camCrane', 'camDollyZoom', 'camHandheld',
-        'MOTION_FEELS', 'MOTION_PRESETS', 'normalizeMotionFeel', 'applyMotionFeel', 'createMotionGovernor',
+        'MOTION_FEELS', 'MOTION_PRESETS', 'SPRING_PRESETS', 'springFromDurationBounce', 'stepSpring', 'areaSquash', 'leadFollowAxes', 'sizeWeightedPull',
+        'normalizeMotionFeel', 'applyMotionFeel', 'createMotionGovernor',
+        'timeline', 'createFixedStepper', 'stepFixed', 'defineParamSchema', 'validateParams', 'fuzzParamSamples',
       ],
     },
     invariants: [
@@ -278,7 +301,8 @@ export const TARGETS = [
     summary: 'Zero-asset WebAudio synthesis kit: rising-semitone playBoop, directional playClick, velocity-gated playKnock, continuous motor/field createHum, and muted-by-default mountSoundToggle.',
     triggers: ['procedural audio', 'sound synthesis', 'motor hum', 'commutator click', 'rising boop'],
     modules: {
-      '@saxster/atlas/sound.js': ['playTone', 'playBoop', 'playClick', 'playKnock', 'createHum', 'mountSoundToggle'],
+      '@saxster/atlas/sound.js': ['playTone', 'playBoop', 'playClick', 'playKnock', 'createHum', 'mountSoundToggle', 'playRecipe', 'computeSpatialMix', 'playSpatial', 'createSoundEngine'],
+      '@saxster/atlas/sfx.js': ['SFX_WAVEFORMS', 'SFX_PRESETS', 'normalizeSfxRecipe', 'synthSfxSamples', 'encodeWav', 'resolveVoiceSfx'],
     },
     invariants: [
       'Audio is always opt-in via figure.sonify(ctx, state, ...) (muted by default until user clicks Sound, suspended on mute, and hidden in ?render).',
@@ -322,6 +346,45 @@ export const TARGETS = [
     invariants: [
       'Enforce uniform 1px pen weight separating hierarchy via DRAFT_STANDARD opacity roles, keeping label opacity in [0.55, 0.90].',
       'Declare one of the 4 epistemic modes on draftSvg, omit opaque cover patches in favor of draftInverseClip/draftClearanceMask, and pass atlas svg-lint --strict-draft.',
+    ],
+  },
+  {
+    slug: 'layout',
+    kind: 'kit',
+    summary: 'Declarative 2D grid / LDtk JSON layout parser, 4-bit auto-tiler, and compilers to cad_kit plans, iso_kit scenes, and solveNetwork graphs.',
+    triggers: ['ldtk layout', 'declarative grid', 'auto tile', 'layout compiler'],
+    modules: {
+      '@saxster/atlas/layout.js': ['normalizeLayout', 'parseLdtk', 'resolveAutoTiles', 'layoutToPlanSpec', 'layoutToIsoSpec', 'layoutToNetwork'],
+    },
+    invariants: [
+      'layout.js is pure (zero DOM, zero three.js) and compiles directly to cad_kit, iso_kit, or solvers.js.',
+    ],
+  },
+  {
+    slug: 'bbmodel',
+    kind: 'kit',
+    summary: 'Blockbench (.bbmodel) JSON parser and stateless ?render-safe keyframe pose sampler, compiled into articulated paper-and-ink Three.js groups.',
+    triggers: ['blockbench', 'bbmodel', 'low poly prop', 'articulated prop'],
+    modules: {
+      '@saxster/atlas/bbmodel.js': ['parseBbmodel', 'sampleBbmodelPose'],
+      '@saxster/atlas/cad_kit.js': ['buildBbmodelGroup', 'applyBbmodelPose'],
+      '@saxster/atlas/adapters/specimen.js': ['showSpecimen', 'auditDeliverable'],
+    },
+    invariants: [
+      'Use sampleBbmodelPose(parsed, anim, t) purely as a function of t so ?render window.seek(t) stays deterministic.',
+    ],
+  },
+  {
+    slug: 'room',
+    kind: 'kit',
+    summary: 'Colyseus-inspired schema-delta state sync (BroadcastChannel zero-server + optional WebSocket/Colyseus adapter) for ?present&room= and classroom prediction polling.',
+    triggers: ['classroom poll', 'multiplayer room', 'broadcast sync', 'room delta'],
+    modules: {
+      '@saxster/atlas/room.js': ['createRoomState', 'diffRoomPatch', 'applyRoomPatch', 'tallyPredictions', 'createLocalRoom'],
+      '@saxster/atlas/adapters/room.js': ['connectRemoteRoom'],
+    },
+    invariants: [
+      'BroadcastChannel rooms stay inert under ?render so headless captures never depend on external peers.',
     ],
   },
   // ---------- Creator Voices (3 Design Registers: textbook, creative, quirky) ----------

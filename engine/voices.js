@@ -9,6 +9,8 @@ function deepFreeze(value) {
 }
 
 export const DEFAULT_VOICE = "bugged-sketchbook";
+export const MEDIUMS = Object.freeze(["paper-ink","ciechanow","pencil-wash","moebius","risograph"]);
+export const QUIRKS = Object.freeze(["bland","atelier","slightly-quirky","playful","wild"]);
 
 export const VOICE_IDS = Object.freeze(["textbook-pure","ciechanowski-mechanism","byrne-visual-proof","plotter-draft","moebius-printmaking","redblob-reactive-prose","bugged-sketchbook","ncase-playable-toy","toybox-scale-joy","whacky-lab","iso-print","system-notebook"]);
 
@@ -53,6 +55,13 @@ export const VOICES = deepFreeze({
     "card": "#ffffff",
     "ink": "#18181a",
     "sound": false,
+    "sfx": {
+      "click": "paperTurn",
+      "step": "step",
+      "confirm": "confirm",
+      "impact": "knock",
+      "alert": "alert"
+    },
     "doc": "docs/voices/textbook-pure.md",
     "summary": "Calm, austere Kym/Tufte reference plate: zero edge wobble, zero grain, overdamped transitions."
   },
@@ -72,6 +81,13 @@ export const VOICES = deepFreeze({
     "card": "#f8f8f8",
     "ink": "#222226",
     "sound": false,
+    "sfx": {
+      "click": "detent",
+      "step": "detent",
+      "confirm": "confirm",
+      "impact": "knock",
+      "alert": "alert"
+    },
     "doc": "docs/voices/ciechanowski-mechanism.md",
     "summary": "Frameless light stage, [0.75, 1.0] view-headlight diffuse, and role-coded mechanism gears."
   },
@@ -91,6 +107,13 @@ export const VOICES = deepFreeze({
     "card": "#f4efe2",
     "ink": "#1b1917",
     "sound": false,
+    "sfx": {
+      "click": "paperTurn",
+      "step": "step",
+      "confirm": "confirm",
+      "impact": "knock",
+      "alert": "alert"
+    },
     "doc": "docs/voices/byrne-visual-proof.md",
     "summary": "Chiswick Press primary inks paired with inline geometric proof glyphs and hover isolation."
   },
@@ -110,6 +133,13 @@ export const VOICES = deepFreeze({
     "card": "#fbfbfa",
     "ink": "#18181a",
     "sound": false,
+    "sfx": {
+      "click": "detent",
+      "step": "click",
+      "confirm": "confirm",
+      "impact": "knock",
+      "alert": "alert"
+    },
     "doc": "docs/voices/plotter-draft.md",
     "summary": "Flat 1px orthographic line hierarchy, witness-broken dimensions, clipped H1/H2 hatching, instant snaps."
   },
@@ -129,6 +159,13 @@ export const VOICES = deepFreeze({
     "card": "#f6f4ee",
     "ink": "#1c1b19",
     "sound": false,
+    "sfx": {
+      "click": "paperTurn",
+      "step": "step",
+      "confirm": "confirm",
+      "impact": "knock",
+      "alert": "alert"
+    },
     "doc": "docs/voices/moebius-printmaking.md",
     "summary": "Ligne-claire specular islands and 3-tier world-anchored cross-hatching on warm rag paper."
   },
@@ -148,6 +185,13 @@ export const VOICES = deepFreeze({
     "card": "#fbfbfa",
     "ink": "#1f1e1c",
     "sound": false,
+    "sfx": {
+      "click": "click",
+      "step": "boop",
+      "confirm": "confirm",
+      "impact": "knock",
+      "alert": "alert"
+    },
     "doc": "docs/voices/redblob-reactive-prose.md",
     "summary": "4-surface hue lock across inline scrubbers, live readouts, SVG chart tangents, and 3D parts."
   },
@@ -167,6 +211,13 @@ export const VOICES = deepFreeze({
     "card": "#faf7ef",
     "ink": "#231e16",
     "sound": true,
+    "sfx": {
+      "click": "click",
+      "step": "boop",
+      "confirm": "confirm",
+      "impact": "knock",
+      "alert": "alert"
+    },
     "doc": "docs/voices/bugged-sketchbook.md",
     "summary": "Default Curious Atelier sketchbook: warm watercolor pencil-wash, flush-part seams, tactile rail probes."
   },
@@ -186,6 +237,13 @@ export const VOICES = deepFreeze({
     "card": "#f7f2e7",
     "ink": "#1f1e1c",
     "sound": true,
+    "sfx": {
+      "click": "click",
+      "step": "boop",
+      "confirm": "coin",
+      "impact": "impact",
+      "alert": "alert"
+    },
     "doc": "docs/voices/ncase-playable-toy.md",
     "summary": "5-act intuition-breaking playable system with Risograph halftones, :nutshell asides, and bouncy springs."
   },
@@ -205,6 +263,13 @@ export const VOICES = deepFreeze({
     "card": "#fffcf5",
     "ink": "#231e16",
     "sound": true,
+    "sfx": {
+      "click": "boop",
+      "step": "coin",
+      "confirm": "confirm",
+      "impact": "knock",
+      "alert": "alert"
+    },
     "doc": "docs/voices/toybox-scale-joy.md",
     "summary": "Tactile 3-second tabletop joy with micro-imperfections, height shadows, and rising-semitone cues."
   },
@@ -224,6 +289,13 @@ export const VOICES = deepFreeze({
     "card": "#fffaf0",
     "ink": "#1c1a16",
     "sound": true,
+    "sfx": {
+      "click": "zap",
+      "step": "boop",
+      "confirm": "coin",
+      "impact": "impact",
+      "alert": "whoosh"
+    },
     "doc": "docs/voices/whacky-lab.md",
     "summary": "Mad Atelier overdrive: 12 Hz stop-motion line boil, Moebius hatching + Risograph pop dots, rubber-hose springs."
   },
@@ -243,6 +315,13 @@ export const VOICES = deepFreeze({
     "card": "#fbf9f5",
     "ink": "#222328",
     "sound": false,
+    "sfx": {
+      "click": "detent",
+      "step": "step",
+      "confirm": "confirm",
+      "impact": "knock",
+      "alert": "alert"
+    },
     "doc": "docs/voices/iso-print.md",
     "summary": "High-contrast 2.5D isometric printmaking: diagonal hatched shaded faces, single coral accent, and lit-object dark stage preservation."
   },
@@ -262,6 +341,13 @@ export const VOICES = deepFreeze({
     "card": "#faf4eb",
     "ink": "#1d1b18",
     "sound": false,
+    "sfx": {
+      "click": "detent",
+      "step": "step",
+      "confirm": "confirm",
+      "impact": "knock",
+      "alert": "alert"
+    },
     "doc": "docs/voices/system-notebook.md",
     "summary": "Warm technical notebook & comic CAD: all-mono UI, offset hard shadows, pastel gradient isometric nodes, and warm espresso dark mode."
   }

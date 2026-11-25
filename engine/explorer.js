@@ -20,6 +20,7 @@ import { mountSoundToggle, playClick, playBoop } from './sound.js';
 import { renderControl, updateControl, bindControls, mountControlModeBar } from './diegetic.js';
 import { mountStageOverlay, decodeReviewPins } from './review.js';
 import { mountPresentMode } from './present.js';
+import { createLocalRoom, tallyPredictions } from './room.js';
 
 function applyChartSlot(el, res, state, params) {
   if (!el || !res) return;
@@ -62,17 +63,45 @@ export function startExplorer(figure) {
 
   // ---------- predict first ----------
   const hasTimeQuery = !RENDER && Q.has('t');
+  const roomId = !RENDER ? Q.get('room') : null;
+  let predTallyEl = null;
+  const renderRoomTally = state => {
+    if (!predTallyEl || !figure.predict) return;
+    const { counts, shares, total } = tallyPredictions(state?.predictions || {}, figure.predict.choices.length);
+    if (!total) { predTallyEl.hidden = true; predTallyEl.innerHTML = ''; return; }
+    predTallyEl.hidden = false;
+    predTallyEl.innerHTML = `<div class="kicker">Class poll · ${total}</div>` + counts.map((c, i) =>
+      `<div class="room-tally-row"><span>${String.fromCharCode(65 + i)}</span><div class="room-tally-bar"><i style="width:${Math.round(shares[i] * 100)}%"></i></div><span>${c}</span></div>`
+    ).join('');
+  };
   let predicted = !figure.predict || RENDER || hasParamQuery || hasTimeQuery, guess = null, ran = false;
   if (figure.predict) {
     $('predict').innerHTML = `<div class="kicker">Predict first</div><p class="q">${figure.predict.q}</p><ol class="choices">${figure.predict.choices.map((c, i) =>
-      `<li><button type="button" data-c="${i}"><span class="letter">${'ABCDE'[i]}</span><span>${c}</span></button></li>`).join('')}</ol>`;
+      `<li><button type="button" data-c="${i}"><span class="letter">${String.fromCharCode(65 + i)}</span><span>${c}</span></button></li>`).join('')}</ol><div class="room-tally" id="room-tally" hidden></div>`;
+    predTallyEl = $('room-tally');
+  } else $('predict').hidden = true;
+  const predRoom = roomId && figure.predict ? createLocalRoom(roomId, {
+    role: Q.get('role') === 'host' ? 'host' : 'peer',
+    onState: (state) => {
+      renderRoomTally(state);
+      if (state && Object.keys(state.predictions || {}).length === 0 && !RENDER) {
+        guess = null; predicted = false;
+        $('predict').querySelectorAll('[data-c]').forEach(x => { x.disabled = false; x.classList.remove('picked', 'right', 'wrong'); });
+      }
+    },
+  }) : null;
+  if (predRoom && typeof addEventListener === 'function') {
+    addEventListener('pagehide', () => predRoom.close());
+  }
+  if (figure.predict) {
     $('predict').addEventListener('click', e => {
       const b = e.target.closest('[data-c]'); if (!b || predicted) return;
       guess = +b.dataset.c; predicted = true; b.classList.add('picked');
       $('predict').querySelectorAll('[data-c]').forEach(x => x.disabled = true);
       $('run').disabled = false; $('controls').querySelectorAll('input, button.dg-hit').forEach(x => x.disabled = false); $('run').focus();
+      predRoom?.submitPrediction(guess);
     });
-  } else $('predict').hidden = true;
+  }
   // the answer and its reason go under Run, not under the choices, so nothing the reader is pointing at moves
   const why = document.createElement('div'); why.className = 'why'; why.id = 'why'; why.hidden = true; why.setAttribute('aria-live', 'polite');
   $('again').after(why);
@@ -140,6 +169,7 @@ export function startExplorer(figure) {
   if (hasTimeQuery && clock >= duration()) { ran = true; $('run').textContent = 'Run it again'; }
   const shareUrl = () => {
     const u = new URL(location.href); u.search = '';
+    for (const keep of ['room', 'role', 'voice']) if (Q.has(keep)) u.searchParams.set(keep, Q.get(keep));
     for (const c of figure.controls || []) if (params[c.key] !== figure.params[c.key]) u.searchParams.set(c.key, String(params[c.key]));
     if (clock > 0) u.searchParams.set('t', clock.toFixed(2));
     return u.toString();
@@ -199,6 +229,16 @@ export function startExplorer(figure) {
   }
   build();
 
+  function setSchemaParam(k, v) {
+    if (figure.controls?.some(x => x.key === k)) {
+      applyParam(k, v);
+      return;
+    }
+    params[k] = v;
+    reset();
+    syncUrl();
+  }
+
   function draw(now, dt, c) {
     const state = S.step({ now, dt, s: 0, litPage: 0, running, clockAt: c, narrow: narrowQ.matches, narrowZoom: figure.narrowZoom ?? 1 });
     lastState = state;
@@ -237,6 +277,9 @@ export function startExplorer(figure) {
       initialMode: Q.has('inspect') ? 'inspect' : 'pins',
       initialPins: decodeReviewPins(Q.get('reviewData')),
       reviewUrl: Q.get('review'),
+      paramSchema: figure.paramSchema || null,
+      getParams: () => ({ ...params }),
+      onParamChange: setSchemaParam,
     });
   }
   if (!EMBED) presentCtl = mountPresentMode({

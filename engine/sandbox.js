@@ -389,6 +389,15 @@ export function startSandbox(figure) {
       initialMode: Q.has('inspect') ? 'inspect' : 'pins',
       initialPins: decodeReviewPins(Q.get('reviewData')),
       reviewUrl: Q.get('review'),
+      paramSchema: figure.paramSchema || null,
+      getParams: () => ({ ...params }),
+      onParamChange: (k, v) => {
+        const c = (figure.controls || []).find(x => x.key === k);
+        params[k] = v;
+        activePreset = ''; renderPresets(); syncInputs();
+        if (c?.rebuild) build();
+        syncUrl();
+      },
     });
   }
   const prsList = figure.presets || [];

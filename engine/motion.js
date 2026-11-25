@@ -1012,5 +1012,213 @@ export function sizeWeightedPull(dx, dy, { width = 48, height = 48, smallUntil =
   };
 }
 
+/**
+ * Pure stateless Phaser-style declarative keyframe timeline evaluator.
+ * Evaluates `{ prop, at?, after?, dur, from, to, ease }` segments purely as a function of `t`
+ * so `?render` `window.seek(t)` can jump to any timestamp in any order.
+ */
+export function timeline(tracks = [], t = 0, { loop = false, period = null } = {}) {
+  const list = Array.isArray(tracks) ? tracks : [];
+  const resolved = [];
+  const endById = new Map();
+  const endByProp = new Map();
+  let cursor = 0;
+  let maxEnd = 0;
+
+  for (let i = 0; i < list.length; i++) {
+    const tr = list[i];
+    if (!tr || !tr.prop) continue;
+    const rawDur = tr.dur;
+    const dur = (rawDur !== undefined && rawDur !== null && rawDur !== '' && typeof rawDur !== 'boolean' && Number.isFinite(Number(rawDur)))
+      ? Math.max(0, Number(rawDur))
+      : 0.5;
+    let start;
+    if (tr.at !== undefined && tr.at !== null && tr.at !== '' && Number.isFinite(Number(tr.at))) {
+      start = Number(tr.at);
+    } else if (tr.after !== undefined && tr.after !== null) {
+      const refEnd = endById.has(tr.after) ? endById.get(tr.after) : endByProp.get(tr.after);
+      start = (refEnd !== undefined ? refEnd : cursor) + (Number(tr.delay) || 0);
+    } else {
+      start = cursor + (Number(tr.delay) || 0);
+    }
+    const end = start + dur;
+    cursor = end;
+    if (tr.id !== undefined) endById.set(tr.id, end);
+    endByProp.set(tr.prop, end);
+    if (end > maxEnd) maxEnd = end;
+    resolved.push({ ...tr, start, end, dur, _order: i });
+  }
+  resolved.sort((a, b) => (a.start - b.start) || (a._order - b._order));
+
+  const totalDur = period !== null && period !== undefined && Number(period) > 0
+    ? Number(period)
+    : maxEnd;
+  let evalT = Number(t) || 0;
+  if (loop && totalDur > 0) {
+    evalT = mod(evalT, totalDur);
+  }
+
+  const out = {};
+  for (const seg of resolved) {
+    if (!(seg.prop in out)) {
+      out[seg.prop] = Array.isArray(seg.from) ? [...seg.from] : seg.from;
+    }
+    if (evalT < seg.start) continue;
+    const rawU = seg.dur <= 1e-9 ? 1 : clamp01((evalT - seg.start) / seg.dur);
+    const fn = typeof seg.ease === 'function' ? seg.ease : (eases[seg.ease || 'inOutCubic'] || ease);
+    const u = rawU >= 1 ? 1 : fn(rawU);
+    if (Array.isArray(seg.from) && Array.isArray(seg.to)) {
+      const n = Math.min(seg.from.length, seg.to.length);
+      const arr = new Array(n);
+      for (let k = 0; k < n; k++) arr[k] = lerp(Number(seg.from[k]) || 0, Number(seg.to[k]) || 0, u);
+      out[seg.prop] = arr;
+    } else if (typeof seg.from === 'number' && typeof seg.to === 'number') {
+      out[seg.prop] = lerp(seg.from, seg.to, u);
+    } else {
+      out[seg.prop] = u < 0.5 ? seg.from : seg.to;
+    }
+  }
+  out.duration = totalDur;
+  return out;
+}
+
+/**
+ * Bevy-style fixed-timestep accumulator state for deterministic simulation stepping.
+ */
+export function createFixedStepper({ dt = 1 / 60, maxSubsteps = 8, maxFrameDt = 0.25 } = {}) {
+  return {
+    dt: Math.max(1e-4, Number(dt) || 1 / 60),
+    maxSubsteps: Math.max(1, Math.floor(Number(maxSubsteps) || 8)),
+    maxFrameDt: Math.max(1e-4, Number(maxFrameDt) || 0.25),
+    acc: 0,
+    simTime: 0,
+    steps: 0,
+  };
+}
+
+export function stepFixed(stepper, frameDt, onTick = null) {
+  if (!stepper || typeof stepper !== 'object') throw new TypeError('stepFixed: stepper object required');
+  const clamped = Math.max(0, Math.min(stepper.maxFrameDt, Number(frameDt) || 0));
+  stepper.acc += clamped;
+  let ticks = 0;
+  while (stepper.acc >= stepper.dt && ticks < stepper.maxSubsteps) {
+    stepper.steps += 1;
+    stepper.simTime = stepper.steps * stepper.dt;
+    ticks += 1;
+    stepper.acc -= stepper.dt;
+    onTick?.(stepper.dt, stepper.simTime, stepper.steps);
+  }
+  if (ticks === stepper.maxSubsteps && stepper.acc >= stepper.dt) {
+    stepper.acc = 0;
+  }
+  return { ticks, alpha: stepper.acc / stepper.dt, simTime: stepper.simTime, steps: stepper.steps };
+}
+
+/**
+ * Godot @export-style pure parameter schema definition, validation & deterministic fuzz sampling.
+ */
+const isFiniteNum = v => v !== undefined && v !== null && v !== '' && typeof v !== 'boolean' && Number.isFinite(Number(v));
+
+export function defineParamSchema(spec = {}) {
+  const out = {};
+  for (const [key, raw] of Object.entries(spec || {})) {
+    if (!raw || typeof raw !== 'object') continue;
+    const type = raw.type || (typeof raw.value === 'boolean' ? 'boolean' : (Array.isArray(raw.options) ? 'enum' : 'number'));
+    const entry = {
+      key,
+      type,
+      label: String(raw.label || key),
+      group: String(raw.group || 'Parameters'),
+      unit: raw.unit ? String(raw.unit) : '',
+    };
+    if (type === 'number') {
+      let min = isFiniteNum(raw.min) ? Number(raw.min) : -Infinity;
+      let max = isFiniteNum(raw.max) ? Number(raw.max) : Infinity;
+      if (min > max) [min, max] = [max, min];
+      const step = isFiniteNum(raw.step) && Number(raw.step) > 0 ? Number(raw.step) : 0;
+      const val = isFiniteNum(raw.value) ? Number(raw.value) : (Number.isFinite(min) ? min : 0);
+      entry.min = min;
+      entry.max = max;
+      entry.step = step;
+      entry.value = Math.min(max, Math.max(min, val));
+    } else if (type === 'boolean') {
+      entry.value = Boolean(raw.value);
+    } else {
+      const opts = Array.isArray(raw.options) && raw.options.length > 0 ? [...raw.options] : [raw.value];
+      entry.options = Object.freeze(opts);
+      entry.value = entry.options.includes(raw.value) ? raw.value : entry.options[0];
+    }
+    out[key] = Object.freeze(entry);
+  }
+  return Object.freeze(out);
+}
+
+export function validateParams(schema, params = {}) {
+  const values = {};
+  const clamped = [];
+  const errors = [];
+  for (const [key, def] of Object.entries(schema || {})) {
+    const raw = params && key in params ? params[key] : def.value;
+    if (def.type === 'number') {
+      if (!isFiniteNum(raw)) {
+        errors.push(`${key}: expected finite number`);
+        values[key] = def.value;
+        continue;
+      }
+      const num = Number(raw);
+      let next = Math.min(def.max, Math.max(def.min, num));
+      if (def.step > 0) {
+        const anchor = Number.isFinite(def.min) ? def.min : 0;
+        next = anchor + Math.round((next - anchor) / def.step) * def.step;
+        next = Math.min(def.max, Math.max(def.min, +next.toFixed(8)));
+      }
+      if (Math.abs(next - num) > 1e-9) clamped.push(key);
+      values[key] = next;
+    } else if (def.type === 'boolean') {
+      values[key] = typeof raw === 'string' ? raw === 'true' || raw === '1' : Boolean(raw);
+    } else {
+      const opts = def.options?.length ? def.options : [def.value];
+      if (opts.includes(raw)) {
+        values[key] = raw;
+      } else {
+        errors.push(`${key}: invalid option "${raw}"`);
+        values[key] = def.value;
+      }
+    }
+  }
+  return { ok: errors.length === 0, values, clamped, errors };
+}
+
+export function fuzzParamSamples(schema, seed = 1, count = 12) {
+  const keys = Object.keys(schema || {});
+  const n = isFiniteNum(count) ? Math.max(0, Math.floor(Number(count))) : 12;
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const sample = {};
+    keys.forEach((key, kIdx) => {
+      const def = schema[key];
+      if (def.type === 'number') {
+        const lo = Number.isFinite(def.min) ? def.min : def.value - 10;
+        const hi = Number.isFinite(def.max) ? def.max : def.value + 10;
+        let v;
+        if (i === 0) v = lo;
+        else if (i === 1) v = hi;
+        else v = lerp(lo, hi, rand(i * 31 + kIdx + 1, seed));
+        if (def.step > 0) v = lo + Math.round((v - lo) / def.step) * def.step;
+        sample[key] = Math.min(hi, Math.max(lo, +v.toFixed(8)));
+      } else if (def.type === 'boolean') {
+        sample[key] = i === 0 ? false : (i === 1 ? true : rand(i * 19 + kIdx, seed) >= 0.5);
+      } else {
+        const opts = def.options?.length ? def.options : [def.value];
+        sample[key] = i < opts.length
+          ? opts[i]
+          : opts[Math.floor(rand(i * 17 + kIdx, seed) * opts.length) % opts.length];
+      }
+    });
+    out.push(sample);
+  }
+  return out;
+}
+
 
 

@@ -7,7 +7,7 @@ export const SUBJECT = {
   name: 'Atlas of Physics',
   chapters: ['kinematics', 'newton', 'circular', 'energy', 'momentum', 'oscillations', 'rotation', 'fluids',
     'electrostatics', 'gauss', 'potential', 'capacitors', 'circuits', 'magnetism', 'induction'],
-  figures: ['optics-bench', 'dc-motor', 'sensor-bench'],
+  figures: ['optics-bench', 'dc-motor', 'sensor-bench', 'contact-sandbox'],
   // extra links in each chapter's top bar, relative to the chapter's directory
   links: [{ label: 'Equations', href: '../equations/', cls: 'eqlink' }],
   source: 'https://github.com/nathanliow/atlas-of-physics',
@@ -21,6 +21,8 @@ export const SUBJECT = {
       alt: 'A watercolor-and-graphite DC motor with sliding N/S stator magnets, equal-flux magnetic field lines, copper coil current cones, and a split-ring commutator' },
     'sensor-bench': { section: 'Waves & Instrumentation · Sketchbook Explorer', title: 'The hot-air echo illusion', sub: 'why an ultrasonic rangefinder under-reads distance when the air warms up', grammar: 'explorer', at: 2.2,
       alt: 'An ultrasonic transducer, ink-outlined acoustic pulse ring, draggable reflector paddle, air-column flame, and live 3D OLED timing display' },
+    'contact-sandbox': { section: 'Mechanics · Rigid-Body Contact Explorer', title: 'Contact & Impulse Sandbox', sub: 'how normal impulses, Coulomb friction, and restitution reshape multi-body collisions', grammar: 'explorer', at: 0.90,
+      alt: 'A tilted ramp with sliding blocks, rolling sphere, and live normal and friction contact-force arrows' },
   },
   contents: false,   // physics/index.html is made by hand: its sections follow the AP courses
 };

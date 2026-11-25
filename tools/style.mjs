@@ -21,6 +21,12 @@ export const DEFAULT_PURE_LEAVES = Object.freeze([
   'engine/iso_kit.js',
   'engine/draft_kit.js',
   'engine/prose.js',
+  'engine/framing.js',
+  'engine/sfx.js',
+  'engine/layout.js',
+  'engine/bbmodel.js',
+  'engine/story.js',
+  'engine/room.js',
 ]);
 
 const STATIC_SPEC_RE = /^\s*(?:import|export)\s+(?:[^'"]*?\sfrom\s+)?['"]([^'"]+)['"]/gm;
@@ -263,6 +269,12 @@ if (!bDraftKit.matched || bDraftKit.slug !== 'draft_kit') {
 const bPlotter = boot('plotter-draft');
 if (!bPlotter.matched || bPlotter.slug !== 'plotter-draft') {
   fail.push('boot("plotter-draft") self-check failed to load plotter-draft voice');
+}
+for (const slug of ['story', 'layout', 'bbmodel', 'room']) {
+  const res = boot(slug);
+  if (!res.matched || res.slug !== slug || res.exitCode !== 0) {
+    fail.push(`boot("${slug}") self-check failed`);
+  }
 }
 const bAbstain = boot('create a lesson tracker doc for the course');
 if (bAbstain.matched || bAbstain.exitCode !== 0 || !Array.isArray(bAbstain.candidates) || !bAbstain.candidates.length) {

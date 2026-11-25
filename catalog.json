@@ -1,6 +1,6 @@
 {
   "schema": "atlas.catalog.v1",
-  "total": 60,
+  "total": 61,
   "subjects": [
     {
       "id": "biology",
@@ -30,7 +30,7 @@
     {
       "id": "physics",
       "name": "Atlas of Physics",
-      "count": 18
+      "count": 19
     },
     {
       "id": "statistics",
@@ -677,6 +677,18 @@
       "path": "examples/physics/sensor-bench",
       "url": "examples/physics/sensor-bench/",
       "presentUrl": "examples/physics/sensor-bench/?present",
+      "hasModel": true,
+      "hasChecks": true
+    },
+    {
+      "subject": "physics",
+      "id": "contact-sandbox",
+      "grammar": "explorer",
+      "title": "Contact & Impulse Sandbox",
+      "sub": "how normal impulses, Coulomb friction, and restitution reshape multi-body collisions",
+      "path": "examples/physics/contact-sandbox",
+      "url": "examples/physics/contact-sandbox/",
+      "presentUrl": "examples/physics/contact-sandbox/?present",
       "hasModel": true,
       "hasChecks": true
     },

@@ -12,8 +12,9 @@ import {
   planArea, planBounds, planPose, logFovLerp, glide,
 } from './motion.js';
 import { rng } from './rng.js';
+import { parseBbmodel, sampleBbmodelPose } from './bbmodel.js';
 
-export { planArea, planBounds, planPose, logFovLerp, glide };
+export { planArea, planBounds, planPose, logFovLerp, glide, parseBbmodel, sampleBbmodelPose };
 
 const R4 = v => Math.round(v * 1e4) / 1e4;
 const DEG = Math.PI / 180;
@@ -1976,5 +1977,129 @@ export function extrudeContours(parent, spec = {}, {
   }
 
   return { root, surfaceGroup, surfaceMesh, constraintMesh, sheet: sheetObj, setElevation };
+}
+
+// ---------------------------------------------------------------------------
+// Blockbench (.bbmodel) Articulated Low-Poly Prop Builder
+// ---------------------------------------------------------------------------
+const BB_DEFAULT_PALS = ['paper', 'base', 'ochre', 'blue', 'green', 'red', 'dark', 'ink'];
+
+export function buildBbmodelGroup(parsedOrJson, {
+  scale = 1 / 16,
+  toneMap = {},
+  palMap = {},
+  explodeScale = 0.55,
+  idStep = 0.01,
+  materialMode = 'paper',
+  bevel = 0.008,
+} = {}) {
+  const parsed = parsedOrJson?.elements && parsedOrJson?.rootNodes
+    ? parsedOrJson
+    : parseBbmodel(parsedOrJson, { scale });
+
+  const root = new THREE.Group();
+  root.name = parsed.name || 'bbmodel';
+  const boneGroups = new Map();
+  const stdMats = new Map();
+  const c0 = [
+    0.5 * (parsed.bounds.min[0] + parsed.bounds.max[0]),
+    0.5 * (parsed.bounds.min[1] + parsed.bounds.max[1]),
+    0.5 * (parsed.bounds.min[2] + parsed.bounds.max[2]),
+  ];
+  let idx = 0;
+
+  const visit = (node, parentGroup, parentOrigin) => {
+    if (!node) return;
+    if (node.kind === 'element') {
+      const el = node.element;
+      if (!el || !el.visibility) return;
+      const geo = bevel > 0 ? box(el.size[0], el.size[1], el.size[2], bevel) : new THREE.BoxGeometry(el.size[0], el.size[1], el.size[2]);
+      const piv = Array.isArray(el.origin) ? el.origin : el.center;
+      const ox = el.center[0] - piv[0], oy = el.center[1] - piv[1], oz = el.center[2] - piv[2];
+      if (Math.abs(ox) > 1e-6 || Math.abs(oy) > 1e-6 || Math.abs(oz) > 1e-6) {
+        geo.translate(ox, oy, oz);
+      }
+      const palIdx = ((el.colorIndex % BB_DEFAULT_PALS.length) + BB_DEFAULT_PALS.length) % BB_DEFAULT_PALS.length;
+      const pal = palMap[el.name] || palMap[el.id] || BB_DEFAULT_PALS[palIdx] || 'paper';
+      const tone = toneMap[el.name] || toneMap[el.id] || 'mid';
+      const dx = el.center[0] - c0[0], dy = el.center[1] - c0[1], dz = el.center[2] - c0[2];
+      const len = Math.hypot(dx, dy, dz) || 1;
+      const ex = [(dx / len) * explodeScale, (dy / len) * explodeScale, (dz / len) * explodeScale];
+      const pos = [piv[0] - parentOrigin[0], piv[1] - parentOrigin[1], piv[2] - parentOrigin[2]];
+
+      if (materialMode === 'standard') {
+        let mat = stdMats.get(pal);
+        if (!mat) {
+          const palTrio = PALETTE[pal] || PALETTE.paper;
+          mat = new THREE.MeshStandardMaterial({ color: palTrio[1], roughness: 0.72, metalness: 0.05 });
+          stdMats.set(pal, mat);
+        }
+        const m = new THREE.Mesh(geo, mat);
+        m.position.set(...pos);
+        m.rotation.order = 'ZYX';
+        if (el.rotation.some(v => Math.abs(v) > 1e-6)) m.rotation.set(el.rotation[0], el.rotation[1], el.rotation[2], 'ZYX');
+        m.userData = { part: el.name, bbElementId: el.id, home: m.position.clone(), ex: V(...ex) };
+        parentGroup.add(m);
+      } else {
+        const idOff = ((idx % 11) - 5) * idStep;
+        idx++;
+        const mesh = part(parentGroup, geo, { pal, tone, pos, name: el.name, ex, idOff });
+        mesh.rotation.order = 'ZYX';
+        if (el.rotation.some(v => Math.abs(v) > 1e-6)) mesh.rotation.set(el.rotation[0], el.rotation[1], el.rotation[2], 'ZYX');
+        mesh.userData.bbElementId = el.id;
+      }
+      return;
+    }
+
+    if (node.kind === 'bone') {
+      if (node.visibility === false) return;
+      const g = new THREE.Group();
+      g.name = node.name;
+      const relPos = [
+        node.origin[0] - parentOrigin[0],
+        node.origin[1] - parentOrigin[1],
+        node.origin[2] - parentOrigin[2],
+      ];
+      g.position.set(...relPos);
+      g.rotation.order = 'ZYX';
+      g.rotation.set(node.rotation[0], node.rotation[1], node.rotation[2], 'ZYX');
+      g.userData = {
+        bbBoneId: node.id,
+        bbBoneName: node.name,
+        restPos: [...relPos],
+        restRot: [...node.rotation],
+      };
+      parentGroup.add(g);
+      boneGroups.set(node.id, g);
+      boneGroups.set(node.name, g);
+      for (const ch of node.children || []) visit(ch, g, node.origin);
+    }
+  };
+
+  for (const node of parsed.rootNodes || []) visit(node, root, [0, 0, 0]);
+  root.userData.bbmodel = parsed;
+  root.userData.boneGroups = boneGroups;
+  return { root, parsed, boneGroups };
+}
+
+export function applyBbmodelPose(rootOrBuilt, pose = {}) {
+  const root = rootOrBuilt?.root || rootOrBuilt;
+  const boneGroups = root?.userData?.boneGroups || rootOrBuilt?.boneGroups;
+  if (!boneGroups) return;
+  for (const g of new Set(boneGroups.values())) {
+    const restPos = g.userData?.restPos || [0, 0, 0];
+    const restRot = g.userData?.restRot || [0, 0, 0];
+    const p = pose[g.userData.bbBoneId] || pose[g.userData.bbBoneName];
+    g.rotation.order = 'ZYX';
+    if (p) {
+      g.position.set(restPos[0] + (p.pos?.[0] || 0), restPos[1] + (p.pos?.[1] || 0), restPos[2] + (p.pos?.[2] || 0));
+      g.rotation.set(restRot[0] + (p.rot?.[0] || 0), restRot[1] + (p.rot?.[1] || 0), restRot[2] + (p.rot?.[2] || 0), 'ZYX');
+      if (p.scale) g.scale.set(p.scale[0] ?? 1, p.scale[1] ?? 1, p.scale[2] ?? 1);
+    } else {
+      g.position.set(...restPos);
+      g.rotation.set(restRot[0], restRot[1], restRot[2], 'ZYX');
+      g.scale.set(1, 1, 1);
+    }
+  }
 }
 

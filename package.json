@@ -1,7 +1,7 @@
 {
   "name": "@saxster/atlas",
   "version": "0.1.0",
-  "description": "Paper-and-ink 3D teaching figures for any subject: a checked model, three ways to work it (book, machine, explorer), stills, video and textbook embeds",
+  "description": "Paper-and-ink 3D teaching figures for any subject: checked models, eight grammars (book, machine, explorer, sandbox, teardown, blueprint, workbench, story), stills, video and textbook embeds",
   "license": "MIT",
   "type": "module",
   "private": true,
@@ -29,7 +29,7 @@
   ],
   "scripts": {
     "check": "node tools/check.mjs",
-    "test:browser": "node tools/allpages.mjs && node tools/controls.mjs && node tools/machinetest.mjs && node tools/explorertest.mjs && node tools/sandboxtest.mjs && node tools/adaptertest.mjs && node tools/inkuitest.mjs && node tools/clip.mjs --selftest && node tools/magicpatternstest.mjs && node tools/uicrafttest.mjs && node tools/workbenchtest.mjs",
+    "test:browser": "node tools/allpages.mjs && node tools/controls.mjs && node tools/machinetest.mjs && node tools/explorertest.mjs && node tools/sandboxtest.mjs && node tools/adaptertest.mjs && node tools/inkuitest.mjs && node tools/clip.mjs --selftest && node tools/magicpatternstest.mjs && node tools/uicrafttest.mjs && node tools/workbenchtest.mjs && node tools/gamedevtest.mjs",
     "site": "node tools/build-voices.mjs && node tools/site.mjs && node examples/concepts/build.mjs && node tools/bundle-ink-demo.mjs"
   },
   "dependencies": {

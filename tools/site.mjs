@@ -77,6 +77,15 @@ export const GRAMMAR_SPECS = Object.freeze([
     useFor: 'Multi-lesson structured courses with diffs, code traces, and mastery checklists.',
     notFor: 'Long-form scrolling essays or textbook inline figure embeds.',
   },
+  {
+    id: 'story',
+    verb: 'Branch',
+    module: 'engine/story-runner.js',
+    templateDir: 'examples/minimal/story',
+    summary: 'Branching Socratic case studies & diagnostics driven by Ink-subset scripts (`parseInk`, `createStory`, `auditStoryGraph`) whose `# cam:`, `# set:`, `# lit:`, `# sfx:`, and `# check:` tags control the 3D stage and `moments.js` mastery.',
+    useFor: 'Misconception triage, incident debugging, clinical diagnosis, and interactive choice-driven tours.',
+    notFor: 'Free-form 3D placement sandboxes or continuous slider-only experiments.',
+  },
 ]);
 
 const CHECK = process.argv.includes('--check');
@@ -497,11 +506,11 @@ ${grammarLines.join('\n')}
 - \`@saxster/atlas/prose.js\`: Bret Victor \`scrub\`, \`val\`, \`term\`, \`byrne\`, \`aside\`, \`paramChip\`, \`codeBlock\`, \`foilCard\`, \`diffList\`, \`frameInspector\`, and \`anatomyOverlay\`.
 - \`@saxster/atlas/theme.js\` & \`motion.js\`: perceptual \`tonalScale\`, WCAG-clamped \`deriveAccentTokens\`, \`resolveCssColor\`, \`observeThemeChanges\`, optional \`tintNeutrals\`, \`TYPOGRAPHY_PRESETS\`, \`controlRadius\`, \`mountThemeStudio\`, \`applyVoice\`, \`mountVoiceBar\`, \`31\` \`eases\`, \`stepSpring\`, \`areaSquash\`, \`leadFollowAxes\`, \`sizeWeightedPull\`, \`rubberband\`, \`projectMomentum\`, \`createMotionGovernor\`, and decoupled \`MOTION_FEELS\`.
 - \`@saxster/atlas/voices.js\`, \`review.js\`, \`present.js\`, \`takes.js\`: single-source \`VOICES\` manifest, spatial \`mountStageOverlay\` & critique pins (+ optical Loupe), \`?present\` 16:9 lecture mode, and synchronized \`mountTakesBoard\`.
-- \`@saxster/atlas/solvers.js\`, \`kinematics.js\`, \`sound.js\`, \`moments.js\`: pure domain-agnostic solvers (\`solveNetwork\`, \`quantileSeeds\`, \`traceAxisymmetricRays\`, \`perceptualGlow\`, \`computeRefractionField\`), kinematics, opt-in WebAudio, and lesson moments.
+- \`@saxster/atlas/solvers.js\`, \`kinematics.js\`, \`sfx.js\`, \`sound.js\`, \`layout.js\`, \`bbmodel.js\`, \`story.js\`, \`room.js\`, \`moments.js\`: pure domain-agnostic solvers (\`solveNetwork\`, \`quantileSeeds\`, \`traceAxisymmetricRays\`, \`perceptualGlow\`, \`computeRefractionField\`, 2D rigid-body \`createWorld2D\`/\`simulateWorld2D\`), kinematics, unified \`jsfxr\` PCM synth + Howler-hardened spatial WebAudio, LDtk/grid \`layout.js\` compilers, \`.bbmodel\` low-poly props, Ink branching stories, \`BroadcastChannel\` classroom sync, and lesson moments.
 
 ## CLI & MCP Tooling
 
-- \`npx atlas mcp\`: local stdio MCP server exposing \`atlas_boot\`, \`atlas_voices\`, \`atlas_list_examples\`, \`atlas_search_concepts\`, \`atlas_check\`, \`atlas_gate\`, \`atlas_svg_lint\`, \`atlas_critic\`, \`atlas_stills\`, \`atlas_corpus_stats\`, \`atlas_ui_lint\`, and \`atlas://catalog.json\`.
+- \`npx atlas mcp\`: local stdio MCP server exposing \`atlas_boot\`, \`atlas_voices\`, \`atlas_list_examples\`, \`atlas_search_concepts\`, \`atlas_check\`, \`atlas_gate\`, \`atlas_svg_lint\`, \`atlas_critic\`, \`atlas_stills\`, \`atlas_corpus_stats\`, \`atlas_ui_lint\`, \`atlas_new\`, \`atlas_run_inspect\`, \`atlas_auto_frame\`, and \`atlas://catalog.json\`.
 - \`npx atlas gridlines\`, \`npx atlas ui-lint\`, \`npx atlas perf\`, \`npx atlas gate --finish\`, \`npx atlas boot --deal\`: optical alignment probes, static UI/anti-slop linting, median-of-3 perf budgets, bounded finish gates, and least-recently-used voice dealing.
 - \`npx atlas takes <figure>\` & \`npx atlas slides <figure> --pdf deck.pdf\`: synchronized 3-take exploration boards and 16:9 presentation slide PDFs.
 - URL modes on any figure: \`?voice=<id>\`, \`?present\`, \`?inspect\`, \`?reviewData=<base64url>\`, \`?embed\`, \`?calm\`, \`?render\`.

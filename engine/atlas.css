@@ -174,7 +174,7 @@ html[data-quirk="wild"] .chip::after {
 @keyframes atlasInkLive { 35% { transform: translateY(-5px); } }
 
 /* Charcoal contrast anchor card (.chip-ink, .plate-ink, .ink-card.dark) */
-.chip.chip-ink, .plate.plate-ink, .ink-card.dark {
+html[data-quirk] .chip.chip-ink, .chip.chip-ink, .plate.plate-ink, .ink-card.dark {
   --ink-face: #25221e; --ink-side: #141210;
   background: #25221e; color: #f6f1e4;
 }
@@ -636,7 +636,7 @@ html.render .atlas-ov-root { display: none !important; }
   border: 1px solid var(--faint, #d4d4d6); font: 400 11px/1.4 var(--mono);
   overflow-x: auto; white-space: pre-wrap; color: var(--strong, #18181a);
 }
-.atlas-ov-in, .atlas-ov-selects select, .atlas-ov-acts select {
+.atlas-ov-in, .atlas-ov-selects select, .atlas-ov-acts select, .atlas-ov-schema select {
   border: 1px solid var(--faint, #d4d4d6); border-radius: 7px; padding: 5px 8px;
   font: 400 12px/1.2 var(--sans); background: var(--page, #f2efe7); color: var(--strong, #18181a);
 }
@@ -657,6 +657,18 @@ html.render .atlas-ov-root { display: none !important; }
 .atlas-ov-badge { padding: 2px 6px; border-radius: 999px; background: var(--accent-soft, #fce4df); color: var(--accent-ink, #b5381f); }
 .atlas-ov-empty { margin: 0; font: 400 11.5px/1.4 var(--sans); color: var(--muted, #68686d); }
 .atlas-ov-chk { display: inline-flex; align-items: center; gap: 4px; font: 500 10.5px/1 var(--mono); cursor: pointer; }
+.atlas-ov-tree { border: 1px solid var(--faint, #d4d4d6); border-radius: 8px; padding: 5px 8px; background: var(--page, #f2efe7); font: 500 11px/1.3 var(--mono); }
+.atlas-ov-tree summary { cursor: pointer; user-select: none; }
+.atlas-ov-tree-list { display: grid; gap: 3px; margin-top: 6px; max-height: 120px; overflow-y: auto; }
+.atlas-ov-tree-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; border: 1px solid transparent; background: transparent; color: var(--strong, #18181a); font: 500 10.5px/1.2 var(--mono); padding: 3px 6px; border-radius: 5px; cursor: pointer; text-align: left; }
+.atlas-ov-tree-item span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (hover: hover) and (pointer: fine) { .atlas-ov-tree-item:hover:not(.is-lit) { background: var(--surface-hover, #efefe9); } }
+.atlas-ov-tree-item.is-lit { border-color: var(--accent, #d95638); background: var(--accent-soft, #fce4df); }
+.atlas-ov-schema { display: grid; gap: 4px; font: 500 11px/1 var(--mono); padding: 4px 0; border-top: 1px solid var(--faint, #d4d4d6); }
+.atlas-ov-schema label { display: grid; grid-template-columns: 76px 1fr 48px; align-items: center; gap: 6px; }
+.atlas-ov-schema label.atlas-ov-enum { grid-template-columns: 76px 1fr; }
+.atlas-ov-schema label.atlas-ov-chk { display: inline-flex; }
+.atlas-ov-schema output { text-align: right; font-variant-numeric: tabular-nums; }
 
 /* 11. Live Interactive 16:9 Lecture Mode (present.js) */
 .prs-shell { position: fixed; inset: 0; pointer-events: none; z-index: 30; }

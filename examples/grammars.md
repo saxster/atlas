@@ -11,6 +11,7 @@
 | Disassemble | `teardown` | `examples/minimal/teardown` | Exploded hardware anatomy, part inspection, and spatial BOM walkthroughs. | Abstract algebraic or equation-only proofs. |
 | Draft | `blueprint` | `examples/minimal/blueprint` | 2D-to-3D architectural plans, cross-sections, and pochè cutaways. | Particle clouds or stochastic statistical distributions. |
 | Study | `workbench` | `engine/workbench.js` | Multi-lesson structured courses with diffs, code traces, and mastery checklists. | Long-form scrolling essays or textbook inline figure embeds. |
+| Branch | `story` | `engine/story-runner.js` | Misconception triage, incident debugging, clinical diagnosis, and interactive choice-driven tours. | Free-form 3D placement sandboxes or continuous slider-only experiments. |
 
 ## Read · `book` (`engine/book.js`)
 
@@ -290,4 +291,46 @@ export const STEPS_META = [
     label: 'Double it again',
     shortLabel: 'Double (n=8)',
     title: 'Double again to 8 items',
+```
+
+## Branch · `story` (`engine/story-runner.js`)
+
+Branching Socratic case studies & diagnostics driven by Ink-subset scripts (`parseInk`, `createStory`, `auditStoryGraph`) whose `# cam:`, `# set:`, `# lit:`, `# sfx:`, and `# check:` tags control the 3D stage and `moments.js` mastery.
+
+**Use it for:** Misconception triage, incident debugging, clinical diagnosis, and interactive choice-driven tours.
+
+**Not for:** Free-form 3D placement sandboxes or continuous slider-only experiments.
+
+```bash
+npx atlas new <subject>/<id> --grammar story
+npx atlas boot story
+```
+
+### Minimal `model.js` (`examples/minimal/story/model.js`)
+
+```js
+// Pure RC charging model + @export-style paramSchema for the minimal `story` grammar.
+// Zero DOM, zero Three.js.
+import { defineParamSchema, validateParams } from '@saxster/atlas/motion.js';
+
+export const PARAM_SCHEMA = defineParamSchema({
+  V: { value: 6, min: 1, max: 12, step: 0.5, unit: ' V', label: 'Source V', group: 'Circuit' },
+  R: { value: 2, min: 0.5, max: 10, step: 0.5, unit: ' kΩ', label: 'Resistor R', group: 'Circuit' },
+  C: { value: 2, min: 0.5, max: 10, step: 0.5, unit: ' mF', label: 'Capacitor C', group: 'Circuit' },
+});
+
+export function tauSeconds(params = {}) {
+  const v = validateParams(PARAM_SCHEMA, params).values;
+  return v.R * v.C; // kOhm * mF = seconds
+}
+
+export function rcStateAt(t = 0, params = {}) {
+  const v = validateParams(PARAM_SCHEMA, params).values;
+  const tau = tauSeconds(v);
+  const time = Math.max(0, Number(t) || 0);
+  const frac = 1 - Math.exp(-time / tau);
+  const vc = v.V * frac;
+  const currentMa = ((v.V - vc) / v.R);
+  return { ...v, t: time, tau, vc, currentMa, chargePct: frac * 100 };
+}
 ```

@@ -1001,12 +1001,20 @@ export function mountAtlas(stage, params, api, rawChapter, defaults = {}) {
     applyMoment: typeof chapter.applyMoment === 'function'
       ? (id, opts = {}) => chapter.applyMoment(id, opts, { page, params: chapter.params, setPage })
       : null,
+    // Optional Nakama/Kym host persistence & multiplayer presence boundary
+    storage: api?.storage ? {
+      saveOutcome: data => api.storage.saveOutcome?.(chapter.id || chapter.moments?.lessonId || opts.lesson || chapter.title || 'atlas', data),
+      loadOutcome: () => api.storage.loadOutcome?.(chapter.id || chapter.moments?.lessonId || opts.lesson || chapter.title || 'atlas') ?? null,
+    } : null,
+    room: api?.room || null,
   };
   if (typeof window !== 'undefined') window.__lesson = lessonHandle;
 
   draw(0, false);
   return {
     setPage,
+    storage: lessonHandle.storage,
+    room: lessonHandle.room,
     setMedium(m) {
       if (S?.setMedium) {
         S.setMedium(m);

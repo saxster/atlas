@@ -4,6 +4,8 @@
 
 import { measureGridlines, clearGridlines } from './gridlines-probe.js';
 import { mountOpticalLoupe } from './diegetic.js';
+import { listVoices, MEDIUMS, QUIRKS } from './voices.js';
+import { autoFrameCamera } from './framing.js';
 
 export const PIN_SOURCES = Object.freeze(['human', 'labels', 'scene', 'clip', 'visual-learner', 'gridlines']);
 export const PIN_SEVERITIES = Object.freeze(['info', 'warn', 'error']);
@@ -134,6 +136,9 @@ export function mountStageOverlay(getStage, hostEl, {
   initialMode = 'inspect',
   initialPins = [],
   reviewUrl = null,
+  paramSchema = null,
+  getParams = null,
+  onParamChange = null,
 } = {}) {
   if (!hostEl || typeof document === 'undefined') return null;
 
@@ -142,11 +147,16 @@ export function mountStageOverlay(getStage, hostEl, {
   let activePinId = pins[0]?.id || null;
   let showAllPages = false;
   let lastInspect = null;
+  let draftNote = '';
+  let treeOpen = false;
+  let destroyed = false;
+  let statusTimer = 0;
+  let patchTimer = 0;
   let guidesOn = false;
   let guidesReport = null;
   let loupeOn = false;
   let loupeCtl = null;
-  const tune = { dAz: 0, dEl: 0, dDist: 0, fov: '' };
+  const tune = { dAz: 0, dEl: 0, dDist: 0, dist: null, fov: '', target: null };
 
   const root = document.createElement('div');
   root.className = 'atlas-ov-root';
@@ -179,9 +189,10 @@ export function mountStageOverlay(getStage, hostEl, {
   const statusEl = bar.querySelector('[data-ov-status]');
   const countEl = bar.querySelector('[data-ov-count]');
   const setStatus = msg => {
-    if (!statusEl) return;
+    if (destroyed || !statusEl) return;
     statusEl.textContent = msg;
-    if (msg) setTimeout(() => { if (statusEl.textContent === msg) statusEl.textContent = ''; }, 2400);
+    if (statusTimer) clearTimeout(statusTimer);
+    if (msg) statusTimer = setTimeout(() => { if (!destroyed && statusEl.textContent === msg) statusEl.textContent = ''; }, 2400);
   };
 
   const copyText = async (txt, msg) => {
@@ -235,6 +246,9 @@ export function mountStageOverlay(getStage, hostEl, {
   }
 
   function renderPanel() {
+    if (destroyed) return;
+    const prevTree = panel.querySelector('.atlas-ov-tree');
+    if (prevTree) treeOpen = Boolean(prevTree.open);
     if (mode === 'interact') {
       panel.hidden = true;
       return;
@@ -242,6 +256,7 @@ export function mountStageOverlay(getStage, hostEl, {
     panel.hidden = false;
     const S = getStage?.();
     if (mode === 'inspect') {
+      const sg = S?.inspectSceneGraph?.() || null;
       const info = lastInspect || {
         figure: figureId || location.pathname,
         page: getPage(),
@@ -252,12 +267,22 @@ export function mountStageOverlay(getStage, hostEl, {
         quirk: S?.quirk || null,
       };
       const pkt = formatInspectPacket(info);
+      const treeHtml = sg?.assemblies?.length ? [
+        `<details class="atlas-ov-tree"${treeOpen ? ' open' : ''}>`,
+        `  <summary>Scene Tree (${sg.assemblies.length} · ${sg.drawCalls} draws · ${sg.triangles} tris)</summary>`,
+        `  <div class="atlas-ov-tree-list">`,
+        ...sg.assemblies.map(a => `<button type="button" class="atlas-ov-tree-item${a.lit ? ' is-lit' : ''}" data-ov-asm="${esc(a.key)}"><span>${esc(a.key)}</span><span>${a.visible ? `${a.triCount} tris` : 'hidden'}</span></button>`),
+        `  </div>`,
+        `</details>`,
+      ].join('') : '';
       panel.innerHTML = [
         `<div class="atlas-ov-phead"><strong>Inspect</strong><span>${esc(info.asm || info.dataPart || 'Click a 3D part or [data-part]')}</span></div>`,
         `<pre class="atlas-ov-pre">${esc(formatCameraPatch(info.camera, { page: info.page }) || `p.${info.page} · t=${Number(info.t || 0).toFixed(2)}s`)}</pre>`,
-        `<input type="text" class="atlas-ov-in" data-ov-note placeholder="Add agent note…" value="${esc(info.note || '')}" aria-label="Agent citation note">`,
+        treeHtml,
+        `<input type="text" class="atlas-ov-in" data-ov-note placeholder="Add agent note…" value="${esc(info.note ?? draftNote)}" aria-label="Agent citation note">`,
         `<div class="atlas-ov-acts">`,
         `  <button type="button" data-ov-act="copy-inspect">Copy agent citation</button>`,
+        `  <button type="button" data-ov-act="auto-frame">Auto-Fit</button>`,
         `  <button type="button" data-ov-act="pin-from-inspect">Drop pin here</button>`,
         `  <button type="button" data-ov-act="toggle-guides" aria-pressed="${guidesOn}">Guides${guidesOn && guidesReport ? ` (${guidesReport.issueCount})` : ''}</button>`,
         `  <button type="button" data-ov-act="toggle-loupe" aria-pressed="${loupeOn}">Loupe</button>`,
@@ -272,22 +297,44 @@ export function mountStageOverlay(getStage, hostEl, {
       const curVoice = S?.voice || document.documentElement?.dataset?.voice || 'bugged-sketchbook';
       const curMed = S?.medium || 'pencil-wash';
       const curQuirk = S?.quirk || 'slightly-quirky';
+      const curParams = getParams?.() || {};
+      const schemaEntries = paramSchema ? Object.entries(paramSchema) : [];
+      const schemaHtml = schemaEntries.length ? [
+        `<div class="atlas-ov-schema">`,
+        ...schemaEntries.map(([k, def]) => {
+          const val = curParams[k] ?? def.value;
+          if (def.type === 'boolean') {
+            return `<label class="atlas-ov-chk"><input type="checkbox" data-tune-param="${esc(k)}"${val ? ' checked' : ''}> ${esc(def.label || k)}</label>`;
+          }
+          if (def.type === 'enum' && Array.isArray(def.options)) {
+            return `<label class="atlas-ov-enum">${esc(def.label || k)} <select data-tune-param="${esc(k)}">${def.options.map(o => `<option value="${esc(o)}"${String(o) === String(val) ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
+          }
+          const numVal = Number.isFinite(Number(val)) ? Number(val) : 0;
+          const min = Number.isFinite(def.min) ? def.min : numVal - 10;
+          const max = Number.isFinite(def.max) ? def.max : numVal + 10;
+          const step = def.step > 0 ? def.step : ((max - min) / 100 || 0.01);
+          return `<label>${esc(def.label || k)} <input type="range" min="${min}" max="${max}" step="${step}" value="${esc(numVal)}" data-tune-param="${esc(k)}"><output>${esc(numVal)}${esc(def.unit || '')}</output></label>`;
+        }),
+        `</div>`,
+      ].join('') : '';
       panel.innerHTML = [
-        `<div class="atlas-ov-phead"><strong>Tune Camera &amp; Voice</strong><span>model.js read-only</span></div>`,
+        `<div class="atlas-ov-phead"><strong>Tune Camera &amp; Voice</strong><span>${schemaEntries.length ? `${schemaEntries.length} schema params` : 'model.js read-only'}</span></div>`,
         `<div class="atlas-ov-sliders">`,
         `  <label>dAz <input type="range" min="-180" max="180" step="1" value="${tune.dAz}" data-tune="dAz"><output>${tune.dAz}°</output></label>`,
         `  <label>dEl <input type="range" min="-45" max="45" step="1" value="${tune.dEl}" data-tune="dEl"><output>${tune.dEl}°</output></label>`,
         `  <label>dDist <input type="range" min="-8" max="14" step="0.2" value="${tune.dDist}" data-tune="dDist"><output>${tune.dDist}</output></label>`,
         `  <label>FOV <input type="range" min="3" max="75" step="1" value="${tune.fov === '' ? Math.round(pose.fov || 18) : tune.fov}" data-tune="fov"><output>${tune.fov === '' ? Math.round(pose.fov || 18) : tune.fov}°</output></label>`,
         `</div>`,
+        schemaHtml,
         `<div class="atlas-ov-selects">`,
-        `  <label>Medium <select data-tune-style="medium">${['paper-ink', 'ciechanow', 'pencil-wash', 'moebius', 'risograph'].map(m => `<option value="${m}"${m === curMed ? ' selected' : ''}>${m}</option>`).join('')}</select></label>`,
-        `  <label>Quirk <select data-tune-style="quirk">${['bland', 'atelier', 'slightly-quirky', 'playful', 'wild'].map(q => `<option value="${q}"${q === curQuirk ? ' selected' : ''}>${q}</option>`).join('')}</select></label>`,
-        `  <label>Voice <select data-tune-style="voice">${['textbook-pure', 'ciechanowski-mechanism', 'byrne-visual-proof', 'plotter-draft', 'moebius-printmaking', 'redblob-reactive-prose', 'bugged-sketchbook', 'ncase-playable-toy', 'toybox-scale-joy', 'whacky-lab'].map(v => `<option value="${v}"${v === curVoice ? ' selected' : ''}>${v}</option>`).join('')}</select></label>`,
+        `  <label>Medium <select data-tune-style="medium">${MEDIUMS.map(m => `<option value="${m}"${m === curMed ? ' selected' : ''}>${m}</option>`).join('')}</select></label>`,
+        `  <label>Quirk <select data-tune-style="quirk">${QUIRKS.map(q => `<option value="${q}"${q === curQuirk ? ' selected' : ''}>${q}</option>`).join('')}</select></label>`,
+        `  <label>Voice <select data-tune-style="voice">${listVoices().map(v => `<option value="${esc(v.id)}"${v.id === curVoice ? ' selected' : ''}>${esc(v.id)}</option>`).join('')}</select></label>`,
         `</div>`,
         `<pre class="atlas-ov-pre" data-tune-patch>${esc(formatCameraPatch(pose, { page: getPage() }))}</pre>`,
         `<div class="atlas-ov-acts">`,
         `  <button type="button" data-ov-act="copy-cam">Copy cam patch</button>`,
+        schemaEntries.length ? `  <button type="button" data-ov-act="copy-params">Copy params</button>` : '',
         `  <button type="button" data-ov-act="reset-tune">Reset orbit</button>`,
         `</div>`,
       ].join('');
@@ -406,17 +453,60 @@ export function mountStageOverlay(getStage, hostEl, {
   hostEl.addEventListener('click', onHostClick);
 
   const onPanelClick = e => {
+    const asmBtn = e.target.closest('[data-ov-asm]');
+    if (asmBtn) {
+      e.stopPropagation();
+      const key = asmBtn.dataset.ovAsm;
+      const S = getStage?.();
+      if (S) {
+        S.litOverride = S.litOverride === key ? null : key;
+        lastInspect = {
+          figure: figureId || location.pathname,
+          page: getPage(),
+          t: getClock(),
+          asm: S.litOverride,
+          dataPart: S.litOverride,
+          note: lastInspect?.note ?? draftNote,
+          camera: S.getCameraPose?.() || null,
+          voice: S.voice || null,
+          medium: S.medium || null,
+          quirk: S.quirk || null,
+        };
+        renderPanel();
+      }
+      return;
+    }
     const act = e.target.closest('[data-ov-act]')?.dataset.ovAct;
     if (!act) return;
     e.stopPropagation();
     const S = getStage?.();
     if (act === 'copy-inspect') {
-      const note = panel.querySelector('[data-ov-note]')?.value || '';
+      const note = panel.querySelector('[data-ov-note]')?.value ?? draftNote;
       const info = { ...(lastInspect || { figure: figureId, page: getPage(), t: getClock(), camera: S?.getCameraPose?.() }), note };
       const pkt = formatInspectPacket(info);
       copyText(pkt.markdown, 'Copied agent citation');
+    } else if (act === 'auto-frame') {
+      const sg = S?.inspectSceneGraph?.();
+      const boxes = (sg?.assemblies || []).filter(a => a.visible && a.worldBox).map(a => a.worldBox);
+      if (boxes.length) {
+        const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+        for (const b of boxes) for (let k = 0; k < 3; k++) { min[k] = Math.min(min[k], b.min[k]); max[k] = Math.max(max[k], b.max[k]); }
+        const cur = sg.camera || { az: 28, el: 22, fov: 18, aspect: 1.4, dist: 10 };
+        const rec = autoFrameCamera({ min, max }, { fov: cur.fov || 18, aspect: cur.aspect || 1.4, az: cur.az ?? 28, el: cur.el ?? 22 });
+        tune.dist = rec.dist;
+        tune.dDist = 0;
+        tune.target = rec.target;
+        S?.setCameraAdjust?.(tune);
+        lastInspect = { ...(lastInspect || { figure: figureId, page: getPage(), t: getClock() }), camera: rec };
+        renderPanel();
+        copyText(formatCameraPatch(rec, { page: getPage() }), `Auto-fit dist ${rec.dist}`);
+      } else {
+        setStatus('No 3D assemblies to fit');
+      }
+    } else if (act === 'copy-params') {
+      copyText(JSON.stringify(getParams?.() || {}, null, 2), 'Copied params JSON');
     } else if (act === 'pin-from-inspect') {
-      const note = panel.querySelector('[data-ov-note]')?.value || '';
+      const note = panel.querySelector('[data-ov-note]')?.value ?? draftNote;
       const info = lastInspect || { page: getPage(), t: getClock(), xPct: 50, yPct: 50 };
       const pin = createReviewPin({
         id: `pin-${Date.now().toString(36)}`,
@@ -440,7 +530,7 @@ export function mountStageOverlay(getStage, hostEl, {
       const pose = S?.getCameraPose?.();
       copyText(formatCameraPatch(pose, { page: getPage() }), 'Copied cam patch');
     } else if (act === 'reset-tune') {
-      tune.dAz = 0; tune.dEl = 0; tune.dDist = 0; tune.fov = '';
+      tune.dAz = 0; tune.dEl = 0; tune.dDist = 0; tune.dist = null; tune.fov = ''; tune.target = null;
       S?.resetOrbit?.();
       renderPanel();
     } else if (act === 'resolve-pin') {
@@ -487,16 +577,11 @@ export function mountStageOverlay(getStage, hostEl, {
 
   const onPanelInput = e => {
     const S = getStage?.();
-    if (e.target.matches('[data-ov-note]') && lastInspect) {
-      lastInspect.note = e.target.value;
+    if (e.target.matches('[data-ov-note]')) {
+      draftNote = e.target.value;
+      if (lastInspect) lastInspect.note = draftNote;
     } else if (e.target.matches('[data-pin-text]')) {
       pins = pins.map(p => (p.id === activePinId ? { ...p, text: e.target.value } : p));
-    } else if (e.target.matches('[data-pin-sev]')) {
-      pins = pins.map(p => (p.id === activePinId ? { ...p, severity: e.target.value } : p));
-      renderPins();
-    } else if (e.target.matches('[data-ov-allpages]')) {
-      showAllPages = Boolean(e.target.checked);
-      renderPins();
     } else if (e.target.matches('[data-tune]')) {
       const k = e.target.dataset.tune;
       tune[k] = Number(e.target.value);
@@ -505,17 +590,50 @@ export function mountStageOverlay(getStage, hostEl, {
       S?.setCameraAdjust?.(tune);
       const patchEl = panel.querySelector('[data-tune-patch]');
       if (patchEl && S?.getCameraPose) {
-        setTimeout(() => { patchEl.textContent = formatCameraPatch(S.getCameraPose(), { page: getPage() }); }, 32);
+        if (patchTimer) clearTimeout(patchTimer);
+        patchTimer = setTimeout(() => { if (!destroyed) patchEl.textContent = formatCameraPatch(S.getCameraPose(), { page: getPage() }); }, 32);
       }
+    } else if (e.target.matches('input[type="range"][data-tune-param]')) {
+      const k = e.target.dataset.tuneParam;
+      const def = paramSchema?.[k];
+      const val = Number(e.target.value);
+      const out = e.target.parentElement?.querySelector('output');
+      if (out) out.textContent = `${val}${def?.unit || ''}`;
+      onParamChange?.(k, val);
+    }
+  };
+  const onPanelChange = e => {
+    const S = getStage?.();
+    if (e.target.matches('[data-pin-sev]')) {
+      pins = pins.map(p => (p.id === activePinId ? { ...p, severity: e.target.value } : p));
+      renderPins();
+    } else if (e.target.matches('[data-ov-allpages]')) {
+      showAllPages = Boolean(e.target.checked);
+      renderPins();
     } else if (e.target.matches('[data-tune-style]')) {
       const k = e.target.dataset.tuneStyle;
       if (k === 'medium') S?.setMedium?.(e.target.value);
       else if (k === 'quirk') S?.setQuirk?.(e.target.value, { syncMedium: false });
-      else if (k === 'voice') S?.setVoice?.(e.target.value, { setSurfaces: true });
+      else if (k === 'voice') {
+        S?.setVoice?.(e.target.value, { setSurfaces: true });
+        const medSel = panel.querySelector('[data-tune-style="medium"]');
+        const qrkSel = panel.querySelector('[data-tune-style="quirk"]');
+        if (medSel && S?.medium) medSel.value = S.medium;
+        if (qrkSel && S?.quirk) qrkSel.value = S.quirk;
+      }
+    } else if (e.target.matches('[data-tune-param]') && e.target.type !== 'range') {
+      const k = e.target.dataset.tuneParam;
+      const def = paramSchema?.[k];
+      const val = e.target.type === 'checkbox'
+        ? Boolean(e.target.checked)
+        : (def?.type === 'enum' && Array.isArray(def.options)
+          ? (def.options.find(o => String(o) === e.target.value) ?? e.target.value)
+          : e.target.value);
+      onParamChange?.(k, val);
     }
   };
   panel.addEventListener('input', onPanelInput);
-  panel.addEventListener('change', onPanelInput);
+  panel.addEventListener('change', onPanelChange);
 
   const onKeyDown = e => {
     if (e.target?.closest?.('input, textarea, select, [contenteditable]')) return;
@@ -530,7 +648,7 @@ export function mountStageOverlay(getStage, hostEl, {
     fetch(reviewUrl)
       .then(r => (r.ok ? r.json() : null))
       .then(data => {
-        if (!data) return;
+        if (destroyed || !data) return;
         const raw = Array.isArray(data) ? data : (Array.isArray(data.pins) ? data.pins : []);
         if (raw.length) {
           pins = [...pins, ...raw.map(createReviewPin)];
@@ -555,6 +673,9 @@ export function mountStageOverlay(getStage, hostEl, {
     syncStage() { syncStageHook(); renderPins(); },
     refreshPins() { renderPins(); if (mode === 'pins') renderPanel(); },
     destroy() {
+      destroyed = true;
+      if (statusTimer) clearTimeout(statusTimer);
+      if (patchTimer) clearTimeout(patchTimer);
       clearGridlines();
       loupeCtl?.destroy();
       loupeCtl = null;
@@ -563,7 +684,7 @@ export function mountStageOverlay(getStage, hostEl, {
       hostEl.removeEventListener('click', onHostClick);
       panel.removeEventListener('click', onPanelClick);
       panel.removeEventListener('input', onPanelInput);
-      panel.removeEventListener('change', onPanelInput);
+      panel.removeEventListener('change', onPanelChange);
       window.removeEventListener('keydown', onKeyDown);
       const S = getStage?.();
       if (S) {

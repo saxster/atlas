@@ -1,6 +1,6 @@
 # @saxster/atlas
 
-> Paper-and-ink 3D and 2D interactive teaching figures for any subject: a pure checked `model.js`, independent verification in `checks.mjs`, 7 pedagogical grammars, 12 creator voices, stateless `?render` video/still tours, and textbook embeds. Zero runtime dependencies beyond `three`.
+> Paper-and-ink 3D and 2D interactive teaching figures for any subject: a pure checked `model.js`, independent verification in `checks.mjs`, 8 pedagogical grammars, 12 creator voices, stateless `?render` video/still tours, and textbook embeds. Zero runtime dependencies beyond `three`.
 
 ## Quickstart
 
@@ -11,7 +11,7 @@ npx atlas boot <grammar|kit|voice>
 npx atlas check examples/<subject>/<id>
 ```
 
-## 7 Grammars (One Verb Each)
+## 8 Grammars (One Verb Each)
 
 - **Read** · `book` (`engine/book.js`): Scroll-turned chapters with 3D camera choreography, breakdowns, practice questions, and embeds. **Use it for:** Multi-page narrative chapters with progressive concepts and practice checks. **Not for:** Single-screen parameter sandboxes or fixed-viewport step workbenches.
 - **Step** · `machine` (`engine/machine.js`): Numbered step sequences, Manual/Auto playback, optional `cuts: ['solid', 'xray', 'section']`. **Use it for:** Sequential mechanisms, cycles, and causal step-by-step explanations. **Not for:** Free-form multi-item placement or continuous open-ended experimentation.
@@ -20,6 +20,7 @@ npx atlas check examples/<subject>/<id>
 - **Disassemble** · `teardown` (`examples/minimal/teardown`): Multi-part hardware/system disassembly & assembly plates. **Use it for:** Exploded hardware anatomy, part inspection, and spatial BOM walkthroughs. **Not for:** Abstract algebraic or equation-only proofs.
 - **Draft** · `blueprint` (`examples/minimal/blueprint`): Watertight CSG & orthographic architectural/floorplan construction with section cuts. **Use it for:** 2D-to-3D architectural plans, cross-sections, and pochè cutaways. **Not for:** Particle clouds or stochastic statistical distributions.
 - **Study** · `workbench` (`engine/workbench.js`): 3-column fixed-viewport course workbench with curriculum tree, live KPI HUD, horizontal stepper, auto-computed `WHAT CHANGED` step diffs, synchronized `codeBlock`, progressive `YOU'LL LEARN` (`moments.js`), live `scrub()` overrides, and light/dark isometric themes. **Use it for:** Multi-lesson structured courses with diffs, code traces, and mastery checklists. **Not for:** Long-form scrolling essays or textbook inline figure embeds.
+- **Branch** · `story` (`engine/story-runner.js`): Branching Socratic case studies & diagnostics driven by Ink-subset scripts (`parseInk`, `createStory`, `auditStoryGraph`) whose `# cam:`, `# set:`, `# lit:`, `# sfx:`, and `# check:` tags control the 3D stage and `moments.js` mastery. **Use it for:** Misconception triage, incident debugging, clinical diagnosis, and interactive choice-driven tours. **Not for:** Free-form 3D placement sandboxes or continuous slider-only experiments.
 
 ## Engine Modules & Kits
 
@@ -30,23 +31,23 @@ npx atlas check examples/<subject>/<id>
 - `@saxster/atlas/prose.js`: Bret Victor `scrub`, `val`, `term`, `byrne`, `aside`, `paramChip`, `codeBlock`, `foilCard`, `diffList`, `frameInspector`, and `anatomyOverlay`.
 - `@saxster/atlas/theme.js` & `motion.js`: perceptual `tonalScale`, WCAG-clamped `deriveAccentTokens`, `resolveCssColor`, `observeThemeChanges`, optional `tintNeutrals`, `TYPOGRAPHY_PRESETS`, `controlRadius`, `mountThemeStudio`, `applyVoice`, `mountVoiceBar`, `31` `eases`, `stepSpring`, `areaSquash`, `leadFollowAxes`, `sizeWeightedPull`, `rubberband`, `projectMomentum`, `createMotionGovernor`, and decoupled `MOTION_FEELS`.
 - `@saxster/atlas/voices.js`, `review.js`, `present.js`, `takes.js`: single-source `VOICES` manifest, spatial `mountStageOverlay` & critique pins (+ optical Loupe), `?present` 16:9 lecture mode, and synchronized `mountTakesBoard`.
-- `@saxster/atlas/solvers.js`, `kinematics.js`, `sound.js`, `moments.js`: pure domain-agnostic solvers (`solveNetwork`, `quantileSeeds`, `traceAxisymmetricRays`, `perceptualGlow`, `computeRefractionField`), kinematics, opt-in WebAudio, and lesson moments.
+- `@saxster/atlas/solvers.js`, `kinematics.js`, `sfx.js`, `sound.js`, `layout.js`, `bbmodel.js`, `story.js`, `room.js`, `moments.js`: pure domain-agnostic solvers (`solveNetwork`, `quantileSeeds`, `traceAxisymmetricRays`, `perceptualGlow`, `computeRefractionField`, 2D rigid-body `createWorld2D`/`simulateWorld2D`), kinematics, unified `jsfxr` PCM synth + Howler-hardened spatial WebAudio, LDtk/grid `layout.js` compilers, `.bbmodel` low-poly props, Ink branching stories, `BroadcastChannel` classroom sync, and lesson moments.
 
 ## CLI & MCP Tooling
 
-- `npx atlas mcp`: local stdio MCP server exposing `atlas_boot`, `atlas_voices`, `atlas_list_examples`, `atlas_search_concepts`, `atlas_check`, `atlas_gate`, `atlas_svg_lint`, `atlas_critic`, `atlas_stills`, `atlas_corpus_stats`, `atlas_ui_lint`, and `atlas://catalog.json`.
+- `npx atlas mcp`: local stdio MCP server exposing `atlas_boot`, `atlas_voices`, `atlas_list_examples`, `atlas_search_concepts`, `atlas_check`, `atlas_gate`, `atlas_svg_lint`, `atlas_critic`, `atlas_stills`, `atlas_corpus_stats`, `atlas_ui_lint`, `atlas_new`, `atlas_run_inspect`, `atlas_auto_frame`, and `atlas://catalog.json`.
 - `npx atlas gridlines`, `npx atlas ui-lint`, `npx atlas perf`, `npx atlas gate --finish`, `npx atlas boot --deal`: optical alignment probes, static UI/anti-slop linting, median-of-3 perf budgets, bounded finish gates, and least-recently-used voice dealing.
 - `npx atlas takes <figure>` & `npx atlas slides <figure> --pdf deck.pdf`: synchronized 3-take exploration boards and 16:9 presentation slide PDFs.
 - URL modes on any figure: `?voice=<id>`, `?present`, `?inspect`, `?reviewData=<base64url>`, `?embed`, `?calm`, `?render`.
 
-## Published Examples (60 Figures & Chapters + Showcases)
+## Published Examples (61 Figures & Chapters + Showcases)
 
 - **Atlas of Biology** (`examples/biology/` · `examples/biology/overview.md`): 7 figures/chapters — cells, molecules and living machines
 - **Atlas of Chemistry** (`examples/chemistry/` · `examples/chemistry/overview.md`): 6 figures/chapters — orbitals, molecules, reactions and energy
 - **Atlas of Critical Thinking** (`examples/critical-thinking/` · `examples/critical-thinking/overview.md`): 9 figures/chapters — arguments, denominators, causal inference and evidence
 - **Atlas of Economics** (`examples/economics/` · `examples/economics/overview.md`): 5 figures/chapters — money, markets and growth
 - **Atlas of Mathematics** (`examples/maths/` · `examples/maths/overview.md`): 8 figures/chapters — trigonometry, calculus, linear algebra, differential equations and Fourier series
-- **Atlas of Physics** (`examples/physics/` · `examples/physics/overview.md`): 18 figures/chapters —
+- **Atlas of Physics** (`examples/physics/` · `examples/physics/overview.md`): 19 figures/chapters —
 - **Atlas of Statistics** (`examples/statistics/` · `examples/statistics/overview.md`): 5 figures/chapters — probability, sampling and inference
 - **Atlas of Systems & Algorithms** (`examples/systems/` · `examples/systems/overview.md`): 2 figures/chapters — load balancing, consistent hashing, and distributed flows
 - **Corner Atelier** (`examples/ink-ui/`): 24 live 2.5D ink widgets, Theme Studio, Voice Gallery, State Matrix, Floating Dock, Split Compare, Span Timeline, Orbs & Space Deck, plus UI Craft & Stress Lab.
@@ -63,7 +64,7 @@ npx atlas check examples/<subject>/<id>
 
 # Atlas API
 
-Atlas draws teaching figures: a pure model, a 3D scene in paper and ink, and one of four ways for a reader to work
+Atlas draws teaching figures: a pure model, a 3D scene in paper and ink, and one of eight grammars for a reader to work
 it. This page is the reference. For a first figure, run `npx atlas new <subject>/<id>` and edit what it writes.
 
 ## Install
@@ -215,7 +216,7 @@ Flat-stroke 2D technical drafting primitives (`@saxster/atlas/draft_kit.js`, gen
 - Canvas: **560 × 440**; arrowhead: **6**-unit legs at **45°**; dimension slashes: **8** units (clearance **3**); hatch pitch: **12** units; label opacity: **0.82** / note opacity: **0.66**; region highlight `fill-opacity`: **0.06**.
 <!-- END GENERATED: draft-standard -->
 
-## Seven grammars
+## Eight grammars
 
 Each takes one description object and owns the page around the figure. The full field list is in the comment at the
 top of each file.
@@ -238,7 +239,9 @@ is `{ key, label, min, max, step, fmt?, rebuild? }`.
 
 **Workbench** (`startWorkbench(figure)`, `workbench.js`). 3-column fixed-viewport course workbench (`examples/minimal/workbench/`) pairing a collapsible curriculum tree (`normalizeCurriculum`, `computeWorkbenchProgress`) with a center 2.5D isometric (`iso_kit.js`: `isoSvg`, `isoGrid`, `isoHatchDefs`, `isoGradientDefs`, `isoNode`, `isoNodeMeter`, `isoWire`, `isoPacketFlow`, `isoBadge`) or 3D stage, live HUD chips, pan/zoom, horizontal stepper, `WHAT CHANGED` auto-diffs (`diffStepState`), synchronized `codeBlock`, `moments.js`-backed `YOU'LL LEARN` (`buildStepOutcome`), live inline `scrub()` overrides, light/dark themes, and real `Practice` verification. Pure tour helper: `computeWorkbenchTour(steps)`.
 
-All four draw through `createStage` (`stage.js`), respond live to OS `prefers-reduced-motion` and tab visibility changes via `bindPlaybackLifecycle` (`S.setReduced`), and support shareable state URLs (`?t=...`, `?step=...`, `?key=val`, `?medium=...`).
+**Story** (`startStory(figure)`, `story-runner.js`, `story.js`). Branching Socratic case-study and diagnostic narrative driven by Ink-subset scripts (`parseInk`, `createStory`, `auditStoryGraph`) whose `# cam:`, `# set:`, `# lit:`, `# sfx:`, `# voice:`, and `# check:` tags drive the 3D stage, `moments.js` mastery tracking, and deterministic `?render` tours (`tourChoices`). Optional `adapters/ink.js` (`loadInkJs`) wraps full `inkjs` stories behind the same interface.
+
+All eight draw through `createStage` (`stage.js`), respond live to OS `prefers-reduced-motion` and tab visibility changes via `bindPlaybackLifecycle` (`S.setReduced`), and support shareable state URLs (`?t=...`, `?step=...`, `?key=val`, `?medium=...`, `?room=...`).
 
 ## Art-direction mediums, 5-Stop Quirk Spectrum, Creator Voices, reactive prose & solvers
 
@@ -293,7 +296,7 @@ Run from the repo that holds the figures; a figure is its folder, relative to he
 
 | Command | Does |
 |---|---|
-| `npx atlas new <subject>/<id> --grammar book\|machine\|explorer\|sandbox\|teardown\|blueprint\|workbench` | copies a working minimal example to start from |
+| `npx atlas new <subject>/<id> --grammar book\|machine\|explorer\|sandbox\|teardown\|blueprint\|workbench\|story` | copies a working minimal example to start from |
 | `npx atlas boot [<grammar\|kit\|voice\|task>] [--intent polish\|distill\|audit] [--deal] [--register 1..5] [--history <json>] [--list] [--json]` | assembles a boot package, playbook, or LRU Creator Voice |
 | `npx atlas check [dir]` | audits `model.js` purity and runs every `checks.mjs` under the folder |
 | `npx atlas gate [<file\|dir>] [--transcript <jsonl>] [--finish] [--hook] [--done] [--round <n>] [--max-rounds 3] [--waivers <json>] [--evidence <json>]` | verifies Model-First / Read-Before-Write & bounded finish gates |
@@ -325,7 +328,7 @@ The browser commands need Chrome; set `CHROME` if it isn't at the usual place.
 ## CLI Workflows (`takes`, `slides`, `mcp`, `ui-lint`, `gridlines`, `perf`)
 - `npx atlas takes <figure> [--voices a,b,c | --compare fig1,fig2] [--out takes.html]` — generates a self-contained 3-Take comparison board with synced orbit and `Pick` selection receipt (`cli/takes.mjs`).
 - `npx atlas slides <figure> [--out dir] [--pdf out.pdf]` — captures headless 16:9 PNG slides across every page/step and optionally exports a combined PDF via Puppeteer (`cli/slides.mjs`).
-- `npx atlas mcp` — starts the zero-dependency stdio JSON-RPC 2.0 MCP server (`cli/mcp.mjs`, exposing `atlas_boot`, `atlas_voices`, `atlas_list_examples`, `atlas_search_concepts`, `atlas_check`, `atlas_gate`, `atlas_svg_lint`, `atlas_critic`, `atlas_stills`, `atlas_corpus_stats`, and `atlas_ui_lint`, plus `atlas://catalog.json` and `atlas://*` resources).
+- `npx atlas mcp` — starts the zero-dependency stdio JSON-RPC 2.0 MCP server (`cli/mcp.mjs`, exposing `atlas_boot`, `atlas_voices`, `atlas_list_examples`, `atlas_search_concepts`, `atlas_check`, `atlas_gate`, `atlas_svg_lint`, `atlas_critic`, `atlas_stills`, `atlas_corpus_stats`, `atlas_ui_lint`, `atlas_new`, `atlas_run_inspect`, and `atlas_auto_frame`, plus `atlas://catalog.json` and `atlas://*` resources).
 - `npx atlas ui-lint`, `npx atlas gridlines`, `npx atlas perf`, `npx atlas gate --finish` — enforce UI craft/anti-slop hygiene, optical ink-edge alignment (`<= 3px` drift), median-of-3 perf budgets (with host CPU load guard), and bounded Stop-hook verification evidence.
 
 ## UI Craft, Optical Alignment, STEM Charts & Stress Controls (`motion.js`, `chart.js`, `diegetic.js`, `solvers.js`, `render.js`, `theme.js`)
@@ -336,6 +339,13 @@ The browser commands need Chrome; set `CHROME` if it isn't at the usual place.
 - `engine/chart.js`: `slopeLayout(rows, opts)` + `slopeChart(rows, opts)` (de-conflicted left/right labels), `waffleLayout(categories, opts)` + `waffleChart(categories, opts)` (exact Hamilton apportionment conserving `totalCells`), `brushChart(series, opts)` + `setBrushRange(rootEl, start, end)` + `bindBrushChart(rootEl, opts)`.
 - `engine/diegetic.js`: `holdToConfirm` / `bindHoldToConfirm`, `slideToConfirm` / `bindSlideToConfirm` (Promise-driven drag + keyboard), `bindPullPhysics`, `createRefractionMap` / `refractionFilterSvg` / `mountOpticalLoupe` (also wired as `?inspect` **Loupe** in `engine/review.js`), `rollDigits` / `updateRollDigits`, `previewRail` / `bindPreviewRail`, GPU `clip-path` `wireModeBar`, and `visibilitychange`-aware `showActionReceipt`.
 - `examples/ink-ui/`: includes `#craft-lab` + `#stress-lab` (`?stress=demo|worst|empty|single|rtl` with `Intl.PluralRules`).
+
+## Branching Stories, Procedural SFX, Layouts, `.bbmodel`, Contact Physics & Classroom Sync
+- **8th Grammar (`@saxster/atlas/story-runner.js` + `story.js` + `examples/minimal/story/`):** `startStory(figure)` pairs `parseInk`, `createStory`, and `auditStoryGraph` with stage `# tags` (`# cam:`, `# set:`, `# lit:`, `# sfx:`, `# voice:`, `# check:`), `moments.js` evidence tracking, and optional full `inkjs` via `@saxster/atlas/adapters/ink.js` (`loadInkJs`).
+- **Unified Audio (`@saxster/atlas/sfx.js` + `sound.js`):** Pure `synthSfxSamples`, `encodeWav`, `normalizeSfxRecipe`, `resolveVoiceSfx`, `SFX_PRESETS` shared between `playRecipe`, `playSpatial`, `createSoundEngine` (voice-capped, visibility-ducked) and `cli/score.mjs`.
+- **Stage Signals, Framing, Timelines & Schemas (`@saxster/atlas/motion.js`, `framing.js`, `stage.js`):** `timeline`, `createFixedStepper`, `stepFixed`, `defineParamSchema`, `validateParams`, `fuzzParamSamples`, `autoFrameCamera`, `createSignalBus`, `S.inspectSceneGraph()`, plus `atlas_new`, `atlas_run_inspect`, and `atlas_auto_frame` in `cli/mcp.mjs`.
+- **Declarative Layouts & Low-Poly `.bbmodel` (`@saxster/atlas/layout.js`, `bbmodel.js`, `cad_kit.js`, `adapters/specimen.js`):** `normalizeLayout`, `parseLdtk`, `resolveAutoTiles`, `layoutToPlanSpec`, `layoutToIsoSpec`, `layoutToNetwork`, `parseBbmodel`, `sampleBbmodelPose`, `buildBbmodelGroup`, `applyBbmodelPose`.
+- **2D Contact Physics & Classroom Sync (`@saxster/atlas/solvers.js`, `room.js`, `adapters/{physics,room,kym-live}.js`):** `createWorld2D`, `addBody2D`, `addConstraint2D`, `stepWorld2D`, `worldMomentum2D`, `worldEnergy2D`, `simulateWorld2D`, `loadRapier`, `createCheckpointedWorld`, `syncPhysicsToStage`, `createRoomState`, `diffRoomPatch`, `applyRoomPatch`, `tallyPredictions`, `createLocalRoom`, `connectRemoteRoom`.
 
 ---
 <!-- docs/voices/catalog.md -->

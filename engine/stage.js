@@ -3,13 +3,13 @@
 // drag turns the camera, shift-drag pans. The book (book.js) puts pages, text and controls around it; a textbook's
 // widget (adapters/kym-live.js) mounts it alone. The caller owns time: it calls step() once per frame.
 import { createEngine, MEDIUMS, QUIRKS, DEFAULT_QUIRK, QUIRK_PRESETS, resolveQuirk } from './render.js';
-import { frameAssemblies, separateLabels } from './framing.js';
+import { frameAssemblies, separateLabels, autoFrameCamera } from './framing.js';
 import { themeScene, setLiveAccent } from './parts.js';
 import { ACCENT_SWATCHES, deriveAccentTokens, applyAccentTokens, mountSwatchBar, mountVoiceBar, applyVoice } from './theme.js';
 import { VOICES, VOICE_IDS, resolveVoice } from './voices.js';
 import { wireModeBar, ensureInkChromeDefs } from './diegetic.js';
 
-export { wireModeBar, ensureInkChromeDefs, mountSwatchBar, mountVoiceBar };
+export { wireModeBar, ensureInkChromeDefs, mountSwatchBar, mountVoiceBar, autoFrameCamera };
 import {
   TAU, clamp01, clamp, lerp, fract, mod, smooth, smoothstep, ease,
   phase, win, warpTime, spring, settleShake, squashStretch, eases,
@@ -21,6 +21,7 @@ import {
   sCurveIndex, snapLogStop, eventKeyframes,
   MOTION_FEELS, MOTION_PRESETS, SPRING_PRESETS, springFromDurationBounce, normalizeMotionFeel, applyMotionFeel,
   stepSpring, areaSquash, leadFollowAxes, sizeWeightedPull,
+  timeline, createFixedStepper, stepFixed, defineParamSchema, validateParams, fuzzParamSamples,
 } from './motion.js';
 
 export {
@@ -35,7 +36,51 @@ export {
   sCurveIndex, snapLogStop, eventKeyframes,
   MOTION_FEELS, MOTION_PRESETS, SPRING_PRESETS, springFromDurationBounce, normalizeMotionFeel, applyMotionFeel,
   stepSpring, areaSquash, leadFollowAxes, sizeWeightedPull,
+  timeline, createFixedStepper, stepFixed, defineParamSchema, validateParams, fuzzParamSamples,
 };
+
+// Godot-inspired typed event bus for decoupling audio, evidence tracking, undo, and overlays.
+export function createSignalBus() {
+  const listeners = new Map();
+  const on = (type, fn) => {
+    if (!type || typeof fn !== 'function') return () => {};
+    let set = listeners.get(type);
+    if (!set) { set = new Set(); listeners.set(type, set); }
+    set.add(fn);
+    return () => off(type, fn);
+  };
+  const off = (type, fn) => {
+    const set = listeners.get(type);
+    if (!set) return;
+    set.delete(fn);
+    for (const l of set) {
+      if (l._orig === fn) set.delete(l);
+    }
+    if (set.size === 0) listeners.delete(type);
+  };
+  const once = (type, fn) => {
+    if (typeof fn !== 'function') return () => {};
+    const wrap = payload => { off(type, wrap); fn(payload); };
+    wrap._orig = fn;
+    return on(type, wrap);
+  };
+  const emit = (type, payload = undefined) => {
+    const set = listeners.get(type);
+    if (!set || set.size === 0) return 0;
+    let count = 0;
+    for (const fn of [...set]) {
+      fn(payload);
+      count++;
+    }
+    return count;
+  };
+  const clear = (type = null) => {
+    if (type) listeners.delete(type);
+    else listeners.clear();
+  };
+  const listenerCount = type => listeners.get(type)?.size || 0;
+  return { on, once, off, emit, clear, listenerCount };
+}
 
 // Live playback lifecycle tracker: responds dynamically to prefers-reduced-motion changes,
 // document.hidden tab visibility changes, and optional IntersectionObserver visibility on targetEl.
@@ -410,6 +455,7 @@ export function createStage(canvas, labelsEl, chapter, { reduced = false, touch 
   E.setMedium(activeMedium);                     // apply headlight/poche uniforms to newly built world meshes
   themeScene(E.scene, E.theme);                  // a host theme: the chapter's greys become this paper's ink
   const hooks = { onHover() {}, onSelect() {}, onPointerDown() {}, onDrag() {} };
+  const bus = createSignalBus();
   const off = [];                                // listeners to remove on destroy
   const on = (el, ev, fn, opt) => { el.addEventListener(ev, fn, opt); off.push(() => el.removeEventListener(ev, fn, opt)); };
 
@@ -632,20 +678,24 @@ export function createStage(canvas, labelsEl, chapter, { reduced = false, touch 
     const k = E.pick(pointer.x - r.left, pointer.y - r.top, r.width, r.height);
     if (k) anchor = { ...pointer };
     if (k !== hovered) {
+      const prev = hovered;
       hovered = k; relight();
       if (k) timeRate = 0;                       // stop at once, so it stays where it was caught
       canvas.classList.toggle('pointing', !!(k || hoveredDrag));
       hooks.onHover(k);
+      bus.emit('part:hover', { key: k, prev });
     } else {
       canvas.classList.toggle('pointing', !!(hovered || hoveredDrag));
     }
   }
   function select(k) {
     if (k && !E.ASM[k]) return;
+    const prev = selected;
     selected = k;
     for (const [key, g] of Object.entries(E.ASM)) g.userData.target = key === k ? 1 : 0;
     relight();
     hooks.onSelect(k);
+    bus.emit('part:click', { key: k, prev });
   }
   // drag turns the camera around the subject; shift- or right-drag pans; a still click selects; grabbing a handle drags it in 3D
   const orbit = { az: 0, el: 0, pan: new E.THREE.Vector3() };
@@ -667,6 +717,7 @@ export function createStage(canvas, labelsEl, chapter, { reduced = false, touch 
       drag.item.active = false;
       if (cancelled) drag.item.rubberOffset = 0;
       drag.item.onEnd?.(drag.item.value);
+      bus.emit('drag:end', { item: drag.item, value: drag.item.value, cancelled });
     } else if (!cancelled && drag && !drag.moved && (!e || e.button === 0)) {
       // a finger has no hover: a tap picks whatever is under it
       const r = box();
@@ -717,6 +768,7 @@ export function createStage(canvas, labelsEl, chapter, { reduced = false, touch 
         }
         drag.item.active = true;
         drag.item.onStart?.();
+        bus.emit('drag:start', { item: drag.item, value: drag.item.value });
       }
       drag.moved = true; drag.x = e.clientX; drag.y = e.clientY;
       canvas.classList.add('dragging');
@@ -787,7 +839,7 @@ export function createStage(canvas, labelsEl, chapter, { reduced = false, touch 
     pointer = { x: e.clientX, y: e.clientY };
     hoverAt(true);
   });
-  on(canvas, 'pointerleave', () => { pointer = null; anchor = null; hoveredDrag = null; if (hovered) { hovered = null; relight(); hooks.onHover(null); } canvas.classList.remove('pointing', 'draggable-hover'); });
+  on(canvas, 'pointerleave', () => { pointer = null; anchor = null; hoveredDrag = null; if (hovered) { const prev = hovered; hovered = null; relight(); hooks.onHover(null); bus.emit('part:hover', { key: null, prev }); } canvas.classList.remove('pointing', 'draggable-hover'); });
 
   // a breakdown's camera: the assembly's own view, or a sphere around its visible parts
   function focusOf(k) {
@@ -845,11 +897,17 @@ export function createStage(canvas, labelsEl, chapter, { reduced = false, touch 
     cam.az += orbit.az + (camAdjust?.dAz || 0);
     const maxEl = (A.el > 85 || B.el > 85) ? 89.6 : 85;
     cam.el = Math.min(Math.max(cam.el + orbit.el + (camAdjust?.dEl || 0), -4), maxEl);
-    if (camAdjust?.dDist) cam.dist = Math.max(0.4, cam.dist + camAdjust.dDist);
+    const baseDist = camAdjust?.dist ?? cam.dist;
+    if (camAdjust?.dist !== null && camAdjust?.dist !== undefined || camAdjust?.dDist) {
+      cam.dist = Math.max(0.4, baseDist + (camAdjust?.dDist || 0));
+    }
     if (camAdjust?.fov !== null && camAdjust?.fov !== undefined && Number.isFinite(+camAdjust.fov)) {
       cam.fov = Math.max(2, Math.min(95, +camAdjust.fov));
     }
-    cam.target = cam.target.map((v, k) => v + orbit.pan.getComponent(k));
+    const baseTarget = Array.isArray(camAdjust?.target) && camAdjust.target.length === 3
+      ? camAdjust.target.map((v, k) => (Number.isFinite(+v) ? +v : cam.target[k]))
+      : cam.target;
+    cam.target = baseTarget.map((v, k) => v + orbit.pan.getComponent(k));
     lastCamPose = {
       target: cam.target.map(n => +n.toFixed(3)),
       az: +cam.az.toFixed(2),
@@ -933,7 +991,9 @@ export function createStage(canvas, labelsEl, chapter, { reduced = false, touch 
 
     if (frameParts) {
       const keys = selected ? [selected] : PAGES[page].parts || [PAGES[page].lit];
-      E.placeCamera(frameAssemblies(E.THREE, E.camera, cam, keys.map(key => E.ASM[key]), { pan: orbit.pan }));
+      const framed = frameAssemblies(E.THREE, E.camera, cam, keys.map(key => E.ASM[key]), { pan: orbit.pan });
+      lastCamPose.dist = +framed.dist.toFixed(3);
+      E.placeCamera(framed);
     }
     hoverAt(false);
     E.render();
@@ -1100,18 +1160,107 @@ export function createStage(canvas, labelsEl, chapter, { reduced = false, touch 
     return { framing, occlusion, intersections };
   }
 
+  const isKeyActiveLit = (spec, key) => {
+    if (!spec) return false;
+    if (Array.isArray(spec) || spec instanceof Set) return [...spec].includes(key);
+    return String(spec).split(',').map(s => s.trim()).includes(key);
+  };
+
+  function inspectSceneGraph() {
+    E.scene.updateMatrixWorld(true);
+    const shown = o => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
+    const w = rect?.width || canvas.clientWidth || 1;
+    const h = rect?.height || canvas.clientHeight || 1;
+    const assemblies = [];
+    let totalTriangles = 0;
+    const corner = new E.THREE.Vector3();
+    const activeLit = externLit || hovered || selected || litOverride || pageLit;
+    for (const [key, g] of Object.entries(E.ASM)) {
+      const visible = shown(g);
+      const box3 = new E.THREE.Box3();
+      let triCount = 0;
+      let anyIsolated = false;
+      g.traverse(o => {
+        if (!o.isMesh || !shown(o)) return;
+        box3.expandByObject(o);
+        if (o.userData?._isolatedDim || o.userData?._isolatedWash) anyIsolated = true;
+        const geo = o.geometry;
+        if (geo) {
+          const count = geo.index ? geo.index.count : (geo.attributes?.position?.count || 0);
+          triCount += Math.round((count / 3) * (o.isInstancedMesh ? o.count : 1));
+        }
+      });
+      totalTriangles += triCount;
+      let ndcBox = null;
+      if (!box3.isEmpty()) {
+        let u0 = Infinity, v0 = Infinity, u1 = -Infinity, v1 = -Infinity, anyFront = false;
+        for (let i = 0; i < 8; i++) {
+          corner.set(
+            i & 1 ? box3.max.x : box3.min.x,
+            i & 2 ? box3.max.y : box3.min.y,
+            i & 4 ? box3.max.z : box3.min.z,
+          );
+          const [sx, sy, front] = E.toScreen(corner, w, h);
+          if (front) {
+            anyFront = true;
+            u0 = Math.min(u0, sx / w); u1 = Math.max(u1, sx / w);
+            v0 = Math.min(v0, sy / h); v1 = Math.max(v1, sy / h);
+          }
+        }
+        if (anyFront) ndcBox = [+u0.toFixed(3), +v0.toFixed(3), +u1.toFixed(3), +v1.toFixed(3)];
+      }
+      assemblies.push({
+        key,
+        title: g.userData?.title || key,
+        visible,
+        triCount,
+        worldBox: box3.isEmpty() ? null : {
+          min: box3.min.toArray().map(n => +n.toFixed(4)),
+          max: box3.max.toArray().map(n => +n.toFixed(4)),
+        },
+        ndcBox,
+        lit: isKeyActiveLit(activeLit, key),
+        isolated: anyIsolated,
+        explode: +(g.userData?.explode || 0).toFixed(3),
+      });
+    }
+    const info = E.renderer?.info?.render || {};
+    return {
+      assemblies,
+      drawCalls: info.calls ?? 0,
+      triangles: info.triangles ?? totalTriangles,
+      totalMeshTriangles: totalTriangles,
+      camera: { ...lastCamPose, target: [...lastCamPose.target], aspect: +(w / h).toFixed(3) },
+      viewport: { width: Math.round(w), height: Math.round(h) },
+      voice: activeVoice,
+      medium: activeMedium,
+      quirk: activeQuirk.id,
+      clock: +Number(clock || 0).toFixed(4),
+      selected,
+      hovered,
+      pageLit,
+    };
+  }
+
   function destroy() {
     for (const f of off) f();
+    bus.clear();
     ro.disconnect();
     for (const L of labels) L.el.remove();
     leaderSvg.remove();
     E.dispose();
+    if (typeof window !== 'undefined' && window.__atlasStage === stageApi) {
+      delete window.__atlasStage;
+      delete window.__atlasInspect;
+    }
   }
 
   function setMedium(m) {
     if (MEDIUMS.includes(m)) {
+      const prev = activeMedium;
       activeMedium = m;
       E.setMedium(m);
+      if (prev !== m) bus.emit('medium:change', { medium: m, prev });
     }
   }
 
@@ -1149,16 +1298,23 @@ export function createStage(canvas, labelsEl, chapter, { reduced = false, touch 
     if (typeof document !== 'undefined') {
       applyVoice(targetEl || document.documentElement, v, { stage: null, setSurfaces });
     }
+    bus.emit('voice:change', { voice: v.id, preset: v });
     return v;
   }
 
   function setCameraAdjust(adj = null) {
     const rawFov = adj && adj.fov !== undefined && adj.fov !== null && adj.fov !== '' ? Number(adj.fov) : null;
+    const rawDist = adj && adj.dist !== undefined && adj.dist !== null && adj.dist !== '' ? Number(adj.dist) : null;
+    const rawTarget = Array.isArray(adj?.target) && adj.target.length === 3 && adj.target.every(v => Number.isFinite(+v))
+      ? adj.target.map(Number)
+      : null;
     camAdjust = adj ? {
       dAz: Number(adj.dAz) || 0,
       dEl: Number(adj.dEl) || 0,
       dDist: Number(adj.dDist) || 0,
+      dist: Number.isFinite(rawDist) && rawDist > 0 ? rawDist : null,
       fov: Number.isFinite(rawFov) && rawFov > 0 ? rawFov : null,
+      target: rawTarget,
     } : null;
   }
 
@@ -1194,11 +1350,12 @@ export function createStage(canvas, labelsEl, chapter, { reduced = false, touch 
     });
   }
 
-  return {
+  const stageApi = {
     E, W, N, hooks, step, select, relight, hoverExtern, setMedium, setQuirk, setAccent, setVoice,
     setCameraAdjust, getCameraPose: () => ({ ...lastCamPose, target: [...lastCamPose.target] }),
     resetOrbit() { orbit.az = 0; orbit.el = 0; orbit.pan.set(0, 0, 0); camAdjust = null; },
-    setReduced(flag) { isReduced = !!flag; }, labelReport, sceneReport, destroy, fit, draggable,
+    setReduced(flag) { isReduced = !!flag; }, labelReport, sceneReport, inspectSceneGraph, destroy, fit, draggable,
+    on: bus.on, once: bus.once, off: bus.off, emit: bus.emit,
     get reduced() { return isReduced; },
     get medium() { return activeMedium; },
     get quirk() { return activeQuirk.id; },
@@ -1212,4 +1369,9 @@ export function createStage(canvas, labelsEl, chapter, { reduced = false, touch 
     get selected() { return selected; }, get hovered() { return hovered; }, get dragging() { return !!drag; },
     get clock() { return clock; }, set clock(c) { clock = c; },
   };
+  if (typeof window !== 'undefined') {
+    window.__atlasStage = stageApi;
+    window.__atlasInspect = () => stageApi.inspectSceneGraph();
+  }
+  return stageApi;
 }

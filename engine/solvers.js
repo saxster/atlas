@@ -267,7 +267,7 @@ export function traceAxisymmetricRays(surfaces, rays, { xEnd = null, virtualBack
   });
 }
 
-const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
+const clamp01 = v => (!Number.isFinite(v) ? 0 : v < 0 ? 0 : v > 1 ? 1 : v);
 const smoothstep = (a, b, x) => {
   const t = clamp01((x - a) / (b - a));
   return t * t * (3 - 2 * t);
@@ -384,4 +384,641 @@ export function computeRefractionField({
   }
 
   return { shape, width: w, height: h, scale, maxOffset: maxAbs, offsets, rgba };
+}
+
+// ---------------------------------------------------------------------------
+// Pure 2D Deterministic Rigid-Body Impulse/XPBD Micro-Solver
+// (matter.js simplicity + Jolt-style velocity sleeping, zero DOM/Three/WASM)
+// ---------------------------------------------------------------------------
+const fin2d = (v, fb) => (v !== undefined && v !== null && v !== '' && typeof v !== 'boolean' && Number.isFinite(Number(v)) ? Number(v) : fb);
+
+export function createWorld2D({
+  gravity = [0, -9.81],
+  sleepLinVel = 0.03,
+  sleepAngVel = 0.04,
+  sleepTime = 0.45,
+  iterations = 8,
+  baumgarte = 0.22,
+  slop = 0.004,
+} = {}) {
+  return {
+    gravity: [fin2d(gravity?.[0], 0), fin2d(gravity?.[1], -9.81)],
+    sleepLinVel: Math.max(0, fin2d(sleepLinVel, 0.03)),
+    sleepAngVel: Math.max(0, fin2d(sleepAngVel, 0.04)),
+    sleepTime: Math.max(0.05, fin2d(sleepTime, 0.45)),
+    iterations: Math.max(1, Math.floor(fin2d(iterations, 8))),
+    baumgarte: clamp01(fin2d(baumgarte, 0.22)),
+    slop: Math.max(0, fin2d(slop, 0.004)),
+    bodies: [],
+    constraints: [],
+    contacts: [],
+    time: 0,
+    steps: 0,
+  };
+}
+
+export function addBody2D(world, spec = {}) {
+  const shape = spec.shape === 'box' ? 'box' : 'circle';
+  const isStatic = Boolean(spec.isStatic || spec.static || spec.mass === 0);
+  const mass = isStatic ? 0 : Math.max(1e-4, fin2d(spec.mass, 1));
+  const radius = Math.max(1e-3, fin2d(spec.radius, 0.5));
+  const w = Math.max(1e-3, fin2d(spec.w, 1));
+  const h = Math.max(1e-3, fin2d(spec.h, 1));
+  const inertia = isStatic
+    ? 0
+    : (shape === 'circle' ? 0.5 * mass * radius * radius : (mass * (w * w + h * h)) / 12);
+
+  const body = {
+    id: spec.id ?? `b-${world.bodies.length}`,
+    shape,
+    x: fin2d(spec.x, 0),
+    y: fin2d(spec.y, 0),
+    vx: fin2d(spec.vx, 0),
+    vy: fin2d(spec.vy, 0),
+    angle: fin2d(spec.angle, 0),
+    omega: fin2d(spec.omega, 0),
+    radius,
+    w,
+    h,
+    mass,
+    invMass: isStatic ? 0 : 1 / mass,
+    inertia,
+    invI: isStatic || inertia <= 0 ? 0 : 1 / inertia,
+    restitution: clamp01(fin2d(spec.restitution, 0.5)),
+    friction: Math.max(0, fin2d(spec.friction, 0.4)),
+    isStatic,
+    sleeping: Boolean(spec.sleeping && !isStatic),
+    sleepClock: 0,
+  };
+  world.bodies.push(body);
+  return body;
+}
+
+export function addConstraint2D(world, spec = {}) {
+  const resolveBody = ref => (typeof ref === 'number' ? world.bodies[ref] : world.bodies.find(b => b.id === ref)) || ref;
+  const a = resolveBody(spec.a);
+  const b = resolveBody(spec.b);
+  if (!a || !b) throw new Error('addConstraint2D: valid body references a, b required');
+  const anchorA = Array.isArray(spec.anchorA) ? [fin2d(spec.anchorA[0], 0), fin2d(spec.anchorA[1], 0)] : [0, 0];
+  const anchorB = Array.isArray(spec.anchorB) ? [fin2d(spec.anchorB[0], 0), fin2d(spec.anchorB[1], 0)] : [0, 0];
+  const wa = localToWorld2D(a, anchorA[0], anchorA[1]);
+  const wb = localToWorld2D(b, anchorB[0], anchorB[1]);
+  const initDist = Math.hypot(wb[0] - wa[0], wb[1] - wa[1]);
+  const type = spec.type === 'spring' || spec.type === 'pin' || spec.type === 'hinge' ? spec.type : 'distance';
+  const defaultRest = (type === 'pin' || type === 'hinge') ? 0 : initDist;
+  const c = {
+    type,
+    a,
+    b,
+    anchorA,
+    anchorB,
+    restLen: spec.restLen !== undefined && spec.restLen !== null ? Math.max(0, fin2d(spec.restLen, defaultRest)) : defaultRest,
+    stiffness: Math.max(0.01, Math.min(1, fin2d(spec.stiffness, 0.85))),
+    k: spec.k !== undefined ? Math.max(0, fin2d(spec.k, 25)) : null,
+    damping: Math.max(0, fin2d(spec.damping, 0.05)),
+  };
+  world.constraints.push(c);
+  return c;
+}
+
+function localToWorld2D(body, lx, ly) {
+  const c = Math.cos(body.angle), s = Math.sin(body.angle);
+  return [body.x + lx * c - ly * s, body.y + lx * s + ly * c];
+}
+
+function bodyAABB2D(b) {
+  if (b.shape === 'circle') {
+    return [b.x - b.radius, b.y - b.radius, b.x + b.radius, b.y + b.radius];
+  }
+  const c = Math.abs(Math.cos(b.angle)), s = Math.abs(Math.sin(b.angle));
+  const ex = 0.5 * (b.w * c + b.h * s);
+  const ey = 0.5 * (b.w * s + b.h * c);
+  return [b.x - ex, b.y - ey, b.x + ex, b.y + ey];
+}
+
+function boxAxes2D(b) {
+  const c = Math.cos(b.angle), s = Math.sin(b.angle);
+  return [[c, s], [-s, c]];
+}
+
+function boxVertices2D(b) {
+  const hw = b.w * 0.5, hh = b.h * 0.5;
+  const c = Math.cos(b.angle), s = Math.sin(b.angle);
+  return [
+    [b.x + (-hw * c - -hh * s), b.y + (-hw * s + -hh * c)],
+    [b.x + (hw * c - -hh * s), b.y + (hw * s + -hh * c)],
+    [b.x + (hw * c - hh * s), b.y + (hw * s + hh * c)],
+    [b.x + (-hw * c - hh * s), b.y + (-hw * s + hh * c)],
+  ];
+}
+
+function projectVerts2D(verts, ax, ay) {
+  let min = Infinity, max = -Infinity;
+  for (let i = 0; i < verts.length; i++) {
+    const p = verts[i][0] * ax + verts[i][1] * ay;
+    if (p < min) min = p;
+    if (p > max) max = p;
+  }
+  return [min, max];
+}
+
+function collideBodies2D(a, b) {
+  if (a.shape === 'circle' && b.shape === 'circle') {
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const rSum = a.radius + b.radius;
+    const d2 = dx * dx + dy * dy;
+    if (d2 >= rSum * rSum) return null;
+    const d = Math.sqrt(d2);
+    const nx = d > 1e-8 ? dx / d : 0;
+    const ny = d > 1e-8 ? dy / d : 1;
+    const depth = rSum - d;
+    return [{ a, b, point: [a.x + nx * (a.radius - depth * 0.5), a.y + ny * (a.radius - depth * 0.5)], normal: [nx, ny], depth }];
+  }
+
+  if (a.shape === 'circle' && b.shape === 'box') {
+    const res = collideCircleBox2D(a, b);
+    return res ? [res] : null;
+  }
+  if (a.shape === 'box' && b.shape === 'circle') {
+    const res = collideCircleBox2D(b, a);
+    if (!res) return null;
+    return [{ a, b, point: res.point, normal: [-res.normal[0], -res.normal[1]], depth: res.depth }];
+  }
+
+  // Box-Box SAT with interval-midpoint normal orientation and 2D Sutherland-Hodgman edge clipping
+  const va = boxVertices2D(a), vb = boxVertices2D(b);
+  const axesA = boxAxes2D(a), axesB = boxAxes2D(b);
+  const axes = [...axesA, ...axesB];
+  let bestDepth = Infinity;
+  let bestAxis = [0, 1];
+  let bestOwner = 0; // 0 = A, 1 = B
+  for (let i = 0; i < axes.length; i++) {
+    const [ax, ay] = axes[i];
+    const [minA, maxA] = projectVerts2D(va, ax, ay);
+    const [minB, maxB] = projectVerts2D(vb, ax, ay);
+    const overlap = Math.min(maxA, maxB) - Math.max(minA, minB);
+    if (overlap <= 0) return null;
+    if (overlap < bestDepth) {
+      bestDepth = overlap;
+      bestOwner = i < 2 ? 0 : 1;
+      const midA = 0.5 * (minA + maxA), midB = 0.5 * (minB + maxB);
+      bestAxis = midB >= midA ? [ax, ay] : [-ax, -ay];
+    }
+  }
+  const [nx, ny] = bestAxis;
+
+  // Choose reference face on reference box most parallel to outward normal, and clip best face of incident box
+  const refIsB = bestOwner === 1;
+  const refBox = refIsB ? b : a;
+  const incBox = refIsB ? a : b;
+  const refNorm = refIsB ? [-nx, -ny] : [nx, ny];
+
+  const faceSeg = (bx, dirX, dirY) => {
+    const [ux, uy] = boxAxes2D(bx)[0];
+    const [vx, vy] = boxAxes2D(bx)[1];
+    const dotU = ux * dirX + uy * dirY;
+    const dotV = vx * dirX + vy * dirY;
+    let fnx, fny, tangX, tangY, halfDepth, halfSpan;
+    if (Math.abs(dotU) >= Math.abs(dotV)) {
+      const s = dotU >= 0 ? 1 : -1;
+      fnx = ux * s; fny = uy * s;
+      tangX = -fny; tangY = fnx;
+      halfDepth = bx.w * 0.5; halfSpan = bx.h * 0.5;
+    } else {
+      const s = dotV >= 0 ? 1 : -1;
+      fnx = vx * s; fny = vy * s;
+      tangX = -fny; tangY = fnx;
+      halfDepth = bx.h * 0.5; halfSpan = bx.w * 0.5;
+    }
+    const cx = bx.x + fnx * halfDepth;
+    const cy = bx.y + fny * halfDepth;
+    return {
+      v0: [cx - tangX * halfSpan, cy - tangY * halfSpan],
+      v1: [cx + tangX * halfSpan, cy + tangY * halfSpan],
+      normal: [fnx, fny],
+      tang: [tangX, tangY],
+      span: halfSpan,
+      center: [cx, cy],
+    };
+  };
+
+  const ref = faceSeg(refBox, refNorm[0], refNorm[1]);
+  const inc = faceSeg(incBox, -refNorm[0], -refNorm[1]);
+
+  const clipLine = (pts, sideX, sideY, offset) => {
+    if (pts.length < 2) return pts;
+    const out = [];
+    const d0 = pts[0][0] * sideX + pts[0][1] * sideY - offset;
+    const d1 = pts[1][0] * sideX + pts[1][1] * sideY - offset;
+    if (d0 >= 0) out.push(pts[0]);
+    if (d1 >= 0) out.push(pts[1]);
+    if (d0 * d1 < 0) {
+      const u = d0 / (d0 - d1);
+      out.push([pts[0][0] + (pts[1][0] - pts[0][0]) * u, pts[0][1] + (pts[1][1] - pts[0][1]) * u]);
+    }
+    return out;
+  };
+
+  let seg = [inc.v0, inc.v1];
+  const refTanOff = ref.center[0] * ref.tang[0] + ref.center[1] * ref.tang[1];
+  seg = clipLine(seg, ref.tang[0], ref.tang[1], refTanOff - ref.span);
+  seg = clipLine(seg, -ref.tang[0], -ref.tang[1], -(refTanOff + ref.span));
+
+  const outContacts = [];
+  for (const pt of seg) {
+    const sep = (pt[0] - ref.center[0]) * ref.normal[0] + (pt[1] - ref.center[1]) * ref.normal[1];
+    if (sep <= 1e-4) {
+      outContacts.push({
+        a, b,
+        point: pt,
+        normal: [nx, ny],
+        depth: Math.max(0, -sep),
+      });
+    }
+  }
+  if (!outContacts.length) {
+    outContacts.push({
+      a, b,
+      point: [ref.center[0], ref.center[1]],
+      normal: [nx, ny],
+      depth: bestDepth,
+    });
+  }
+  return outContacts.slice(0, 2);
+}
+
+function collideCircleBox2D(circ, bx) {
+  const c = Math.cos(-bx.angle), s = Math.sin(-bx.angle);
+  const dx = circ.x - bx.x, dy = circ.y - bx.y;
+  const lx = dx * c - dy * s;
+  const ly = dx * s + dy * c;
+  const hw = bx.w * 0.5, hh = bx.h * 0.5;
+  const cx = Math.max(-hw, Math.min(hw, lx));
+  const cy = Math.max(-hh, Math.min(hh, ly));
+  let rx = lx - cx, ry = ly - cy;
+  let dist2 = rx * rx + ry * ry;
+  if (dist2 > circ.radius * circ.radius) return null;
+
+  let lnx, lny, depth;
+  if (dist2 > 1e-10) {
+    const d = Math.sqrt(dist2);
+    lnx = -rx / d;
+    lny = -ry / d;
+    depth = circ.radius - d;
+  } else {
+    const penX = hw - Math.abs(lx);
+    const penY = hh - Math.abs(ly);
+    if (penX < penY) {
+      lnx = lx >= 0 ? -1 : 1; lny = 0; depth = circ.radius + penX;
+    } else {
+      lnx = 0; lny = ly >= 0 ? -1 : 1; depth = circ.radius + penY;
+    }
+  }
+  const cw = Math.cos(bx.angle), sw = Math.sin(bx.angle);
+  const nx = lnx * cw - lny * sw;
+  const ny = lnx * sw + lny * cw;
+  const px = bx.x + cx * cw - cy * sw;
+  const py = bx.y + cx * sw + cy * cw;
+  return { a: circ, b: bx, point: [px, py], normal: [nx, ny], depth };
+}
+
+export function stepWorld2D(world, dt = 1 / 120) {
+  const h = Math.max(1e-5, Math.min(0.05, fin2d(dt, 1 / 120)));
+  const bodies = world.bodies;
+  const n = bodies.length;
+  const [gx, gy] = world.gravity;
+  const wakeBody = b => {
+    if (b && !b.isStatic && b.sleeping) { b.sleeping = false; b.sleepClock = 0; }
+  };
+
+  // Wake sleeping bodies attached via constraint to an active/moving body
+  for (let k = 0; k < world.constraints.length; k++) {
+    const con = world.constraints[k];
+    if (!con.a.isStatic && !con.b.isStatic && (con.a.sleeping !== con.b.sleeping)) {
+      wakeBody(con.a);
+      wakeBody(con.b);
+    }
+  }
+
+  // 1. Integrate velocities & Hookean spring constraints once per step
+  for (let i = 0; i < n; i++) {
+    const b = bodies[i];
+    if (b.isStatic || b.sleeping) continue;
+    b.vx += gx * h;
+    b.vy += gy * h;
+  }
+
+  for (let k = 0; k < world.constraints.length; k++) {
+    const con = world.constraints[k];
+    if (con.type !== 'spring') continue;
+    const { a, b } = con;
+    const wa = localToWorld2D(a, con.anchorA[0], con.anchorA[1]);
+    const wb = localToWorld2D(b, con.anchorB[0], con.anchorB[1]);
+    const dx = wb[0] - wa[0], dy = wb[1] - wa[1];
+    const dist = Math.hypot(dx, dy);
+    if (dist < 1e-8) continue;
+    const nx = dx / dist, ny = dy / dist;
+    const rax = wa[0] - a.x, ray = wa[1] - a.y;
+    const rbx = wb[0] - b.x, rby = wb[1] - b.y;
+    const vax = a.vx - a.omega * ray, vay = a.vy + a.omega * rax;
+    const vbx = b.vx - b.omega * rby, vby = b.vy + b.omega * rbx;
+    const relV = (vbx - vax) * nx + (vby - vay) * ny;
+    const raCn = rax * ny - ray * nx;
+    const rbCn = rbx * ny - rby * nx;
+    const kHooke = con.k !== null ? con.k : con.stiffness * 40;
+    const cDamp = con.damping * 2 * Math.sqrt(Math.max(1e-4, kHooke));
+    const force = -kHooke * (dist - con.restLen) - cDamp * relV;
+    const imp = force * h;
+    if (Math.abs(imp) > 1e-8) {
+      wakeBody(a); wakeBody(b);
+      a.vx -= imp * nx * a.invMass; a.vy -= imp * ny * a.invMass; a.omega -= raCn * imp * a.invI;
+      b.vx += imp * nx * b.invMass; b.vy += imp * ny * b.invMass; b.omega += rbCn * imp * b.invI;
+    }
+  }
+
+  // 2. Broadphase AABB + iterative wake propagation + narrowphase contacts
+  const aabbs = new Array(n);
+  for (let i = 0; i < n; i++) aabbs[i] = bodyAABB2D(bodies[i]);
+
+  // Propagate wake through chains of overlapping sleeping dynamic bodies touched by moving awake bodies
+  let wokeAny = true;
+  while (wokeAny) {
+    wokeAny = false;
+    for (let i = 0; i < n; i++) {
+      const a = bodies[i], ba = aabbs[i];
+      if (a.isStatic) continue;
+      for (let j = i + 1; j < n; j++) {
+        const b = bodies[j], bb = aabbs[j];
+        if (b.isStatic || (a.sleeping === b.sleeping)) continue;
+        if (ba[2] < bb[0] || ba[0] > bb[2] || ba[3] < bb[1] || ba[1] > bb[3]) continue;
+        const awake = a.sleeping ? b : a;
+        const asleep = a.sleeping ? a : b;
+        if (Math.hypot(awake.vx, awake.vy) > world.sleepLinVel || Math.abs(awake.omega) > world.sleepAngVel) {
+          if (collideBodies2D(a, b)) {
+            wakeBody(asleep);
+            wokeAny = true;
+          }
+        }
+      }
+    }
+  }
+
+  const restSlop = Math.max(0.02, Math.hypot(gx, gy) * h * 2.5);
+  const manifolds = [];
+  for (let i = 0; i < n; i++) {
+    const a = bodies[i], ba = aabbs[i];
+    for (let j = i + 1; j < n; j++) {
+      const b = bodies[j], bb = aabbs[j];
+      if (a.isStatic && b.isStatic) continue;
+      if ((a.isStatic || a.sleeping) && (b.isStatic || b.sleeping)) continue;
+      if (ba[2] < bb[0] || ba[0] > bb[2] || ba[3] < bb[1] || ba[1] > bb[3]) continue;
+      const hits = collideBodies2D(a, b);
+      if (!hits) continue;
+      for (const hit of hits) {
+        const rax0 = hit.point[0] - a.x, ray0 = hit.point[1] - a.y;
+        const rbx0 = hit.point[0] - b.x, rby0 = hit.point[1] - b.y;
+        const vax0 = a.vx - a.omega * ray0, vay0 = a.vy + a.omega * rax0;
+        const vbx0 = b.vx - b.omega * rby0, vby0 = b.vy + b.omega * rbx0;
+        const vn0 = (vbx0 - vax0) * hit.normal[0] + (vby0 - vay0) * hit.normal[1];
+        const e = vn0 < -restSlop ? Math.max(a.restitution, b.restitution) : 0;
+        manifolds.push({
+          ...hit,
+          restitutionBias: e * vn0,
+          normalImpulse: 0,
+          tangentImpulse: 0,
+          count: hits.length,
+        });
+      }
+    }
+  }
+
+  // 3. Sequential impulse solver (normal + Coulomb friction + distance / 2-DOF pin/hinge constraints)
+  for (let iter = 0; iter < world.iterations; iter++) {
+    for (let m = 0; m < manifolds.length; m++) {
+      const c = manifolds[m];
+      const { a, b, point, normal } = c;
+      const [nx, ny] = normal;
+      const rax = point[0] - a.x, ray = point[1] - a.y;
+      const rbx = point[0] - b.x, rby = point[1] - b.y;
+      const vax = a.vx - a.omega * ray, vay = a.vy + a.omega * rax;
+      const vbx = b.vx - b.omega * rby, vby = b.vy + b.omega * rbx;
+      const rvx = vbx - vax, rvy = vby - vay;
+      const vn = rvx * nx + rvy * ny;
+      const raCn = rax * ny - ray * nx;
+      const rbCn = rbx * ny - rby * nx;
+      const denomN = a.invMass + b.invMass + raCn * raCn * a.invI + rbCn * rbCn * b.invI;
+      if (denomN <= 1e-12) continue;
+      const jRaw = -(vn + c.restitutionBias) / denomN;
+      const prevJn = c.normalImpulse;
+      c.normalImpulse = Math.max(0, prevJn + jRaw);
+      const dJn = c.normalImpulse - prevJn;
+      if (dJn !== 0) {
+        if (Math.abs(dJn) > Math.min(a.mass || Infinity, b.mass || Infinity) * Math.max(1e-4, world.sleepLinVel) * 0.25) {
+          wakeBody(a); wakeBody(b);
+        }
+        const px = dJn * nx, py = dJn * ny;
+        a.vx -= px * a.invMass; a.vy -= py * a.invMass; a.omega -= raCn * dJn * a.invI;
+        b.vx += px * b.invMass; b.vy += py * b.invMass; b.omega += rbCn * dJn * b.invI;
+      }
+
+      // Tangent Coulomb friction
+      const tx = -ny, ty = nx;
+      const vax2 = a.vx - a.omega * ray, vay2 = a.vy + a.omega * rax;
+      const vbx2 = b.vx - b.omega * rby, vby2 = b.vy + b.omega * rbx;
+      const vt = (vbx2 - vax2) * tx + (vby2 - vay2) * ty;
+      const raCt = rax * ty - ray * tx;
+      const rbCt = rbx * ty - rby * tx;
+      const denomT = a.invMass + b.invMass + raCt * raCt * a.invI + rbCt * rbCt * b.invI;
+      if (denomT > 1e-12) {
+        const mu = Math.sqrt(a.friction * b.friction);
+        const jtRaw = -vt / denomT;
+        const maxJt = mu * c.normalImpulse;
+        const prevJt = c.tangentImpulse;
+        c.tangentImpulse = Math.max(-maxJt, Math.min(maxJt, prevJt + jtRaw));
+        const dJt = c.tangentImpulse - prevJt;
+        if (dJt !== 0) {
+          const px = dJt * tx, py = dJt * ty;
+          a.vx -= px * a.invMass; a.vy -= py * a.invMass; a.omega -= raCt * dJt * a.invI;
+          b.vx += px * b.invMass; b.vy += py * b.invMass; b.omega += rbCt * dJt * b.invI;
+        }
+      }
+    }
+
+    for (let k = 0; k < world.constraints.length; k++) {
+      const con = world.constraints[k];
+      if (con.type === 'spring') continue;
+      const { a, b } = con;
+      const wa = localToWorld2D(a, con.anchorA[0], con.anchorA[1]);
+      const wb = localToWorld2D(b, con.anchorB[0], con.anchorB[1]);
+      const dx = wb[0] - wa[0], dy = wb[1] - wa[1];
+      const rax = wa[0] - a.x, ray = wa[1] - a.y;
+      const rbx = wb[0] - b.x, rby = wb[1] - b.y;
+      const vax = a.vx - a.omega * ray, vay = a.vy + a.omega * rax;
+      const vbx = b.vx - b.omega * rby, vby = b.vy + b.omega * rbx;
+
+      if (con.type === 'pin' || con.type === 'hinge') {
+        const invM = a.invMass + b.invMass;
+        const kxx = invM + ray * ray * a.invI + rby * rby * b.invI;
+        const kxy = -rax * ray * a.invI - rbx * rby * b.invI;
+        const kyy = invM + rax * rax * a.invI + rbx * rbx * b.invI;
+        const det = kxx * kyy - kxy * kxy;
+        if (Math.abs(det) <= 1e-12) continue;
+        const bx = -((vbx - vax) + (con.stiffness / h) * dx);
+        const by = -((vby - vay) + (con.stiffness / h) * dy);
+        const jx = (kyy * bx - kxy * by) / det;
+        const jy = (kxx * by - kxy * bx) / det;
+        if (Math.hypot(jx, jy) > 1e-7) { wakeBody(a); wakeBody(b); }
+        a.vx -= jx * a.invMass; a.vy -= jy * a.invMass; a.omega -= (rax * jy - ray * jx) * a.invI;
+        b.vx += jx * b.invMass; b.vy += jy * b.invMass; b.omega += (rbx * jy - rby * jx) * b.invI;
+        continue;
+      }
+
+      const dist = Math.hypot(dx, dy);
+      if (dist < 1e-8) continue;
+      const nx = dx / dist, ny = dy / dist;
+      const relV = (vbx - vax) * nx + (vby - vay) * ny;
+      const raCn = rax * ny - ray * nx;
+      const rbCn = rbx * ny - rby * nx;
+      const denom = a.invMass + b.invMass + raCn * raCn * a.invI + rbCn * rbCn * b.invI;
+      if (denom <= 1e-12) continue;
+      const err = dist - con.restLen;
+      const bias = (err * con.stiffness) / h;
+      const imp = -(relV + bias) / denom;
+      if (Math.abs(imp) > 1e-7) { wakeBody(a); wakeBody(b); }
+      a.vx -= imp * nx * a.invMass; a.vy -= imp * ny * a.invMass; a.omega -= raCn * imp * a.invI;
+      b.vx += imp * nx * b.invMass; b.vy += imp * ny * b.invMass; b.omega += rbCn * imp * b.invI;
+    }
+  }
+
+  // 4. Integrate positions & positional Baumgarte correction + Jolt-style sleeping
+  for (let i = 0; i < n; i++) {
+    const b = bodies[i];
+    if (b.isStatic || b.sleeping) continue;
+    b.x += b.vx * h;
+    b.y += b.vy * h;
+    b.angle += b.omega * h;
+  }
+
+  for (let m = 0; m < manifolds.length; m++) {
+    const c = manifolds[m];
+    const corr = Math.max(0, c.depth - world.slop) * world.baumgarte / (c.a.invMass + c.b.invMass || 1) / c.count;
+    if (corr > 0) {
+      c.a.x -= corr * c.a.invMass * c.normal[0];
+      c.a.y -= corr * c.a.invMass * c.normal[1];
+      c.b.x += corr * c.b.invMass * c.normal[0];
+      c.b.y += corr * c.b.invMass * c.normal[1];
+    }
+  }
+
+  for (let i = 0; i < n; i++) {
+    const b = bodies[i];
+    if (b.isStatic || b.sleeping) continue;
+    if (Math.hypot(b.vx, b.vy) < world.sleepLinVel && Math.abs(b.omega) < world.sleepAngVel) {
+      b.sleepClock += h;
+      if (b.sleepClock >= world.sleepTime) {
+        b.vx = 0; b.vy = 0; b.omega = 0;
+        b.sleeping = true;
+      }
+    } else {
+      b.sleepClock = 0;
+    }
+  }
+
+  world.contacts = manifolds.map(m => ({
+    a: m.a.id,
+    b: m.b.id,
+    point: m.point,
+    normal: m.normal,
+    depth: m.depth,
+    normalImpulse: m.normalImpulse,
+    tangentImpulse: m.tangentImpulse,
+  }));
+  world.time += h;
+  world.steps += 1;
+  return world;
+}
+
+export function worldMomentum2D(world) {
+  let px = 0, py = 0, L = 0;
+  for (const b of world?.bodies || []) {
+    if (b.isStatic) continue;
+    px += b.mass * b.vx;
+    py += b.mass * b.vy;
+    L += b.inertia * b.omega + b.mass * (b.x * b.vy - b.y * b.vx);
+  }
+  return { px, py, L };
+}
+
+export function worldEnergy2D(world, ref = 0) {
+  let ke = 0, pe = 0;
+  const gx = world?.gravity?.[0] ?? 0;
+  const gy = world?.gravity?.[1] ?? -9.81;
+  const xRef = Array.isArray(ref) ? fin2d(ref[0], 0) : 0;
+  const yRef = Array.isArray(ref) ? fin2d(ref[1], 0) : fin2d(ref, 0);
+  for (const b of world?.bodies || []) {
+    if (b.isStatic) continue;
+    ke += 0.5 * b.mass * (b.vx * b.vx + b.vy * b.vy) + 0.5 * b.inertia * b.omega * b.omega;
+    pe += b.mass * (-gx * (b.x - xRef) - gy * (b.y - yRef));
+  }
+  return { ke, pe, total: ke + pe };
+}
+
+const sim2dCheckpoints = new WeakMap();
+
+function snapshotWorld2D(w) {
+  return {
+    time: w.time,
+    steps: w.steps,
+    contacts: (w.contacts || []).map(c => ({ ...c, point: [...c.point], normal: [...c.normal] })),
+    bodies: w.bodies.map(b => ({
+      x: b.x, y: b.y, vx: b.vx, vy: b.vy, angle: b.angle, omega: b.omega,
+      sleeping: b.sleeping, sleepClock: b.sleepClock,
+    })),
+  };
+}
+
+function restoreWorld2D(w, snap) {
+  w.time = snap.time;
+  w.steps = snap.steps;
+  w.contacts = (snap.contacts || []).map(c => ({ ...c, point: [...c.point], normal: [...c.normal] }));
+  for (let i = 0; i < w.bodies.length; i++) {
+    Object.assign(w.bodies[i], snap.bodies[i]);
+  }
+}
+
+export function simulateWorld2D(buildFn, t = 0, {
+  dt = 1 / 120,
+  maxSteps = 2400,
+  checkpointEvery = 30,
+  cacheKey = null,
+} = {}) {
+  if (typeof buildFn !== 'function') throw new TypeError('simulateWorld2D: buildFn required');
+  const h = Math.max(1e-5, fin2d(dt, 1 / 120));
+  const targetSteps = Math.max(0, Math.min(maxSteps, Math.round(Math.max(0, Number(t) || 0) / h)));
+  const world = buildFn();
+
+  const fullKey = `${cacheKey || '_default'}@${h}`;
+  let cache = sim2dCheckpoints.get(buildFn)?.get(fullKey);
+  if (!cache) {
+    let byKey = sim2dCheckpoints.get(buildFn);
+    if (!byKey) { byKey = new Map(); sim2dCheckpoints.set(buildFn, byKey); }
+    cache = new Map([[0, snapshotWorld2D(world)]]);
+    byKey.set(fullKey, cache);
+  }
+
+  let bestStep = 0;
+  for (const s of cache.keys()) {
+    if (s <= targetSteps && s > bestStep) bestStep = s;
+  }
+  if (bestStep > 0 && cache.has(bestStep)) {
+    restoreWorld2D(world, cache.get(bestStep));
+  }
+  const stride = Math.max(1, Math.floor(checkpointEvery));
+  for (let s = bestStep + 1; s <= targetSteps; s++) {
+    stepWorld2D(world, h);
+    if (s % stride === 0 && !cache.has(s) && cache.size < 120) {
+      cache.set(s, snapshotWorld2D(world));
+    }
+  }
+  return world;
 }

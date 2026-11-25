@@ -6,36 +6,36 @@
       "name": "llms-summary",
       "path": "llms.txt",
       "mediaType": "text/plain",
-      "size": 7637,
-      "sha256": "8108fe86faadc947d5fea7a69cede7ff67e8b603ba4cd18c6fb9bff01a2bcea4"
+      "size": 8450,
+      "sha256": "bd5b6302c3d340f127b27a4fcf06d4ba8fc97c1cca58eeec1194c1dba4c55788"
     },
     {
       "name": "llms-full",
       "path": "llms-full.txt",
       "mediaType": "text/plain",
-      "size": 60772,
-      "sha256": "917eb5ee4dea663bfb1b6b12b845f3ec85e333285045dff2e2ada99b6c087f36"
+      "size": 63960,
+      "sha256": "7d34d3193f903c81a1874c33aebac957b9328d58a5eb9f728765abebe36b4b4a"
     },
     {
       "name": "examples-catalog-json",
       "path": "catalog.json",
       "mediaType": "application/json",
-      "size": 24963,
-      "sha256": "fd86d3569729470744894590236491b9ae6d878dfd87eedc30ee5dda395601cb"
+      "size": 25422,
+      "sha256": "9090619c95f6f04bc30fd9e569e6421e7e362391176fce8950f02636814cba6a"
     },
     {
       "name": "examples-catalog-md",
       "path": "examples/catalog.md",
       "mediaType": "text/markdown",
-      "size": 12924,
-      "sha256": "17cc00bb69640d2aedb13a63d8b54a6c71ee7ac19e80dea59a03efb938f64131"
+      "size": 13166,
+      "sha256": "227dd3138d2552fa8342fdabc5016cb0c70cc85051268617bbb371378674f1dd"
     },
     {
       "name": "examples-grammars-md",
       "path": "examples/grammars.md",
       "mediaType": "text/markdown",
-      "size": 12984,
-      "sha256": "37610dc7a4bb9ec308fbd903412770718e5933af88aae1a5dd93c837d44f6a04"
+      "size": 14894,
+      "sha256": "f0bcc0c3d39a19f2001d6d6686ab977acf3723631a5a2164af698b910a224189"
     }
   ]
 }

@@ -7,9 +7,9 @@ export const SUBJECT = {
   name: 'Minimal examples',
   blurb: 'one small figure per grammar, built from the building blocks',
   chapters: ['book'],
-  figures: ['machine', 'explorer', 'sandbox', 'teardown', 'blueprint', 'workbench'],
-  hero: 'Seven figures, about fifty lines each.',
-  tagline: 'A book, a machine, an explorer, a sandbox, a mechanical teardown, a 2D-to-3D blueprint and a course workbench, each built from the building blocks',
+  figures: ['machine', 'explorer', 'sandbox', 'teardown', 'blueprint', 'workbench', 'story'],
+  hero: 'Eight figures, about fifty lines each.',
+  tagline: 'A book, a machine, an explorer, a sandbox, a mechanical teardown, a 2D-to-3D blueprint, a course workbench, and a branching story, each built from the building blocks',
   // contents-page cards (tools/site.mjs); page: the book page, at: the tour time tools/cards.mjs draws the picture from
   cards: {
     book: { section: 'Book', title: 'The derivative is the slope', sub: 'a tangent sliding along a cubic', pages: 3, page: 1,
@@ -26,6 +26,8 @@ export const SUBJECT = {
       alt: 'A 2D architectural floorplan cut at 1.20 metres with black pochè walls and dimension chains rising into a 3D passive-solar room' },
     workbench: { section: 'Workbench', title: 'Big-O growth steps', sub: '3-column isometric workbench, synchronized pseudocode and live step diffs', grammar: 'workbench', at: 7.5,
       alt: 'Four growing isometric platforms of hatched coral blocks comparing constant, logarithmic, linear and quadratic step counts' },
+    story: { section: 'Story', title: 'Why Does Doubling R Double τ?', sub: 'branching Ink script with stage #tags and mastery tracking', grammar: 'story', at: 2.0,
+      alt: 'An interactive RC circuit board synchronized with branching Socratic choices and live Vc(t) curve' },
   },
   links: [],
   source: 'https://github.com/saxster/atlas',

@@ -4,6 +4,8 @@
 // live 1-2-5 metric ScaleBar (lengthMm), Textured | Paper & Ink wireframe mode, and camera-preserving variants.
 import * as THREE from 'three';
 import { auditDeliverable } from '../engine/mesh-audit.js';
+import { buildBbmodelGroup, applyBbmodelPose } from '../engine/cad_kit.js';
+import { sampleBbmodelPose } from '../engine/bbmodel.js';
 
 export { auditDeliverable };
 
@@ -31,6 +33,7 @@ export async function showSpecimen(el, spec, { background = '#fbfbfa' } = {}) {
       : { ...(spec || {}) };
 
   let root = null;
+  let bbBuilt = null;
   let source = cfg.source || '';
   if (cfg.build) {
     const built = await cfg.build(THREE);
@@ -42,9 +45,22 @@ export async function showSpecimen(el, spec, { background = '#fbfbfa' } = {}) {
       if (o.geometry) o.geometry = o.geometry.clone();
       if (o.material) o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone();
     });
+  } else if (cfg.bbmodel) {
+    bbBuilt = buildBbmodelGroup(cfg.bbmodel, { materialMode: 'standard', ...(cfg.bbOpts || {}) });
+    root = bbBuilt.root;
+    if (!source) source = bbBuilt.parsed?.name || 'bbmodel';
   } else if (cfg.src) {
-    root = await loadGLTF(cfg.src);
-    if (!source) source = cfg.src.split('/').pop();
+    if (/\.bbmodel(?:[?#].*)?$/i.test(cfg.src)) {
+      const resp = await fetch(cfg.src);
+      if (!resp.ok) throw new Error(`Failed to load ${cfg.src}: ${resp.status}`);
+      const json = await resp.json();
+      bbBuilt = buildBbmodelGroup(json, { materialMode: 'standard', ...(cfg.bbOpts || {}) });
+      root = bbBuilt.root;
+      if (!source) source = cfg.src.split('/').pop();
+    } else {
+      root = await loadGLTF(cfg.src);
+      if (!source) source = cfg.src.split('/').pop();
+    }
   }
   if (!root) throw new Error('showSpecimen: no 3D specimen object or GLB source provided');
 
@@ -307,6 +323,13 @@ export async function showSpecimen(el, spec, { background = '#fbfbfa' } = {}) {
   return {
     audit,
     source: source || `${audit.tris.toLocaleString()} triangles`,
+    bbmodel: bbBuilt,
+    setPose(animName, t = 0) {
+      if (!bbBuilt) return;
+      const pose = sampleBbmodelPose(bbBuilt.parsed, animName, t);
+      applyBbmodelPose(bbBuilt, pose);
+      drawOnce();
+    },
     setInkMode,
     destroy() {
       spinning = false;
@@ -322,9 +345,20 @@ export async function showSpecimen(el, spec, { background = '#fbfbfa' } = {}) {
       setInkMode(false);
       plasterMat.dispose();
       wireMat.dispose();
+      const disposedMats = new Set();
       scene.traverse(o => {
         if (o.geometry) o.geometry.dispose();
-        if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose?.());
+        if (o.material) {
+          const mats = Array.isArray(o.material) ? o.material : [o.material];
+          for (const m of mats) {
+            if (!m || disposedMats.has(m) || m.isShaderMaterial) continue;
+            disposedMats.add(m);
+            for (const tk of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap']) {
+              m[tk]?.dispose?.();
+            }
+            m.dispose?.();
+          }
+        }
       });
       renderer.dispose();
       renderer.forceContextLoss();

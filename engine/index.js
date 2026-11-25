@@ -12,6 +12,8 @@ export {
   sCurveIndex, snapLogStop, eventKeyframes, bindPlaybackLifecycle,
   MOTION_FEELS, MOTION_PRESETS, SPRING_PRESETS, springFromDurationBounce, normalizeMotionFeel, applyMotionFeel,
   stepSpring, areaSquash, leadFollowAxes, sizeWeightedPull,
+  timeline, createFixedStepper, stepFixed, defineParamSchema, validateParams, fuzzParamSamples,
+  autoFrameCamera, createSignalBus,
 } from './stage.js';
 export { auditDeliverable } from './mesh-audit.js';
 export { mountFigure } from './mount.js';
@@ -21,6 +23,7 @@ export { startMachine, speedLabel } from './machine.js';
 export { startExplorer } from './explorer.js';
 export { startSandbox } from './sandbox.js';
 export { startWorkbench, computeWorkbenchTour, normalizeCurriculum, computeWorkbenchProgress, buildStepOutcome } from './workbench.js';
+export { startStory } from './story-runner.js';
 export { part, box, cyl, xAxis, zAxis, lines, arrow, setArrow, rod, liveTube, gearGeo, gear, rackGeo, rack, spring, shadeMat, PALETTE, TONE, V, applyTheme, setLiveAccent } from './parts.js';
 export { createAssemblyController, normalPassTone, createRenderDiff, computeBlitViewport, createSharedBlitPool } from './render.js';
 export { axes, plot, area, surface, curve, vector, field, streamline, fieldLines, flowBeads, lattice, blob, particles, molecule, parseXYZ, linkage, canvasPlate, billboard } from './prims.js';
@@ -28,8 +31,13 @@ export { chart, samples, scale, moveCursor, moveTangent, setLivePath, interpView
 export { renderControl, updateControl, bindControls, mountControlModeBar, createAutoplayDirector, ensureDiegeticStyles, STATUS_ORB_VARIANTS, statusOrb, compareCurtain, bindCompareCurtain, previewStage, bindPreviewStage, mountFloatingDock, createUndoStack, showActionReceipt, stepSpaceDeck, mountSpaceDeck, holdToConfirm, bindHoldToConfirm, rollDigits, updateRollDigits, previewRail, bindPreviewRail, createRefractionMap, refractionFilterSvg, mountOpticalLoupe, slideToConfirm, bindSlideToConfirm, bindPullPhysics } from './diegetic.js';
 export { checks, near, deriv, integ, bisect, rk4, mean, variance, meanWithin, chiSquare, chiSquareCDF, chiSquareCritical, normalQuantile, binomial, checkLinkLengths } from './checks.js';
 export { circleIntersect, sliderCrank, fourBar, gearRatio, rackPinion, differential, createSolver, twoLinkIK, fabrik, jacobianIK } from './kinematics.js';
-export { solveLinear, solveNetwork, quantileSeeds, opticSag, traceAxisymmetricRays, perceptualGlow, computeRefractionField } from './solvers.js';
-export { playTone, playBoop, playClick, playKnock, createHum, mountSoundToggle } from './sound.js';
+export { solveLinear, solveNetwork, quantileSeeds, opticSag, traceAxisymmetricRays, perceptualGlow, computeRefractionField, createWorld2D, addBody2D, addConstraint2D, stepWorld2D, worldMomentum2D, worldEnergy2D, simulateWorld2D } from './solvers.js';
+export { SFX_WAVEFORMS, SFX_PRESETS, normalizeSfxRecipe, synthSfxSamples, encodeWav, resolveVoiceSfx } from './sfx.js';
+export { playTone, playBoop, playClick, playKnock, createHum, mountSoundToggle, playRecipe, computeSpatialMix, playSpatial, createSoundEngine } from './sound.js';
+export { normalizeLayout, parseLdtk, resolveAutoTiles, layoutToPlanSpec, layoutToIsoSpec, layoutToNetwork } from './layout.js';
+export { parseBbmodel, sampleBbmodelPose } from './bbmodel.js';
+export { parseInk, createStory, auditStoryGraph } from './story.js';
+export { createRoomState, diffRoomPatch, applyRoomPatch, tallyPredictions, createLocalRoom } from './room.js';
 export { scrub, val, term, byrne, aside, paramChip, codeBlock, badge, foilCard, diffList, diffStepState, beatBadge, calloutBox, learnChecklist, stateTable, frameInspector, bindProse, anatomyOverlay, bindAnatomyOverlay } from './prose.js';
 export { breadboard, mcuBoard, jumperWire, ledComponent, resistorComponent, servoComponent, ultrasonicComponent, braidedRope } from './phys_kit.js';
 export * from './cad_kit.js';

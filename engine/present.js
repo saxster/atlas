@@ -1,5 +1,6 @@
 // engine/present.js — Live interactive 16:9 presentation & lecture mode (?present, Shift+P).
 // Zero Three.js imports; buildSlideMeta() is pure and Node-testable.
+import { createLocalRoom, diffRoomPatch } from './room.js';
 
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 const stripTags = s => String(s ?? '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
@@ -48,6 +49,56 @@ export function mountPresentMode({
   let notesOpen = false;
   let blankOpen = false;
   let laserOn = false;
+  const searchParams = !renderOnly && typeof location !== 'undefined'
+    ? new URLSearchParams(location.search)
+    : null;
+  const roomId = searchParams?.get('room') || null;
+  const roomRole = searchParams?.get('role') === 'peer' ? 'peer' : 'host';
+  let syncingRoom = false;
+  const clampIdx = idx => Math.max(0, Math.min(Math.max(1, count) - 1, Number(idx) || 0));
+  let lastSent = { slide: clampIdx(getIndex?.()), notes: false, focus: false };
+  let pendingRemoteSlide = null;
+  let pendingTimer = 0;
+  let room = null;
+  const ensureRoom = () => {
+    if (room || !roomId || !active) return;
+    lastSent = { slide: clampIdx(getIndex?.()), notes: notesOpen, focus: blankOpen };
+    room = createLocalRoom(roomId, {
+      role: roomRole,
+      initial: { slide: lastSent.slide, notes: notesOpen, focus: blankOpen },
+      onPatch(patch) {
+        syncingRoom = true;
+        try {
+          const curIdx = clampIdx(getIndex?.());
+          if (typeof patch.slide === 'number') {
+            const targetSlide = clampIdx(patch.slide);
+            if (targetSlide !== curIdx) {
+              pendingRemoteSlide = targetSlide;
+              if (pendingTimer) clearTimeout(pendingTimer);
+              pendingTimer = setTimeout(() => { pendingRemoteSlide = null; }, 1200);
+              goTo(targetSlide);
+            } else {
+              pendingRemoteSlide = null;
+            }
+          }
+          if (typeof patch.notes === 'boolean') notesOpen = patch.notes;
+          if (typeof patch.focus === 'boolean') blankOpen = patch.focus;
+          const settledIdx = clampIdx(getIndex?.());
+          if (pendingRemoteSlide !== null && settledIdx === pendingRemoteSlide) pendingRemoteSlide = null;
+          lastSent = {
+            slide: pendingRemoteSlide ?? settledIdx,
+            notes: notesOpen,
+            focus: blankOpen,
+          };
+          syncDomClasses();
+          sync();
+        } finally {
+          syncingRoom = false;
+        }
+      },
+    });
+  };
+  if (active) ensureRoom();
 
   const root = document.createElement('div');
   root.className = 'prs-shell';
@@ -112,12 +163,26 @@ export function mountPresentMode({
 
     notes.innerHTML = `<div class="prs-notes-head"><span>Speaker Notes · ${esc(meta.counter)}</span><button type="button" data-prs="notes">Close</button></div><div class="prs-notes-body">${meta.notesHtml || '<p>No notes on this slide.</p>'}</div>`;
     notes.hidden = !(active && notesOpen && !renderOnly);
+    if (room && !syncingRoom) {
+      if (pendingRemoteSlide !== null && meta.index === pendingRemoteSlide) pendingRemoteSlide = null;
+      const nextState = {
+        slide: pendingRemoteSlide !== null ? lastSent.slide : meta.index,
+        notes: notesOpen,
+        focus: blankOpen,
+      };
+      const delta = diffRoomPatch(lastSent, nextState);
+      if (Object.keys(delta).length > 0) {
+        lastSent = nextState;
+        room.sendPatch(delta);
+      }
+    }
   }
 
   function setActive(flag) {
     const next = Boolean(flag);
     if (next === active && root.hidden === !next) return active;
     active = next;
+    if (active) ensureRoom();
     if (!active) {
       notesOpen = false;
       blankOpen = false;
@@ -135,8 +200,8 @@ export function mountPresentMode({
     if (!act) return;
     e.stopPropagation();
     const cur = Number(getIndex?.()) || 0;
-    if (act === 'prev') goTo(Math.max(0, cur - 1));
-    else if (act === 'next') goTo(Math.min(count - 1, cur + 1));
+    if (act === 'prev') { pendingRemoteSlide = null; goTo(Math.max(0, cur - 1)); }
+    else if (act === 'next') { pendingRemoteSlide = null; goTo(Math.min(count - 1, cur + 1)); }
     else if (act === 'notes') { notesOpen = !notesOpen; sync(); }
     else if (act === 'blank') { blankOpen = !blankOpen; syncDomClasses(); sync(); }
     else if (act === 'laser') { laserOn = !laserOn; laser.hidden = !laserOn; sync(); }
@@ -183,10 +248,12 @@ export function mountPresentMode({
     } else if (k === 'ArrowRight' || k === 'PageDown' || (k === ' ' && !e.target?.closest?.('button, a'))) {
       e.preventDefault();
       e.stopImmediatePropagation();
+      pendingRemoteSlide = null;
       goTo(Math.min(count - 1, (Number(getIndex?.()) || 0) + 1));
     } else if (k === 'ArrowLeft' || k === 'PageUp') {
       e.preventDefault();
       e.stopImmediatePropagation();
+      pendingRemoteSlide = null;
       goTo(Math.max(0, (Number(getIndex?.()) || 0) - 1));
     }
   };
@@ -198,11 +265,14 @@ export function mountPresentMode({
 
   return {
     root,
+    get room() { return room; },
     sync,
     setActive,
     toggle() { return setActive(!active); },
     isActive: () => active,
     destroy() {
+      if (pendingTimer) clearTimeout(pendingTimer);
+      room?.close();
       root.removeEventListener('click', onBarClick);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('keydown', onKeyDown, { capture: true });

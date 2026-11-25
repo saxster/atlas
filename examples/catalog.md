@@ -96,6 +96,7 @@ trigonometry, calculus, linear algebra, differential equations and Fourier serie
 | `physics/optics-bench` | `machine` | From 2D ray diagram to 3D optical bench | thin-lens principal rays, 270° lens revolution and magnification | `examples/physics/optics-bench/` | `examples/physics/optics-bench/?present` |
 | `physics/dc-motor` | `explorer` | The split-ring trick | why a brushed DC motor flips its own current every half-turn instead of trapping at 90° | `examples/physics/dc-motor/` | `examples/physics/dc-motor/?present` |
 | `physics/sensor-bench` | `explorer` | The hot-air echo illusion | why an ultrasonic rangefinder under-reads distance when the air warms up | `examples/physics/sensor-bench/` | `examples/physics/sensor-bench/?present` |
+| `physics/contact-sandbox` | `explorer` | Contact & Impulse Sandbox | how normal impulses, Coulomb friction, and restitution reshape multi-body collisions | `examples/physics/contact-sandbox/` | `examples/physics/contact-sandbox/?present` |
 
 ## Atlas of Statistics (`examples/statistics/`)
 

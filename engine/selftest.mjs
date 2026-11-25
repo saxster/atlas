@@ -783,7 +783,7 @@ C.check('samples: n + 1 points, both ends', samples(0, 1, 4, x => x * x).length 
 }
 { // Programmatic boot package assembler & strict router (cli/boot.mjs)
   const { TARGETS, boot } = await import('../cli/boot.mjs');
-  const allTargetsOk = TARGETS.length === 30 && TARGETS.every(t => {
+  const allTargetsOk = TARGETS.length === 34 && TARGETS.every(t => {
     const res = boot(t.slug);
     const hasTemplates = t.kind !== 'grammar' || (res.templates?.['model.js'] && res.templates?.['checks.mjs'] && (res.templates?.['world.js'] || res.templates?.['scene.js']));
     const hasVoiceDoc = t.kind !== 'voice' || (Boolean(res.voiceDoc) && res.markdown.includes('## Creator Voice Guide'));
@@ -799,7 +799,7 @@ C.check('samples: n + 1 points, both ends', samples(0, 1, 4, x => x * x).length 
   const noMatchRes = boot('underwater basketweaving');
   const listRes = boot('', { list: true });
 
-  C.check('cli/boot.mjs: all 7 grammars, 11 kits & 12 creator voices assemble live boot packages, complete triggers route, partial overlaps abstain (exit 0), and non-matches exit 3',
+  C.check('cli/boot.mjs: all 8 grammars, 14 kits & 12 creator voices assemble live boot packages, complete triggers route, partial overlaps abstain (exit 0), and non-matches exit 3',
     allTargetsOk
     && trigExplorer.matched && trigExplorer.slug === 'explorer'
     && trigBlueprint.matched && trigBlueprint.slug === 'blueprint'
@@ -810,7 +810,7 @@ C.check('samples: n + 1 points, both ends', samples(0, 1, 4, x => x * x).length 
     && boot('mcp server').slug === 'workflow'
     && !abstainRes.matched && abstainRes.exitCode === 0 && abstainRes.candidates?.length > 0
     && !noMatchRes.matched && noMatchRes.exitCode === 3 && noMatchRes.candidates?.length === 0
-    && !listRes.matched && listRes.exitCode === 0 && listRes.targets?.length === 30);
+    && !listRes.matched && listRes.exitCode === 0 && listRes.targets?.length === 34);
 }
 { // Pure conservation solvers, equal-flux quantileSeeds & 3D axisymmetric ray tracing (engine/solvers.js)
   const { solveNetwork, quantileSeeds, traceAxisymmetricRays } = await import('./solvers.js');
@@ -1993,10 +1993,10 @@ C.check('samples: n + 1 points, both ends', samples(0, 1, 4, x => x * x).length 
   const mStats = await srv.handleMessage({ jsonrpc: '2.0', id: 14, method: 'tools/call', params: { name: 'atlas_corpus_stats', arguments: {} } });
   const mUiLint = await srv.handleMessage({ jsonrpc: '2.0', id: 15, method: 'tools/call', params: { name: 'atlas_ui_lint', arguments: {} } });
   const firstEx = mEx.result?.structuredContent?.examples?.[0];
-  C.check('cli/mcp.mjs: initialize, ping, tools(11), resources(6), tools/call, stats, ui_lint & provenance',
+  C.check('cli/mcp.mjs: initialize, ping, tools(14), resources(6), tools/call, stats, ui_lint & provenance',
     mInit.result?.serverInfo?.name === '@saxster/atlas'
     && mPing.result && Object.keys(mPing.result).length === 0
-    && mTools.result?.tools?.length === 11
+    && mTools.result?.tools?.length === 14
     && mResList.result?.resources?.length === 6
     && (mResRead.result?.contents?.[0]?.text || '').includes('plotter-draft')
     && mResMiss.error?.code === -32002
@@ -2385,7 +2385,308 @@ C.check('samples: n + 1 points, both ends', samples(0, 1, 4, x => x * x).length 
     repoClosure.ok && repoClosure.filesChecked >= 30
     && !badClosureRes.ok && badClosureRes.issues.length === 4
     && grammarsMd.includes('**Use it for:**') && grammarsMd.includes('**Not for:**') && grammarsMd.includes('examples/minimal/workbench/model.js')
-    && llms.includes('7 Grammars (One Verb Each)') && llms.includes('Use it for:'),
+    && llms.includes('8 Grammars (One Verb Each)') && llms.includes('Use it for:'),
     repoClosure.issues.join('; '));
+}
+
+// ---------- Game-dev OSS Integration (Slices 1-6) ----------
+{
+  const { SFX_PRESETS, normalizeSfxRecipe, synthSfxSamples, encodeWav, resolveVoiceSfx } = await import('./sfx.js');
+  const { computeSpatialMix, createSoundEngine, playRecipe, playSpatial } = await import('./sound.js');
+  const { timeline, createFixedStepper, stepFixed, defineParamSchema, validateParams, fuzzParamSamples } = await import('./motion.js');
+  const { autoFrameCamera } = await import('./framing.js');
+  const { createSignalBus } = await import('./stage.js');
+  const { createMcpServer } = await import('../cli/mcp.mjs');
+  const { normalizeLayout, parseLdtk, resolveAutoTiles, layoutToPlanSpec, layoutToIsoSpec, layoutToNetwork } = await import('./layout.js');
+  const { parseBbmodel, sampleBbmodelPose } = await import('./bbmodel.js');
+  const { buildBbmodelGroup, applyBbmodelPose } = await import('./cad_kit.js');
+  const { solveNetwork, createWorld2D, addBody2D, addConstraint2D, stepWorld2D, worldMomentum2D, worldEnergy2D, simulateWorld2D } = await import('./solvers.js');
+  const { loadRapier, createCheckpointedWorld, extractContactForces } = await import('../adapters/physics.js');
+  const { parseInk, createStory, auditStoryGraph } = await import('./story.js');
+  const { createRoomState, diffRoomPatch, applyRoomPatch, tallyPredictions } = await import('./room.js');
+
+  // Slice 1: sfx.js + sound.js + cli/score.mjs
+  const s1 = synthSfxSamples('coin', { seed: 42, sampleRate: 24000 });
+  const s2 = synthSfxSamples('coin', { seed: 42, sampleRate: 24000 });
+  const coinNull = normalizeSfxRecipe({ preset: 'coin', freq: null });
+  const protoLookup = normalizeSfxRecipe('toString');
+  const wav = encodeWav(s1, s1, 24000);
+  const voiceCoin = resolveVoiceSfx('ncase-playable-toy', 'confirm');
+  const mixR = computeSpatialMix([6, 0, 0], { position: [0, 0, 10], right: [1, 0, 0], forward: [0, 0, -1] });
+  const eng = createSoundEngine({ maxVoices: 0, masterGain: 0 });
+  const engHum = eng.hum();
+  engHum.update(0.5);
+  engHum.stop();
+  eng.destroy();
+  // Mock WebAudio context verifying gain:0 mute, maxVoices cap, and playSpatial up-vector orientation
+  let startedSrcs = 0;
+  let stoppedSrcs = 0;
+  let listenerUpZ = null;
+  const mockAudioCtx = {
+    state: 'running',
+    currentTime: 0,
+    sampleRate: 24000,
+    destination: { node: 'dest' },
+    listener: {
+      positionX: { setValueAtTime() {} }, positionY: { setValueAtTime() {} }, positionZ: { setValueAtTime() {} },
+      forwardX: { setValueAtTime() {} }, forwardY: { setValueAtTime() {} }, forwardZ: { setValueAtTime() {} },
+      upX: { setValueAtTime() {} }, upY: { setValueAtTime() {} }, upZ: { setValueAtTime(v) { listenerUpZ = v; } },
+    },
+    createBuffer(ch, len) { return { getChannelData: () => new Float32Array(len), copyToChannel() {} }; },
+    createBufferSource() { return { buffer: null, connect() {}, start() { startedSrcs++; }, stop() { stoppedSrcs++; } }; },
+    createGain() { return { gain: { setValueAtTime() {} }, connect() {} }; },
+    createStereoPanner() { return { pan: { setValueAtTime() {} }, connect() {} }; },
+    createPanner() {
+      return {
+        positionX: { setValueAtTime() {} }, positionY: { setValueAtTime() {} }, positionZ: { setValueAtTime() {} },
+        connect() {},
+      };
+    },
+  };
+  const mutedPlay = playRecipe(mockAudioCtx, 'click', { gain: 0 });
+  const spPlay = playSpatial(mockAudioCtx, 'click', [1, 0, 0], { position: [0, 0, 5], up: [0, 0, 1], right: [1, 0, 0], forward: [0, -1, 0] });
+  C.check('Slice 1 (sfx.js & sound.js): deterministic PCM, null/proto guards, gain=0 silence, maxVoices clamp & spatial up-vector',
+    s1.length > 500
+    && s1.every((v, i) => v === s2[i] && v >= -1 && v <= 1)
+    && coinNull.freq === SFX_PRESETS.coin.freq && protoLookup.wave === SFX_PRESETS.click.wave
+    && wav[0] === 82 && wav[1] === 73 && wav[2] === 70 && wav[3] === 70
+    && voiceCoin.arpMult === SFX_PRESETS.coin.arpMult
+    && mixR.pan > 0.3 && mixR.gain > 0 && mixR.gain <= 1
+    && normalizeSfxRecipe('zap').wave === 'saw'
+    && mutedPlay === null && spPlay !== null && listenerUpZ === 1 && startedSrcs === 1 && stoppedSrcs === 0);
+
+  // Slice 2: timeline, stepFixed, paramSchema, autoFrameCamera, createSignalBus
+  const tlA = timeline([
+    { id: 'move', prop: 'x', at: 1, dur: 1, from: 10, to: 20, ease: 'linear' },
+    { id: 'early', prop: 'x', at: 0, dur: 1, from: 0, to: 10, ease: 'linear' },
+    { prop: 'y', after: 'move', dur: 0, from: [0, 0], to: [4, 8], ease: 'linear' },
+  ], 1.5);
+  const tlB = timeline([
+    { id: 'move', prop: 'x', at: 0, dur: 1, from: 0, to: 10, ease: 'linear' },
+    { prop: 'y', after: 'move', dur: 1, from: [0, 0], to: [4, 8], ease: 'linear' },
+  ], 1.5);
+  const stepper = createFixedStepper({ dt: 1 / 60, maxSubsteps: 4 });
+  const stRes = stepFixed(stepper, 5.0, null);
+  const pSchema = defineParamSchema({
+    k: { value: 2, min: 1, max: 5, step: 0.5, unit: ' N/m' },
+    mode: { value: 'a', options: ['a', 'b', 'c'] },
+  });
+  const valRes = validateParams(pSchema, { k: 99, mode: 'a' });
+  const badNull = validateParams(pSchema, { k: null, mode: 'a' });
+  const fuzz = fuzzParamSamples(pSchema, 3, 6);
+  const cam = autoFrameCamera({ min: [-2, -1, -1], max: [2, 3, 1] }, { fov: 18, aspect: 1.5, az: 30, el: 20 });
+  const camEmpty = autoFrameCamera({ isEmpty: () => true, min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] });
+  const bus = createSignalBus();
+  let gotSig = 0;
+  const unsub = bus.on('ping', p => { gotSig += p; });
+  const onceFn = p => { gotSig += p * 10; };
+  bus.once('ping', onceFn);
+  bus.emit('ping', 2);
+  bus.once('ping', onceFn);
+  bus.off('ping', onceFn);
+  bus.emit('ping', 2);
+  unsub();
+  bus.emit('ping', 2);
+  C.check('Slice 2 (motion.js, framing.js, stage.js): sorted timeline + dur=0, clamped stepFixed alpha<1, strict paramSchema, empty-Box3 framing & SignalBus',
+    near(tlA.x, 15, 1e-9) && near(tlB.x, 10, 1e-9) && near(tlA.y[0], 0, 1e-9) && near(tlB.y[0], 2, 1e-9) && tlB.duration === 2
+    && stRes.ticks === 4 && stRes.alpha >= 0 && stRes.alpha < 1
+    && valRes.ok && valRes.values.k === 5 && valRes.clamped.includes('k') && !badNull.ok
+    && fuzz.length === 6 && fuzz[0].k === 1 && fuzz[1].k === 5
+    && ['a', 'b', 'c'].every((m, idx) => fuzz[idx].mode === m)
+    && near(cam.target[1], 1, 1e-6) && cam.dist > 5 && Number.isFinite(camEmpty.dist)
+    && gotSig === 24);
+
+  // Slice 3: MCP 14 tools + path containment + cli/score.mjs T.cues A/V sync
+  const mcp = createMcpServer();
+  const listRes = await mcp.handleMessage({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
+  const toolNames = (listRes?.result?.tools || []).map(t => t.name);
+  const escRes = await mcp.handleMessage({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'atlas_run_inspect', arguments: { figure: '../../etc' } } });
+  const escFlagRes = await mcp.handleMessage({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'atlas_critic', arguments: { figures: ['--help'] } } });
+  C.check('Slice 3 (cli/mcp.mjs): exposes 14 tools & blocks workspace/flag escapes',
+    toolNames.length === 14
+    && toolNames.includes('atlas_new') && toolNames.includes('atlas_run_inspect') && toolNames.includes('atlas_auto_frame')
+    && Boolean(escRes?.error) && Boolean(escFlagRes?.error));
+
+  // Slice 4: layout.js + bbmodel.js + cad_kit.js
+  const ldtk = {
+    levels: [{
+      layerInstances: [
+        { __type: 'IntGrid', __cWid: 3, __cHei: 3, intGridCsv: [1, 1, 1, 1, 0, 0, 1, 0, 0] },
+        {
+          __type: 'Entities',
+          __gridSize: 16,
+          entityInstances: [
+            { iid: 'gnd', __identifier: 'ground', __grid: [0, 0], fieldInstances: [] },
+            { iid: 'n1', __identifier: 'node', __grid: [1, 0], fieldInstances: [{ __identifier: 'V', __value: { entityIid: 'gnd' } }] },
+            { iid: 'n2', __identifier: 'node', __grid: [2, 0], fieldInstances: [{ __identifier: 'R', __value: { entityIid: 'n1' } }, { __identifier: 'R2', __value: { entityIid: 'gnd' } }, { __identifier: 'diff', __value: null }] },
+          ],
+        },
+      ],
+    }],
+  };
+  const lay = parseLdtk(ldtk);
+  const tiles = resolveAutoTiles(lay);
+  const plan = layoutToPlanSpec(normalizeLayout({ grid: ['###', '#.#', '###'] }));
+  const maxWallX = Math.max(...plan.walls.flatMap(w => [w.x0, w.x1]));
+  const iso = layoutToIsoSpec(lay);
+  const netSpec = layoutToNetwork(lay, { defaultR: 2 });
+  const netSol = solveNetwork(netSpec.nodeCount, netSpec.branches);
+  const bbJson = {
+    name: 'arm_prop',
+    elements: [
+      { uuid: 'e1', name: 'base', from: [-4, 0, -4], to: [4, 8, 4], origin: [0, 0, 0], rotation: [0, 0, 0], color: 1 },
+      { uuid: 'e2', name: 'tip', from: [-2, 8, -2], to: [2, 16, 2], origin: [0, 8, 0], rotation: [15, 30, 45], color: 2 },
+    ],
+    groups: [{ uuid: 'b1', name: 'arm', origin: [0, 8, 0], rotation: [0, 0, 0], children: ['e1', 'e2'] }],
+    outliner: ['b1'],
+    animations: [{
+      name: 'wave',
+      length: 1,
+      loop: 'loop',
+      animators: {
+        b1: {
+          name: 'arm',
+          keyframes: [
+            { channel: 'rotation', time: 0, interpolation: 'step', data_points: [{ x: 0, y: 0, z: 10 }] },
+            { channel: 'rotation', time: 1, interpolation: 'linear', data_points: [{ x: 0, y: 0, z: 90 }] },
+            { channel: 'scale', time: 0, data_points: [{ x: 0, y: 0, z: 0 }] },
+            { channel: 'scale', time: 1, data_points: [{ x: 1, y: 1, z: 1 }] },
+          ],
+        },
+      },
+    }],
+  };
+  const bbParsed = parseBbmodel(bbJson);
+  const bbPoseA = sampleBbmodelPose(bbParsed, 'wave', 0.5);
+  const bbPoseStep = sampleBbmodelPose(bbParsed, 'wave', 0.25);
+  const bbGroup = buildBbmodelGroup(bbParsed);
+  applyBbmodelPose(bbGroup, bbPoseA);
+  C.check('Slice 4 (layout.js, bbmodel.js, cad_kit.js): null props, corner-exact plan, Blockbench 5.0 groups, scale=0, step & ZYX pivot',
+    lay.cols === 3 && tiles.some(t => t.x === 0 && t.y === 0 && t.kind === 'corner')
+    && maxWallX <= 1.0 + 1e-9 && iso.wires.length === 3
+    && netSpec.branches.filter(b => b.type === 'R').length === 2
+    && netSol.maxKclResidual < 1e-8
+    && near(bbPoseStep.arm.rot[2], (10 * Math.PI) / 180, 1e-6) && near(bbPoseA.arm.scale[0], 0.5, 1e-6)
+    && bbGroup.boneGroups.get('arm')?.rotation.order === 'ZYX'
+    && bbGroup.boneGroups.has('arm'));
+
+  // Slice 5: 2D contact solver + mock Rapier checkpointed world & scalar 2D syncPhysicsToStage
+  const { syncPhysicsToStage } = await import('../adapters/physics.js');
+  const w2Zero = createWorld2D({ gravity: [0, 0], sleepLinVel: 0, iterations: 12 });
+  const bA = addBody2D(w2Zero, { id: 'a', shape: 'box', x: 4.2, y: 0.72, angle: 0.2, w: 0.8, h: 0.4, mass: 1, restitution: 0.2, friction: 0.4 });
+  const bFloor = addBody2D(w2Zero, { id: 'f', shape: 'box', x: 0, y: 0, w: 12, h: 1, isStatic: true, restitution: 0.1, friction: 0.4 });
+  bA.vy = -1.0;
+  for (let i = 0; i < 30; i++) stepWorld2D(w2Zero, 1 / 120);
+  const w2NoCon = createWorld2D({ gravity: [0, 0], iterations: 12 });
+  addBody2D(w2NoCon, { id: 'a', shape: 'circle', x: -1, y: 0, vx: 2, radius: 0.4, mass: 1, restitution: 1, friction: 0 });
+  addBody2D(w2NoCon, { id: 'b', shape: 'circle', x: 0.5, y: 0, vx: -1, radius: 0.4, mass: 2, restitution: 1, friction: 0 });
+  const p0 = worldMomentum2D(w2NoCon), e0 = worldEnergy2D(w2NoCon);
+  for (let i = 0; i < 150; i++) stepWorld2D(w2NoCon, 1 / 120);
+  const p1 = worldMomentum2D(w2NoCon), e1 = worldEnergy2D(w2NoCon);
+  const buildSim = () => {
+    const sw = createWorld2D({ gravity: [0, -9.81] });
+    addBody2D(sw, { id: 'g', shape: 'box', x: 0, y: -0.5, w: 6, h: 1, isStatic: true });
+    addBody2D(sw, { id: 'ball', shape: 'circle', x: 0, y: 2, radius: 0.3, mass: 1 });
+    return sw;
+  };
+  const simT1 = simulateWorld2D(buildSim, 0.5, { cacheKey: 'st', dt: 1 / 120 }).bodies[1].y;
+  const simOtherDt = simulateWorld2D(buildSim, 0.5, { cacheKey: 'st', dt: 1 / 60 }).bodies[1].y;
+  const simT2 = simulateWorld2D(buildSim, 0.5, { cacheKey: 'st', dt: 1 / 120 }).bodies[1].y;
+
+  const fakeRapier = await loadRapier({
+    importer: async () => ({
+      init: async () => {},
+      EventQueue: function () { this.drainCollisionEvents = fn => fn(1, 2, true); this.free = () => {}; },
+      World: Object.assign(function () {
+        this.t = 0;
+        this.step = () => { this.t += 1; };
+        this.takeSnapshot = () => JSON.stringify({ t: this.t });
+        this.getCollider = h => ({ handle: h, translation: () => ({ x: 1, y: 2, z: 0 }), rotation: () => 0 });
+        this.contactPair = (a, b, cb) => cb({ normal: () => ({ x: 0, y: 1, z: 0 }), localContactPoint1: () => ({ x: 0.5, y: 0, z: 0 }), numContacts: () => 1, contactImpulse: () => 2.5 }, false);
+        this.free = () => {};
+      }, {
+        restoreSnapshot: s => {
+          const d = JSON.parse(s);
+          const w = new fakeRapier.World();
+          w.t = d.t;
+          return w;
+        },
+      }),
+    }),
+  });
+  const cpw = createCheckpointedWorld(fakeRapier, R => new R.World(), { dt: 0.1, checkpointEvery: 2 });
+  cpw.seek(0.5);
+  const tFwd = cpw.world.t;
+  cpw.seek(0.2);
+  const tBack = cpw.world.t;
+  const mockContacts = cpw.contacts();
+  let gotAxisRot = null;
+  syncPhysicsToStage(cpw.world, new Map([[{ translation: () => ({ x: 1, y: 2 }), rotation: () => 0.5 }, { position: { set() {} }, quaternion: { setFromAxisAngle(_ax, r) { gotAxisRot = r; } } }]]), { contacts: mockContacts });
+  cpw.dispose();
+  cpw.dispose();
+  C.check('Slice 5 (solvers.js & adapters/physics.js): off-center floor SAT no tunnel, dt-keyed seek & Rapier world-space/2D scalar sync',
+    w2Zero.bodies[0].y >= 0.45 && bFloor.isStatic && w2Zero.sleepLinVel === 0
+    && near(p1.px, p0.px, 1e-6) && near(e1.ke, e0.ke, 1e-4)
+    && simT1 === simT2 && Number.isFinite(simOtherDt)
+    && tFwd === 5 && tBack === 2 && mockContacts.length === 1 && mockContacts[0].point[0] === 1.5 && gotAxisRot === 0.5);
+
+  // Slice 6: story.js + adapters/ink.js + room.js + adapters/room.js
+  const { loadInkJs } = await import('../adapters/ink.js');
+  const { connectRemoteRoom } = await import('../adapters/room.js');
+  const inkSrc = `-> entry\nVAR score = 0\n== entry ==\n= sub\nHello Step \\#1\n* {"a" == "b"} [Hidden] -> hidden_k\n* [Open] Text preserved -> win # sfx: confirm\n-> fallback\n=== hidden_k ===\nNope\n-> END\n=== fallback ===\nFallback\n-> END\n=== win ===\n# set: R=4\n~ score = score + 1\nDone {score}\n-> END\n`;
+  const compiled = parseInk(inkSrc);
+  const story = createStory(compiled);
+  const b0 = story.continue();
+  const saved = story.saveState();
+  const b1 = story.choose(0);
+  story.loadState(saved);
+  const b1Replay = story.choose(0);
+  const graphOk = auditStoryGraph(compiled);
+  const graphBad = auditStoryGraph(parseInk('=== a ===\n-> missing\n=== orphan ===\nHi\n-> END\n'));
+  const createInk = await loadInkJs({
+    importer: async () => ({
+      Story: class {
+        constructor() { this.canContinue = true; this.currentTags = ['cam: overview', 'set: R=4', 'check: rc_tau=own']; this.currentChoices = [{ index: 0, text: 'Next' }]; this.state = { currentPathString: 'intro.0', ToJson: () => '{}', LoadJson() {} }; this.variablesState = {}; }
+        Continue() { this.canContinue = false; return 'Beat line'; }
+        ChooseChoiceIndex() {}
+        ResetState() {}
+      },
+    }),
+  });
+  const inkInst = createInk({});
+  const inkBeat = inkInst.continue();
+  const rA = createRoomState({ roomId: 'r1', role: 'host', initial: { slide: 0 } });
+  const rB = { ...rA, slide: 2, params: { R: 4 } };
+  const patch = diffRoomPatch(rA, rB);
+  const rApplied = applyRoomPatch(rA, patch);
+  const rSafe = applyRoomPatch(rA, JSON.parse('{"__proto__":{"polluted":true}}'));
+  let colyseusEchoed = false;
+  let colyseusMsgCb = null;
+  const colRoom = await connectRemoteRoom({
+    url: 'ws://localhost:2567',
+    clientImporter: async () => ({
+      Client: class {
+        async joinOrCreate() {
+          return {
+            onMessage(ev, cb) { if (ev === 'patch') colyseusMsgCb = cb; },
+            send() {},
+            leave() {},
+          };
+        }
+      },
+    }),
+    onPatch() { colyseusEchoed = true; },
+  });
+  colyseusMsgCb({ sender: colRoom.peerId, patch: { slide: 9 } });
+  const tally = tallyPredictions({ u1: 1, u2: 1, u3: 0 }, 3);
+  C.check('Slice 6 (story.js, adapters/ink.js, room.js, adapters/room.js): Ink edge cases, adapter # set/# check, proto guard & echo filter',
+    b0.lines[0] === 'Hello Step #1' && b0.choices.length === 1 && b0.choices[0].label === 'Open'
+    && b1.lines[0] === 'Text preserved' && b1.stageOps.set.R === 4 && b1.ended && b1.vars.score === 1 && b1Replay.vars.score === 1
+    && graphOk.ok === true && graphOk.reachable.includes('hidden_k') && graphOk.reachable.includes('fallback')
+    && !graphBad.ok && graphBad.danglingDiverts.length === 1 && graphBad.unreachable.includes('orphan')
+    && inkBeat.stageOps.set.R === 4 && inkBeat.stageOps.checks[0]?.skill === 'rc_tau' && inkInst.getState().knot === 'intro'
+    && rApplied.slide === 2 && rApplied.params.R === 4 && rApplied.seq === 1
+    && !('seq' in rApplied.params) && !('polluted' in rSafe) && !colyseusEchoed
+    && tally.total === 3 && tally.counts[1] === 2 && near(tally.shares[1], 2 / 3, 1e-4));
 }
 C.report();

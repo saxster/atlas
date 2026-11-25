@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SFX_PRESETS } from '../engine/sfx.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CHECK = process.argv.includes('--check');
@@ -15,6 +16,7 @@ const VALID_MEDIUMS = new Set(['paper-ink', 'ciechanow', 'pencil-wash', 'moebius
 const VALID_FEELS = new Set(['smooth', 'spring', 'instant']);
 const VALID_TYPES = new Set(['editorial', 'clean', 'technical']);
 const VALID_RADII = new Set(['sharp', 'soft', 'round']);
+const REQUIRED_SFX_CUES = ['click', 'step', 'confirm', 'impact', 'alert'];
 
 const manifest = JSON.parse(fs.readFileSync(SRC_PATH, 'utf8'));
 const voicesList = Array.isArray(manifest.voices) ? manifest.voices : [];
@@ -30,6 +32,18 @@ for (const v of voicesList) {
   if (!VALID_FEELS.has(v.feel)) throw new Error(`engine/voices.json [${v.id}]: invalid feel "${v.feel}"`);
   if (!VALID_TYPES.has(v.typography)) throw new Error(`engine/voices.json [${v.id}]: invalid typography "${v.typography}"`);
   if (!VALID_RADII.has(v.radius)) throw new Error(`engine/voices.json [${v.id}]: invalid radius "${v.radius}"`);
+  if (!v.sfx || typeof v.sfx !== 'object' || Array.isArray(v.sfx)) {
+    throw new Error(`engine/voices.json [${v.id}]: missing or invalid sfx object`);
+  }
+  for (const cue of REQUIRED_SFX_CUES) {
+    const val = v.sfx[cue];
+    if (val === undefined) throw new Error(`engine/voices.json [${v.id}]: missing sfx.${cue}`);
+    if (typeof val === 'string') {
+      if (!Object.hasOwn(SFX_PRESETS, val)) throw new Error(`engine/voices.json [${v.id}]: unknown preset sfx.${cue} "${val}"`);
+    } else if (!val || typeof val !== 'object' || Array.isArray(val)) {
+      throw new Error(`engine/voices.json [${v.id}]: invalid sfx.${cue} recipe`);
+    }
+  }
   if (!fs.existsSync(path.join(ROOT, v.doc))) throw new Error(`engine/voices.json [${v.id}]: missing doc "${v.doc}"`);
   voicesById[v.id] = v;
 }
@@ -56,6 +70,8 @@ const generatedJs = [
   '}',
   '',
   `export const DEFAULT_VOICE = ${JSON.stringify(defaultVoice)};`,
+  `export const MEDIUMS = Object.freeze(${JSON.stringify([...VALID_MEDIUMS])});`,
+  `export const QUIRKS = Object.freeze(${JSON.stringify([...VALID_QUIRKS])});`,
   '',
   `export const VOICE_IDS = Object.freeze(${JSON.stringify(voiceIds)});`,
   '',

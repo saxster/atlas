@@ -10,9 +10,13 @@ import { auditFigureDir } from './check.mjs';
 import { evaluateGate } from './gate.mjs';
 import { lintSvg } from './svg-lint.mjs';
 import { lintUiFiles, DEFAULT_UI_LINT_PATHS } from './ui-lint.mjs';
+import { create as createFigure } from './new.mjs';
+import { serve as serveStatic, launch as launchBrowser, open as openRenderPage } from './render.mjs';
 import { listVoices, resolveVoice } from '../engine/voices.js';
 import { deriveAccentTokens, auditTheme } from '../engine/theme.js';
 import { rankSearch } from '../engine/search.js';
+import { autoFrameCamera } from '../engine/framing.js';
+import { formatCameraPatch } from '../engine/review.js';
 
 const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FIGURE_MARKERS = new Set(['checks.mjs', 'model.js', 'world.js', 'figure.js', 'chapter.js', 'pages.js']);
@@ -47,7 +51,7 @@ function findFigureDirs(dir) {
   return hasMarker ? [dir, ...subDirs] : subDirs;
 }
 
-const KNOWN_KITS = ['cad_kit', 'iso_kit', 'draft_kit', 'phys_kit', 'solvers', 'kinematics', 'chart', 'diegetic', 'prose', 'sound', 'moments', 'workbench'];
+const KNOWN_KITS = ['cad_kit', 'iso_kit', 'draft_kit', 'phys_kit', 'solvers', 'kinematics', 'chart', 'diegetic', 'prose', 'sound', 'sfx', 'layout', 'bbmodel', 'story', 'room', 'moments', 'workbench'];
 
 export function detectKitsUsed(absFigDir) {
   if (!absFigDir || !fs.existsSync(absFigDir)) return [];
@@ -92,7 +96,7 @@ const TOOLS = [
       type: 'object',
       properties: {
         subject: { type: 'string', description: 'Optional subject id filter (e.g. "physics", "maths")' },
-        grammar: { type: 'string', description: 'Optional grammar filter ("book", "machine", "explorer", "sandbox", "workbench")' },
+        grammar: { type: 'string', description: 'Optional grammar filter ("book", "machine", "explorer", "sandbox", "teardown", "blueprint", "workbench", "story", "figure")' },
       },
     },
   },
@@ -186,6 +190,49 @@ const TOOLS = [
       },
     },
   },
+  {
+    name: 'atlas_new',
+    description: 'Scaffold a new @saxster/atlas figure from a minimal working grammar template.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        target: { type: 'string', description: 'Target figure slug as <subject>/<id> (e.g. "physics/pendulum")' },
+        grammar: { type: 'string', description: 'Grammar template (book, machine, explorer, sandbox, teardown, blueprint, workbench, story)' },
+      },
+      required: ['target'],
+    },
+  },
+  {
+    name: 'atlas_run_inspect',
+    description: 'Launch a figure in headless Chrome, optionally seek/interact, capture console/page errors, and return live scene graph + framing diagnostics.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        figure: { type: 'string', description: 'Figure path relative to repo root (e.g. "examples/physics/newton")' },
+        page: { type: 'number', description: '0-based page/step index (default 0)' },
+        t: { type: 'number', description: 'Optional explicit ?render seek time in seconds' },
+        params: { type: 'object', description: 'Optional URL query parameter overrides' },
+        viewport: { type: 'string', description: '"desktop" (1440x900, default) or "phone" (390x844)' },
+        voice: { type: 'string', description: 'Optional Creator Voice id override' },
+        evalActions: { type: 'array', description: 'Optional interactive actions [{ click: selector }, { setInput: { selector, value } }]' },
+      },
+      required: ['figure'],
+    },
+  },
+  {
+    name: 'atlas_auto_frame',
+    description: 'Compute zero-clipping camera framing patches across a figure\'s pages at desktop and phone viewports.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        figure: { type: 'string', description: 'Figure path relative to repo root' },
+        pages: { type: 'array', items: { type: 'number' }, description: 'Optional list of 0-based page indices (defaults to all pages)' },
+        viewport: { type: 'string', description: '"desktop" (1440x900, default) or "phone" (390x844)' },
+        pad: { type: 'number', description: 'Padding multiplier around projected AABB (default 1.15)' },
+      },
+      required: ['figure'],
+    },
+  },
 ];
 
 const RESOURCES = [
@@ -272,7 +319,7 @@ export function createMcpServer({ root = HERE } = {}) {
         for (const id of s.figures || []) {
           const card = s.cards?.[id] || {};
           const grammar = card.grammar || 'figure';
-          if (gramFilter && grammar !== gramFilter) continue;
+          if (gramFilter && grammar.toLowerCase() !== gramFilter.toLowerCase()) continue;
           const absFig = path.join(root, 'examples', s.id, id);
           items.push({
             subject: s.id,
@@ -356,14 +403,21 @@ export function createMcpServer({ root = HERE } = {}) {
     if (name === 'atlas_critic' || name === 'atlas_stills') {
       const figs = Array.isArray(args.figures) ? args.figures.map(String) : [];
       if (!figs.length) return { text: 'Missing figures array', isError: true };
+      const cleanFigs = figs.map(f => {
+        const s = f.trim();
+        if (!s || s.startsWith('-')) throw new Error(`Invalid figure argument: ${f}`);
+        return path.relative(root, safePath(s)) || '.';
+      });
+      const outDirRel = name === 'atlas_stills' ? (path.relative(root, safePath(String(args.outDir || 'shots'))) || 'shots') : null;
+      const pinsOutRel = name === 'atlas_critic' && args.pinsOut ? path.relative(root, safePath(String(args.pinsOut))) : null;
       const binPath = path.join(root, 'bin', 'atlas.mjs');
       const cmdArgs = name === 'atlas_critic'
-        ? [binPath, 'critic', ...figs, ...(args.intersections ? ['--intersections'] : []), ...(args.pinsOut ? ['--pins', args.pinsOut] : [])]
-        : [binPath, 'stills', String(args.outDir || 'shots'), ...figs];
+        ? [binPath, 'critic', ...cleanFigs, ...(args.intersections ? ['--intersections'] : []), ...(pinsOutRel ? ['--pins', pinsOutRel] : [])]
+        : [binPath, 'stills', outDirRel, ...cleanFigs];
       const run = spawnSync(process.execPath, cmdArgs, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
       let pins = null;
-      if (name === 'atlas_critic' && args.pinsOut) {
-        const absPins = safePath(args.pinsOut);
+      if (pinsOutRel) {
+        const absPins = safePath(pinsOutRel);
         if (fs.existsSync(absPins)) {
           try { pins = JSON.parse(fs.readFileSync(absPins, 'utf8')); } catch {}
         }
@@ -440,6 +494,196 @@ export function createMcpServer({ root = HERE } = {}) {
         structuredContent: report,
         isError: report.errors > 0 || (strict && report.warnings > 0),
       };
+    }
+
+    if (name === 'atlas_new') {
+      const target = String(args.target || '').trim();
+      const grammar = String(args.grammar || 'book').trim();
+      if (!/^[a-z][a-z0-9_-]*\/[a-z][a-z0-9_-]*$/.test(target)) {
+        return { text: 'Invalid target: must be <subject>/<id> (lowercase letters, digits, _ or -)', isError: true };
+      }
+      safePath(path.join('examples', target));
+      let created;
+      try {
+        created = await createFigure(target, { grammar, cwd: root });
+      } catch (err) {
+        if (err?.usage) return { text: err.message, isError: true };
+        throw err;
+      }
+      const payload = { ok: true, target, grammar, path: created?.rel || path.join('examples', target) };
+      return { text: JSON.stringify(payload, null, 2), structuredContent: payload };
+    }
+
+    if (name === 'atlas_run_inspect' || name === 'atlas_auto_frame') {
+      const figRel = String(args.figure || '').replace(/^\/+|\/+$/g, '');
+      if (!figRel) return { text: 'Missing figure path', isError: true };
+      const absFig = safePath(figRel);
+      if (!fs.existsSync(absFig) || !fs.statSync(absFig).isDirectory()) {
+        return { text: `Figure directory not found: ${figRel}`, isError: true };
+      }
+      const vp = args.viewport === 'phone' ? { width: 390, height: 844, tag: 'phone' } : { width: 1440, height: 900, tag: 'desktop' };
+      const actions = Array.isArray(args.evalActions) ? args.evalActions : [];
+      const qp = new URLSearchParams();
+      if (!actions.length || name === 'atlas_auto_frame') qp.set('render', '');
+      if (args.voice) qp.set('voice', String(args.voice));
+      if (args.params && typeof args.params === 'object') {
+        for (const [k, v] of Object.entries(args.params)) qp.set(k, String(v));
+      }
+      const queryStr = qp.toString().replace(/(^|&)render=(?=&|$)/, '$1render');
+
+      let server = null, browser = null;
+      try {
+        const srv = serveStatic(root);
+        server = srv.server;
+        const base = srv.base;
+        browser = await launchBrowser();
+        if (name === 'atlas_run_inspect') {
+          const consoleLogs = [];
+          const consoleWarnings = [];
+          const consoleErrors = [];
+          const pageErrors = [];
+          const pushErr = (arr, msg) => { if (msg && !arr.includes(msg)) arr.push(msg); };
+          let sceneGraph = null;
+          let sceneRep = null;
+          let labelRep = null;
+          let pageCount = 1;
+          let seekT = 0;
+
+          if (!actions.length) {
+            try {
+              const R = await openRenderPage(browser, base, figRel, vp.width, vp.height, queryStr || 'render', {
+                onConsole: m => {
+                  const txt = m.text();
+                  if (m.type() === 'error' && !m.location().url?.includes('/_vercel/insights/')) pushErr(consoleErrors, txt);
+                  else if (m.type() === 'warning') consoleWarnings.push(txt);
+                  else consoleLogs.push(txt);
+                },
+                onPageError: e => pushErr(pageErrors, e.message || String(e)),
+              });
+              pageCount = R.pages || 1;
+              const pIdx = Math.max(0, Math.min(pageCount - 1, Math.floor(Number(args.page) || 0)));
+              const hasT = args.t !== undefined && args.t !== null && args.t !== '' && typeof args.t !== 'boolean' && Number.isFinite(Number(args.t));
+              seekT = hasT ? Number(args.t) : R.mid(pIdx);
+              await R.seek(seekT);
+              const snap = await R.page.evaluate(() => ({
+                sceneGraph: window.__atlasInspect?.() || null,
+                sceneReport: window.__atlas?.sceneReport?.() || null,
+                labelReport: window.__atlas?.labelReport?.() || null,
+              }));
+              sceneGraph = snap.sceneGraph;
+              sceneRep = snap.sceneReport;
+              labelRep = snap.labelReport;
+              for (const err of R.errors || []) pushErr(consoleErrors, err);
+              await R.page.close();
+            } catch (bootErr) {
+              pushErr(pageErrors, bootErr?.message || String(bootErr));
+            }
+          } else {
+            const pg = await browser.newPage();
+            pg.on('pageerror', e => pushErr(pageErrors, e.message || String(e)));
+            pg.on('console', m => {
+              const txt = m.text();
+              if (m.type() === 'error' && !m.location().url?.includes('/_vercel/insights/')) pushErr(consoleErrors, txt);
+              else if (m.type() === 'warning') consoleWarnings.push(txt);
+              else consoleLogs.push(txt);
+            });
+            try {
+              await pg.setViewport({ width: vp.width, height: vp.height, deviceScaleFactor: 1 });
+              await pg.goto(`${base}/${figRel}/${queryStr ? `?${queryStr}` : ''}`, { waitUntil: 'networkidle0' });
+              await pg.waitForFunction(() => Boolean(window.__atlasInspect || window.__atlasStage), { timeout: 20000 });
+              for (const act of actions) {
+                if (act?.click) {
+                  await pg.click(String(act.click));
+                } else if (act?.setInput?.selector) {
+                  const found = await pg.evaluate(({ selector, value }) => {
+                    const el = document.querySelector(selector);
+                    if (!el) return false;
+                    if (el.type === 'checkbox') el.checked = Boolean(value);
+                    else el.value = String(value);
+                    el.dispatchEvent(new Event('input', { bubbles: true }));
+                    el.dispatchEvent(new Event('change', { bubbles: true }));
+                    return true;
+                  }, act.setInput);
+                  if (!found) consoleWarnings.push(`evalActions: selector not found "${act.setInput.selector}"`);
+                }
+                await new Promise(r => setTimeout(r, 80));
+              }
+              const snap = await pg.evaluate(() => ({
+                sceneGraph: window.__atlasInspect?.() || null,
+                sceneReport: window.__atlas?.sceneReport?.() || null,
+                labelReport: window.__atlas?.labelReport?.() || null,
+              }));
+              sceneGraph = snap.sceneGraph;
+              sceneRep = snap.sceneReport;
+              labelRep = snap.labelReport;
+            } catch (actionErr) {
+              pushErr(pageErrors, actionErr?.message || String(actionErr));
+            } finally {
+              await pg.close().catch(() => {});
+            }
+          }
+
+          const payload = {
+            ok: consoleErrors.length === 0 && pageErrors.length === 0,
+            figure: figRel,
+            viewport: vp.tag,
+            pageCount,
+            t: seekT,
+            consoleErrors,
+            consoleWarnings,
+            pageErrors,
+            consoleLogs: consoleLogs.slice(-20),
+            sceneGraph,
+            sceneReport: sceneRep,
+            labelCount: Array.isArray(labelRep) ? labelRep.length : 0,
+          };
+          return { text: JSON.stringify(payload, null, 2), structuredContent: payload, isError: !payload.ok };
+        }
+
+        // atlas_auto_frame
+        const R = await openRenderPage(browser, base, figRel, vp.width, vp.height, queryStr || 'render');
+        const totalPages = R.pages || 1;
+        const pageList = Array.isArray(args.pages) && args.pages.length
+          ? args.pages.map(n => Math.max(0, Math.min(totalPages - 1, Math.floor(Number(n) || 0))))
+          : Array.from({ length: totalPages }, (_, i) => i);
+        const pad = Number(args.pad) || 1.15;
+        const recommendations = [];
+        for (const pIdx of pageList) {
+          await R.seek(R.mid(pIdx));
+          const sg = await R.page.evaluate(() => window.__atlasInspect?.() || null);
+          const boxes = (sg?.assemblies || []).filter(a => a.visible && a.worldBox).map(a => a.worldBox);
+          if (!boxes.length) continue;
+          const min = [Infinity, Infinity, Infinity];
+          const max = [-Infinity, -Infinity, -Infinity];
+          for (const b of boxes) {
+            for (let k = 0; k < 3; k++) {
+              min[k] = Math.min(min[k], b.min[k]);
+              max[k] = Math.max(max[k], b.max[k]);
+            }
+          }
+          const cur = sg.camera || { az: 28, el: 22, fov: 18, aspect: vp.width / vp.height };
+          const rec = autoFrameCamera({ min, max }, {
+            fov: cur.fov || 18,
+            aspect: cur.aspect || vp.width / vp.height,
+            az: cur.az ?? 28,
+            el: cur.el ?? 22,
+            pad,
+          });
+          recommendations.push({
+            page: pIdx,
+            currentCam: cur,
+            recommendedCam: rec,
+            patch: formatCameraPatch(rec, { page: pIdx }),
+          });
+        }
+        await R.page.close();
+        const payload = { ok: true, figure: figRel, viewport: vp.tag, recommendations };
+        return { text: JSON.stringify(payload, null, 2), structuredContent: payload };
+      } finally {
+        await browser?.close().catch(() => {});
+        server?.closeAllConnections?.();
+        server?.close();
+      }
     }
 
     throw new Error(`Unknown tool: ${name}`);
@@ -554,17 +798,21 @@ export function runStdioServer({ root = HERE } = {}) {
   process.stdin.on('data', chunk => {
     buf += chunk;
     while (buf.length > 0) {
-      const clMatch = /^Content-Length:\s*(\d+)\r?\n\r?\n/i.exec(buf);
-      if (clMatch) {
-        useContentLength = true;
-        const len = Number(clMatch[1]);
-        const headLen = clMatch[0].length;
-        if (Buffer.byteLength(buf.slice(headLen), 'utf8') < len) break;
-        const bodyBytes = Buffer.from(buf.slice(headLen), 'utf8');
-        const body = bodyBytes.subarray(0, len).toString('utf8');
-        buf = bodyBytes.subarray(len).toString('utf8');
-        dispatchRaw(body);
-        continue;
+      if (/^[A-Za-z-]+:\s*/.test(buf)) {
+        const sepMatch = /\r?\n\r?\n/.exec(buf);
+        if (!sepMatch) break;
+        const clMatch = /(?:^|\n)Content-Length:\s*(\d+)/i.exec(buf.slice(0, sepMatch.index));
+        if (clMatch) {
+          useContentLength = true;
+          const len = Number(clMatch[1]);
+          const headLen = sepMatch.index + sepMatch[0].length;
+          if (Buffer.byteLength(buf.slice(headLen), 'utf8') < len) break;
+          const bodyBytes = Buffer.from(buf.slice(headLen), 'utf8');
+          const body = bodyBytes.subarray(0, len).toString('utf8');
+          buf = bodyBytes.subarray(len).toString('utf8');
+          dispatchRaw(body);
+          continue;
+        }
       }
       const nl = buf.indexOf('\n');
       if (nl < 0) break;
