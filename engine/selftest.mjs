@@ -29,6 +29,9 @@ import {
   revolveSection, extrudeCrossSections, extrudeLayers, extrudeContours,
   procTex, tweakMat, createRevealController, inkAware, contactShadow,
 } from './cad_kit.js';
+import { resolveControlLockMap } from './guided-controls.js';
+import { stepSpineModel } from './spine-machine.js';
+import { SPINE_PRESETS, verifySpinePresets } from './spine-presets.js';
 
 const C = checks();
 C.check('deriv of sin is cos', [0.3, 1.1, 2.5].every(x => near(deriv(Math.sin, x), Math.cos(x), 1e-8)));
@@ -2688,5 +2691,18 @@ C.check('samples: n + 1 points, both ends', samples(0, 1, 4, x => x * x).length 
     && rApplied.slide === 2 && rApplied.params.R === 4 && rApplied.seq === 1
     && !('seq' in rApplied.params) && !('polluted' in rSafe) && !colyseusEchoed
     && tally.total === 3 && tally.counts[1] === 2 && near(tally.shares[1], 2 / 3, 1e-4));
+
+  const lockMap = resolveControlLockMap(['mass', 'force', 'drag'], { activeControls: ['mass'], lockedControls: ['drag'] });
+  const unrelatedLockMap = resolveControlLockMap(['pushN', 'massKg'], { activeControls: ['pushForce'], lockedControls: [] });
+  const spineCheck = verifySpinePresets();
+  const dotsStep = stepSpineModel(SPINE_PRESETS.maths_dots_and_boxes, { inputDots: 13, base: 10, scaleFactor: 1 }, 1, false);
+  const dotsShift = stepSpineModel(SPINE_PRESETS.maths_dots_and_boxes, { inputDots: 13, base: 10, scaleFactor: 1 }, 1, true);
+  const dotsBigShift = stepSpineModel(SPINE_PRESETS.maths_dots_and_boxes, { inputDots: 36, base: 2, scaleFactor: 1 }, 1, true);
+  C.check('Synthesis Guided Controls & 6 Recurring Spine Machines: lock map, base-10/binary explosion & preset conservation',
+    lockMap.get('mass')?.locked === false && lockMap.get('force')?.locked === true && lockMap.get('drag')?.locked === true
+    && unrelatedLockMap.get('pushN')?.locked === false && unrelatedLockMap.get('massKg')?.locked === false
+    && spineCheck.ok === true && spineCheck.count === 6
+    && dotsStep.digits.join(',') === '0,0,1,3' && dotsShift.baseUsed === 2 && dotsShift.digits.join(',') === '1,1,0,1'
+    && dotsBigShift.baseUsed === 2 && dotsBigShift.digits.join(',') === '1,0,0,1,0,0');
 }
 C.report();

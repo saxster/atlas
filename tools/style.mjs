@@ -27,6 +27,9 @@ export const DEFAULT_PURE_LEAVES = Object.freeze([
   'engine/bbmodel.js',
   'engine/story.js',
   'engine/room.js',
+  'engine/guided-controls.js',
+  'engine/spine-machine.js',
+  'engine/spine-presets.js',
 ]);
 
 const STATIC_SPEC_RE = /^\s*(?:import|export)\s+(?:[^'"]*?\sfrom\s+)?['"]([^'"]+)['"]/gm;

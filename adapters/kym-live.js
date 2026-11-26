@@ -554,10 +554,11 @@ export function mountAtlas(stage, params, api, rawChapter, defaults = {}) {
         api._refresh?.();
       };
       inp.addEventListener('input', () => applyVal(inp.value));
+      inp.addEventListener('change', () => api._settled?.(cid, chapter.params));
       row.append(lab, inp, out);
       controlsEl.appendChild(row);
-      sliderInputs.set(cid, { input: inp, out, unit: c.unit, format: cfmt });
-      if (Array.isArray(api._sliders)) api._sliders.push({ label: c.label, input: inp, apply: applyVal });
+      sliderInputs.set(cid, { input: inp, out, unit: c.unit, format: cfmt, apply: applyVal });
+      if (Array.isArray(api._sliders)) api._sliders.push({ id: cid, key: cid, label: c.label, input: inp, row, apply: applyVal });
     }
   }
 
@@ -1013,6 +1014,16 @@ export function mountAtlas(stage, params, api, rawChapter, defaults = {}) {
   draw(0, false);
   return {
     setPage,
+    getPage: () => page,
+    getParams: () => ({ ...(chapter.params || {}) }),
+    setParams(overrides) {
+      if (!overrides || typeof overrides !== 'object') return;
+      for (const [k, v] of Object.entries(overrides)) {
+        const entry = sliderInputs.get(k);
+        if (entry?.apply) entry.apply(v);
+        else if (chapter.params && Number.isFinite(Number(v))) { chapter.params[k] = Number(v); kick(); }
+      }
+    },
     storage: lessonHandle.storage,
     room: lessonHandle.room,
     setMedium(m) {
