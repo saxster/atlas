@@ -29,6 +29,7 @@ export const DEFAULT_UI_LINT_PATHS = Object.freeze([
   'examples/physics/contact-sandbox/index.html',
   'examples/systems/load-balancing/index.html',
   'examples/systems/consistent-hashing/index.html',
+  'examples/systems/dag-scheduler/index.html',
 ]);
 
 function lineAt(src, index) {

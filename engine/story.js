@@ -509,3 +509,82 @@ export function auditStoryGraph(compiledOrSource, { paramSchema = null, pages = 
   const ok = danglingDiverts.length === 0 && unreachable.length === 0 && deadEnds.length === 0 && paramErrors.length === 0 && tagErrors.length === 0;
   return { ok, entry: compiled.entry, knots: allIds, reachable: [...reachable], unreachable, danglingDiverts, deadEnds, paramErrors, tagErrors };
 }
+
+/**
+ * Extracts a canonical `{ nodes, edges }` directed graph from a compiled or raw Ink story,
+ * co-located with parseInk/auditStoryGraph so Ink AST changes stay inside one module.
+ */
+export function storyToGraph(compiledOrSource) {
+  const compiled = typeof compiledOrSource === 'string' ? parseInk(compiledOrSource) : compiledOrSource;
+  const audit = auditStoryGraph(compiled);
+  const reachableSet = new Set(audit.reachable);
+  const deadEndSet = new Set(audit.deadEnds);
+  const entryId = resolveDivertTarget(compiled.entry, compiled.entry, compiled);
+
+  const nodes = [];
+  const nodeIds = new Set();
+  const edges = [];
+
+  for (const id of audit.knots) {
+    const sec = compiled.knots[id];
+    if (id === '__start__' && (!sec || sec.ops.length === 0)) continue;
+    let choiceCount = 0;
+    for (const op of sec?.ops || []) if (op.type === 'choice') choiceCount++;
+    nodeIds.add(id);
+    nodes.push({
+      id,
+      label: id.replace(/_/g, ' '),
+      isEntry: id === entryId,
+      isReachable: reachableSet.has(id),
+      isDeadEnd: deadEndSet.has(id),
+      choiceCount,
+      tone: id === entryId ? 'accent' : (!reachableSet.has(id) || deadEndSet.has(id) ? 'danger' : 'sky'),
+    });
+  }
+
+  let edgeIdx = 0;
+  const pushEdge = (from, rawTarget, kind, label = '') => {
+    const resolved = resolveDivertTarget(rawTarget, from, compiled);
+    if (resolved === 'END' || resolved === 'DONE') return;
+    const dangling = !compiled.knots[resolved];
+    if (dangling && !nodeIds.has(resolved)) {
+      nodeIds.add(resolved);
+      nodes.push({
+        id: resolved,
+        label: `${resolved} (missing)`,
+        isEntry: false,
+        isReachable: false,
+        isDeadEnd: true,
+        choiceCount: 0,
+        dangling: true,
+        tone: 'danger',
+      });
+    }
+    edges.push({
+      id: `se_${edgeIdx++}_${from}->${resolved}`,
+      from,
+      to: resolved,
+      label: label || (kind === 'divert' ? '' : kind),
+      kind,
+      dangling,
+      dashed: kind === 'choice' || dangling,
+      tone: dangling ? 'danger' : 'ink',
+    });
+  };
+
+  for (const id of audit.knots) {
+    if (!nodeIds.has(id)) continue;
+    const sec = compiled.knots[id];
+    const visit = (op, choiceLabel = '') => {
+      if (op.type === 'divert') {
+        pushEdge(id, op.target, choiceLabel ? 'choice' : 'divert', choiceLabel);
+      } else if (op.type === 'choice') {
+        const lbl = String(op.label || '').trim();
+        for (const sub of op.ops || []) visit(sub, lbl);
+      }
+    };
+    for (const op of sec?.ops || []) visit(op);
+  }
+
+  return { directed: true, entry: entryId, nodes, edges, audit };
+}

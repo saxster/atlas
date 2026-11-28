@@ -786,7 +786,7 @@ C.check('samples: n + 1 points, both ends', samples(0, 1, 4, x => x * x).length 
 }
 { // Programmatic boot package assembler & strict router (cli/boot.mjs)
   const { TARGETS, boot } = await import('../cli/boot.mjs');
-  const allTargetsOk = TARGETS.length === 34 && TARGETS.every(t => {
+  const allTargetsOk = TARGETS.length === 35 && TARGETS.every(t => {
     const res = boot(t.slug);
     const hasTemplates = t.kind !== 'grammar' || (res.templates?.['model.js'] && res.templates?.['checks.mjs'] && (res.templates?.['world.js'] || res.templates?.['scene.js']));
     const hasVoiceDoc = t.kind !== 'voice' || (Boolean(res.voiceDoc) && res.markdown.includes('## Creator Voice Guide'));
@@ -802,7 +802,7 @@ C.check('samples: n + 1 points, both ends', samples(0, 1, 4, x => x * x).length 
   const noMatchRes = boot('underwater basketweaving');
   const listRes = boot('', { list: true });
 
-  C.check('cli/boot.mjs: all 8 grammars, 14 kits & 12 creator voices assemble live boot packages, complete triggers route, partial overlaps abstain (exit 0), and non-matches exit 3',
+  C.check('cli/boot.mjs: all 8 grammars, 15 kits & 12 creator voices assemble live boot packages, complete triggers route, partial overlaps abstain (exit 0), and non-matches exit 3',
     allTargetsOk
     && trigExplorer.matched && trigExplorer.slug === 'explorer'
     && trigBlueprint.matched && trigBlueprint.slug === 'blueprint'
@@ -811,9 +811,10 @@ C.check('samples: n + 1 points, both ends', samples(0, 1, 4, x => x * x).length 
     && trigWhacky.matched && trigWhacky.slug === 'whacky-lab' && trigWhacky.register === 'wild'
     && trigCombo.matched && trigCombo.slug === 'explorer' && trigCombo.supportingKits.includes('ciechanowski-mechanism')
     && boot('mcp server').slug === 'workflow'
+    && boot('dag layout').slug === 'graph'
     && !abstainRes.matched && abstainRes.exitCode === 0 && abstainRes.candidates?.length > 0
     && !noMatchRes.matched && noMatchRes.exitCode === 3 && noMatchRes.candidates?.length === 0
-    && !listRes.matched && listRes.exitCode === 0 && listRes.targets?.length === 34);
+    && !listRes.matched && listRes.exitCode === 0 && listRes.targets?.length === 35);
 }
 { // Pure conservation solvers, equal-flux quantileSeeds & 3D axisymmetric ray tracing (engine/solvers.js)
   const { solveNetwork, quantileSeeds, traceAxisymmetricRays } = await import('./solvers.js');
@@ -2704,5 +2705,214 @@ C.check('samples: n + 1 points, both ends', samples(0, 1, 4, x => x * x).length 
     && spineCheck.ok === true && spineCheck.count === 6
     && dotsStep.digits.join(',') === '0,0,1,3' && dotsShift.baseUsed === 2 && dotsShift.digits.join(',') === '1,1,0,1'
     && dotsBigShift.baseUsed === 2 && dotsBigShift.digits.join(',') === '1,0,0,1,0,0');
+
+  // ---------- Pure Graph Engine, Renderer Bridges & On-Demand ELK/MSAGL Adapters ----------
+  const {
+    normalizeGraph, toposort, findCycles, connectedComponents, shortestPath, criticalPath,
+    neighborhood, graphMetrics, resolveOverlap, layoutLayered, layoutForce, layoutForceAt, graphToIsoSpec,
+  } = await import('./graph.js');
+  const { storyToGraph } = await import('./story.js');
+  const { draftGraph } = await import('./draft_kit.js');
+  const { isoGraph } = await import('./iso_kit.js');
+  const { graphChart } = await import('./chart.js');
+  const { graph3D } = await import('./prims.js');
+  const { lintSvg } = await import('../cli/svg-lint.mjs');
+  const { layoutWithElk, layoutWithMsagl, layoutAuto } = await import('../adapters/graph-layout.js');
+
+  // 1. Normalization & pure graph queries
+  let dupThrew = false;
+  try { normalizeGraph({ nodes: ['a', 'a'], edges: [] }); } catch { dupThrew = true; }
+  let negWeightThrew = false;
+  try { shortestPath({ nodes: ['a', 'b'], edges: [{ from: 'a', to: 'b', weight: -2 }] }, 'a', 'b'); } catch { negWeightThrew = true; }
+
+  const dagSpec = {
+    nodes: [
+      { id: 'a', label: 'Start', duration: 2 },
+      { id: 'b', label: 'Fast', duration: 3 },
+      { id: 'c', label: 'Slow', duration: 7 },
+      { id: 'd', label: 'Join', duration: 4 },
+      { id: 'iso', label: 'Alone', duration: 1 },
+    ],
+    edges: [
+      { id: 'ab', from: 'a', to: 'b', weight: 1 },
+      { id: 'ac', from: 'a', to: 'c', weight: 5 },
+      { id: 'bd', from: 'b', to: 'd', weight: 2 },
+      { id: 'cd', from: 'c', to: 'd', weight: 1 },
+    ],
+  };
+  const topo = toposort(dagSpec);
+  const comps = connectedComponents(dagSpec);
+  const sp = shortestPath(dagSpec, 'a', 'd');
+  const cp = criticalPath(dagSpec);
+  const nb = neighborhood(dagSpec, 'a', { hops: 1 });
+  const met = graphMetrics(dagSpec);
+  const prSum = Object.values(met.nodes).reduce((s, x) => s + x.pageRank, 0);
+
+  const cycSpec = {
+    nodes: ['x', 'y', 'z', 'self'],
+    edges: [['x', 'y'], ['y', 'z'], ['z', 'x'], ['self', 'self']],
+  };
+  const cycRes = findCycles(cycSpec);
+  const topoCyc = toposort(cycSpec);
+  C.check('graph.js queries: normalize, toposort, Tarjan SCC + self-loop, Dijkstra, criticalPath, neighborhood & PageRank conservation',
+    dupThrew && negWeightThrew && topo.acyclic && topo.order.indexOf('a') < topo.order.indexOf('d')
+    && comps.length === 2 && sp.found && near(sp.distance, 3, 1e-9) && sp.nodes.join(',') === 'a,b,d'
+    && cp.acyclic && near(cp.makespan, 13, 1e-9) && cp.criticalNodes.join(',') === 'a,c,d'
+    && nb.nodes.includes('b') && nb.nodes.includes('c') && !nb.nodes.includes('d')
+    && near(prSum, 1, 1e-9) && cycRes.hasCycle && cycRes.cycles.length === 2 && !topoCyc.acyclic,
+    `prSum=${prSum.toFixed(9)} makespan=${cp.makespan} cycles=${cycRes.cycles.length}`);
+
+  // 2. Sugiyama layoutLayered (all 4 directions, cycle reversal + restored direction, crossing reduction, ortho/spline)
+  const tangled = {
+    nodes: ['u0', 'u1', 'u2', 'v0', 'v1', 'v2'],
+    edges: [['u0', 'v2'], ['u1', 'v1'], ['u2', 'v0']], // 3 initial crossings -> 0 after barycenter sweep
+  };
+  const laidTangled = layoutLayered(tangled, { direction: 'LR' });
+  const laidTB = layoutLayered(dagSpec, { direction: 'TB', routing: 'ortho' });
+  const laidCyc = layoutLayered(cycSpec, { direction: 'RL', routing: 'spline' });
+  const lrNodeMap = new Map(laidTangled.nodes.map(n => [n.id, n]));
+  const tbNodeMap = new Map(laidTB.nodes.map(n => [n.id, n]));
+  const cycEdgeBack = laidCyc.edges.find(e => e.from === 'z' && e.to === 'x');
+  const cycZ = laidCyc.nodes.find(n => n.id === 'z');
+  const cycX = laidCyc.nodes.find(n => n.id === 'x');
+  const startNearZ = cycEdgeBack && Math.hypot(cycEdgeBack.points[0][0] - cycZ.x, cycEdgeBack.points[0][1] - cycZ.y)
+    < Math.hypot(cycEdgeBack.points[0][0] - cycX.x, cycEdgeBack.points[0][1] - cycX.y);
+  let layeredOv = 0;
+  for (let i = 0; i < laidTB.nodes.length; i++) {
+    for (let j = i + 1; j < laidTB.nodes.length; j++) {
+      const a = laidTB.nodes[i], b = laidTB.nodes[j];
+      const ox = (a.w + b.w) * 0.5 - Math.abs(b.x - a.x);
+      const oy = (a.h + b.h) * 0.5 - Math.abs(b.y - a.y);
+      if (ox > 0 && oy > 0) layeredOv = Math.max(layeredOv, Math.min(ox, oy));
+    }
+  }
+  C.check('graph.js layoutLayered: crossing reduction (3->0), rank monotonicity, zero overlap & restored cycle direction',
+    laidTangled.crossings === 0 && lrNodeMap.get('u0').x < lrNodeMap.get('v2').x
+    && tbNodeMap.get('a').y < tbNodeMap.get('d').y && layeredOv === 0
+    && Boolean(startNearZ) && laidCyc.edges.every(e => e.points.length >= 2),
+    `crossings=${laidTangled.crossings} ov=${layeredOv}`);
+
+  // 3. WebCola-inspired resolveOverlap (hard sep + align + fixed anchor + group bounds)
+  const ovRes = resolveOverlap([
+    { id: 'n1', x: 100, y: 100, w: 80, h: 30, fixed: true },
+    { id: 'n2', x: 102, y: 101, w: 80, h: 30 },
+    { id: 'n3', x: 95, y: 100, w: 80, h: 30 },
+  ], {
+    pad: 10,
+    constraints: [
+      { type: 'sep', axis: 'x', left: 'n1', right: 'n2', gap: 20 },
+      { type: 'align', axis: 'y', ids: ['n1', 'n2'] },
+      { type: 'group', id: 'grpA', ids: ['n1', 'n2'], pad: 12 },
+    ],
+  });
+  const ovMap = new Map(ovRes.nodes.map(n => [n.id, n]));
+  const gA = ovRes.groups[0];
+  C.check('graph.js resolveOverlap: zero overlap, hard sep/align satisfied, fixed anchor preserved & group encloses members',
+    ovRes.satisfied && ovRes.maxResidualOverlap <= 1e-2
+    && near(ovMap.get('n1').x, 100, 1e-6) && near(ovMap.get('n1').y, 100, 1e-6)
+    && near(ovMap.get('n2').y, 100, 1e-2) && ovMap.get('n2').x - ovMap.get('n1').x >= 100 - 1e-2
+    && gA && gA.x <= ovMap.get('n1').x - 40 && gA.x + gA.width >= ovMap.get('n2').x + 40,
+    `resOv=${ovRes.maxResidualOverlap.toFixed(4)} dx=${(ovMap.get('n2').x - ovMap.get('n1').x).toFixed(2)}`);
+
+  // 4. Deterministic seeded 2D/3D layoutForce + Barnes-Hut (N=150) + stateless layoutForceAt
+  const f1 = layoutForce(dagSpec, { seed: 17, ticks: 120, preventOverlap: true });
+  const f2 = layoutForce(dagSpec, { seed: 17, ticks: 120, preventOverlap: true });
+  const f3 = layoutForce(dagSpec, { seed: 17, dim: 3, ticks: 80 });
+  const fAtA = layoutForceAt(dagSpec, 0.5, { seed: 17, ticks: 100 });
+  const fAtB = layoutForceAt(dagSpec, 0.5, { seed: 17, ticks: 100 });
+  const bigGraph = {
+    nodes: Array.from({ length: 150 }, (_, i) => ({ id: `b${i}`, w: 20, h: 12 })),
+    edges: Array.from({ length: 149 }, (_, i) => [`b${i}`, `b${i + 1}`]),
+  };
+  const fBig = layoutForce(bigGraph, { seed: 9, ticks: 40 });
+  C.check('graph.js layoutForce & layoutForceAt: bit-identical determinism, 3D finite coords & Barnes-Hut N=150',
+    JSON.stringify(f1.nodes.map(n => [n.x, n.y])) === JSON.stringify(f2.nodes.map(n => [n.x, n.y]))
+    && JSON.stringify(fAtA.nodes.map(n => [n.x, n.y])) === JSON.stringify(fAtB.nodes.map(n => [n.x, n.y]))
+    && f3.dim === 3 && f3.nodes.every(n => Number.isFinite(n.x) && Number.isFinite(n.y) && Number.isFinite(n.z))
+    && fBig.nodes.length === 150 && fBig.nodes.every(n => Number.isFinite(n.x) && Number.isFinite(n.y)),
+    `N150 bounds=${fBig.bounds.width.toFixed(0)}x${fBig.bounds.height.toFixed(0)}`);
+
+  // 5. storyToGraph + draftGraph (--strict-draft) + isoGraph + graphChart + graph3D
+  const storyG = storyToGraph('=== start ===\nHello.\n* [Go A] -> a\n* [Go missing] -> missing_k\n=== a ===\nDone.\n-> END\n=== orphan ===\nUnused.\n-> END');
+  const draftSvgOut = draftGraph(laidTB, { title: 'Test graph', focusIds: ['a', 'c'] });
+  const draftLint = lintSvg(draftSvgOut, { strictDraft: true });
+  const isoSpecOut = graphToIsoSpec(laidTB, { scale: 0.5 });
+  const isoSvgOut = isoGraph(isoSpecOut, { t: 0.5, id: 'st-iso-g' });
+  const chartSvgOut = graphChart(laidTB, { focusId: 'a', highlightNodes: ['a', 'c'], highlightEdges: ['ac'] });
+
+  const g3Parent = new THREE.Group();
+  const g3 = graph3D(g3Parent, laidCyc, { flowEdges: true, names: true });
+  g3.update(0.25);
+  g3.setNodeColor('x', 'ochre');
+  g3.setEdgeState(laidCyc.edges[0].id, { color: 'red', flow: true, visible: true });
+  const sharedBefore = PALETTE.red ? [...PALETTE.red] : null;
+  const focusNb = g3.focus('x', { hops: 1 });
+  const selfNodeTone = g3.nodeMeshes.get('self')?.userData?.tone;
+  const xNodeTone = g3.nodeMeshes.get('x')?.userData?.tone;
+  g3.focus(null);
+  C.check('Graph bridges (storyToGraph, draftGraph --strict-draft, isoGraph, graphChart, graph3D focus)',
+    storyG.nodes.some(n => n.id === 'orphan' && !n.isReachable)
+    && storyG.edges.some(e => e.to === 'missing_k' && e.dangling)
+    && draftLint.ok && isoSvgOut.includes('iso-packet-flow') && isoSvgOut.includes('iso-wire')
+    && chartSvgOut.includes('data-node="a"') && chartSvgOut.includes('gr-node-focus')
+    && g3.nodeMeshes.size === 4 && g3.edgeMeshes.size === 4 && g3.labels.length === 4
+    && focusNb.nodes.includes('y') && xNodeTone === TONE.lit && selfNodeTone === TONE.faint
+    && (!sharedBefore || PALETTE.red.every((c, idx) => c === sharedBefore[idx])),
+    `draftLint=${draftLint.ok ? 'clean' : draftLint.findings.map(f => f.rule).join(',')}`);
+
+  // 6. On-demand adapters/graph-layout.js (mock ELK with ports/groups, mock MSAGL, and offline layoutAuto fallback)
+  const elkRes = await layoutWithElk(
+    { nodes: [{ id: 'p1', w: 60, h: 30 }, { id: 'p2', w: 60, h: 30 }], edges: [{ id: 'pe1', from: 'p1', to: 'p2' }] },
+    {
+      ports: { p1: [{ id: 'p1_out', side: 'E' }], p2: [{ id: 'p2_in', side: 'W' }] },
+      groups: [{ id: 'cluster1', ids: ['p1', 'p2'], pad: 12 }],
+      importer: async () => ({
+        default: class MockELK {
+          async layout(g) {
+            return {
+              id: g.id, width: 260, height: 120,
+              children: [{
+                id: 'cluster1', x: 10, y: 10, width: 240, height: 100,
+                children: [
+                  { id: 'p1', x: 12, y: 35, width: 60, height: 30, ports: [{ id: 'p1_out', x: 60, y: 15 }] },
+                  { id: 'p2', x: 150, y: 35, width: 60, height: 30, ports: [{ id: 'p2_in', x: 0, y: 15 }] },
+                ],
+              }],
+              edges: [{ id: 'pe1', sections: [{ startPoint: { x: 82, y: 60 }, endPoint: { x: 160, y: 60 } }] }],
+            };
+          }
+        },
+      }),
+    },
+  );
+  const msaglRes = await layoutWithMsagl(
+    { nodes: ['m1', 'm2'], edges: [['m1', 'm2']] },
+    {
+      importer: async () => {
+        class MockNode { constructor(id) { this.id = id; } }
+        class MockEdge { constructor(s, t) { this.source = s; this.target = t; } }
+        class MockGraph { constructor() { this.nodes = new Map(); } addNode(n) { this.nodes.set(n.id, n); } findNode(id) { return this.nodes.get(id); } }
+        class MockGeomGraph { constructor(g) { this.graph = g; } }
+        class MockGeomNode { constructor(n) { this.node = n; this.center = { x: n.id === 'm1' ? 0 : 120, y: 0 }; } }
+        class MockGeomEdge { constructor(e) { this.edge = e; this.curve = { start: { x: 40, y: 0 }, end: { x: 80, y: 0 } }; } }
+        return {
+          Graph: MockGraph, Node: MockNode, Edge: MockEdge, GeomGraph: MockGeomGraph,
+          GeomNode: MockGeomNode, GeomEdge: MockGeomEdge,
+          SugiyamaLayoutSettings: class {}, LayerDirectionEnum: { LR: 2 },
+          layoutGraphWithSugiayma() {},
+        };
+      },
+    },
+  );
+  const fallbackRes = await layoutAuto(dagSpec, {
+    engine: 'elk',
+    fallback: true,
+    importer: async () => { throw new Error('offline test'); },
+  });
+  C.check('adapters/graph-layout.js: mock ELK (ports + compound groups), mock MSAGL & offline layoutAuto fallback',
+    elkRes.engine === 'elk' && elkRes.groups.length === 1 && elkRes.nodes[0].x === 52 && elkRes.edges[0].points.length === 2
+    && msaglRes.engine === 'msagl' && msaglRes.nodes.length === 2 && msaglRes.nodes[1].x > msaglRes.nodes[0].x
+    && fallbackRes.engine === 'builtin-fallback' && fallbackRes.fallbackReason.includes('offline') && fallbackRes.nodes.length === 5,
+    `elkGroups=${elkRes.groups.length} fallback=${fallbackRes.engine}`);
 }
 C.report();

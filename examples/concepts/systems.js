@@ -23,4 +23,10 @@ export const CONCEPTS = [
     formula: 'keys moved ≈ 1 / <i>N</i> &nbsp;(vs. (<i>N</i> − 1) / <i>N</i> for mod <i>N</i>)',
     shownIn: ['systems/consistent-hashing'],
   },
+  {
+    id: 'dag-critical-path',
+    name: 'DAG topological order & critical-path makespan',
+    formula: '<i>T</i><sub>min</sub> = max<sub><i>p</i> ∈ paths</sub> Σ<sub><i>v</i> ∈ <i>p</i></sub> <i>d</i>(<i>v</i>), &nbsp;slack(<i>v</i>) = <i>LS</i>(<i>v</i>) − <i>ES</i>(<i>v</i>)',
+    shownIn: ['systems/dag-scheduler'],
+  },
 ];

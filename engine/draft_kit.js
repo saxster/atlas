@@ -492,3 +492,131 @@ export function draftStippleBand({
   const svg = `<rect x="${num(x)}" y="${num(y)}" width="${num(width)}" height="${num(height)}" fill="url(#${cleanId})" stroke="currentColor" stroke-width="0.9" stroke-opacity="0.35" vector-effect="non-scaling-stroke"/>`;
   return { id: cleanId, defs, svg };
 }
+
+function sanitizeDraftLabel(raw) {
+  const s = String(raw ?? '').trim();
+  // Preserve readability and satisfy strict-draft forbidden-caps-spacing rule (>=4 consecutive uppercase)
+  return s.replace(/\b([A-Z]{4,})\b/g, w => w[0] + w.slice(1).toLowerCase());
+}
+
+/**
+ * Pure 2D orthographic graph renderer complying with DRAFT_STANDARD & `atlas svg-lint --strict-draft`.
+ * Zero extra module imports: takes already-laid-out `{ nodes, edges, groups?, bounds? }`.
+ */
+export function draftGraph(laidOut = {}, {
+  epistemic = 'functional-schematic',
+  pad = 24,
+  focusIds = null,
+  id = 'draft-graph',
+  title = 'Graph schematic',
+  desc = '',
+  isolate = false,
+  caption = '',
+  buttonLabel = 'Isolate focus',
+  raw = false,
+  embedStyles = true,
+} = {}) {
+  const nodes = Array.isArray(laidOut.nodes) ? laidOut.nodes : [];
+  const edges = Array.isArray(laidOut.edges) ? laidOut.edges : [];
+  const groups = Array.isArray(laidOut.groups) ? laidOut.groups : [];
+  const b = laidOut.bounds || { x: 0, y: 0, width: 320, height: 180 };
+  const vx = (Number(b.x) || 0) - pad;
+  const vy = (Number(b.y) || 0) - pad;
+  const vw = Math.max(40, (Number(b.width) || 200) + pad * 2);
+  const vh = Math.max(40, (Number(b.height) || 120) + pad * 2);
+  const focusSet = focusIds ? new Set(focusIds) : null;
+
+  const parts = [];
+
+  // Optional group frames with analytically clipped H1 hatching
+  for (const grp of groups) {
+    const gx = Number(grp.x) || 0;
+    const gy = Number(grp.y) || 0;
+    const gw = Math.max(1, Number(grp.width) || 40);
+    const gh = Math.max(1, Number(grp.height) || 30);
+    const hatchD = draftHatch({ region: { kind: 'rect', x: gx, y: gy, width: gw, height: gh }, pattern: 'H1', pitch: 10 });
+    parts.push(
+      `<g class="draft-graph-group" data-group="${esc(grp.id)}">` +
+      `<path d="${hatchD}" data-draft-role="hatch" fill="none" stroke="currentColor" stroke-width="1" opacity="0.16"/>` +
+      `<rect x="${num(gx)}" y="${num(gy)}" width="${num(gw)}" height="${num(gh)}" data-draft-role="hidden" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="4 3" opacity="0.45"/>` +
+      `</g>`,
+    );
+  }
+
+  // Routed edges with tip-first draftArrow heads on terminal segment
+  for (const e of edges) {
+    const pts = Array.isArray(e.points) ? e.points : [];
+    if (pts.length < 2) continue;
+    const isFocused = !focusSet || (focusSet.has(e.from) && focusSet.has(e.to));
+    const focusAttr = focusSet && isFocused ? ' data-draft-focus="true"' : '';
+    const role = e.dashed ? 'transfer' : 'secondary';
+    const dashAttr = e.dashed ? ' stroke-dasharray="4 3"' : '';
+    const op = isFocused ? '0.82' : '0.35';
+    const tip = pts[pts.length - 1];
+    const prev = pts[pts.length - 2];
+    const segLen = Math.hypot(tip[0] - prev[0], tip[1] - prev[1]);
+
+    let bodyD = '';
+    let headD = '';
+    if (segLen > 1e-3) {
+      const arr = draftArrow({ from: prev, to: tip, legLength: Math.min(7, segLen * 0.45) });
+      headD = arr.headD;
+      if (pts.length > 2) {
+        const prefix = pts.slice(0, -1).map((p, i) => `${i === 0 ? 'M' : 'L'}${coords(p)}`).join('');
+        bodyD = `${prefix} ${arr.shaftD}`;
+      } else {
+        bodyD = arr.shaftD;
+      }
+    } else {
+      bodyD = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${coords(p)}`).join('');
+    }
+
+    let lblSvg = '';
+    if (e.label) {
+      const mid = pts[Math.floor(pts.length / 2)];
+      lblSvg = `<text x="${num(mid[0])}" y="${num(mid[1] - 5)}" text-anchor="middle" data-draft-text="note" fill="currentColor" stroke="none" font-family="var(--mono, ui-monospace, monospace)" font-size="10" font-weight="400" opacity="0.66">${esc(sanitizeDraftLabel(e.label))}</text>`;
+    }
+
+    parts.push(
+      `<g class="draft-graph-edge" data-edge="${esc(e.id)}"${focusAttr}>` +
+      `<path d="${bodyD}" data-draft-role="${role}" fill="none" stroke="currentColor" stroke-width="1"${dashAttr} opacity="${op}"/>` +
+      (headD ? `<path d="${headD}" data-draft-role="primary" fill="none" stroke="currentColor" stroke-width="1" opacity="${op}"/>` : '') +
+      lblSvg +
+      `</g>`,
+    );
+  }
+
+  // Node boxes & WCAG-safe labels
+  for (const n of nodes) {
+    const x = Number(n.x) || 0;
+    const y = Number(n.y) || 0;
+    const w = Math.max(12, Number(n.w) || 84);
+    const h = Math.max(12, Number(n.h) || 32);
+    const isFocused = !focusSet || focusSet.has(n.id);
+    const focusAttr = focusSet && isFocused ? ' data-draft-focus="true"' : '';
+    const op = isFocused ? '0.90' : '0.45';
+    const labelText = sanitizeDraftLabel(n.label ?? n.id);
+    parts.push(
+      `<g class="draft-graph-node" data-part="${esc(n.id)}" data-node="${esc(n.id)}"${focusAttr}>` +
+      `<rect x="${num(x - w * 0.5)}" y="${num(y - h * 0.5)}" width="${num(w)}" height="${num(h)}" rx="3" data-draft-role="primary" fill="none" stroke="currentColor" stroke-width="1" opacity="${op}"/>` +
+      `<text x="${num(x)}" y="${num(y + 3.5)}" text-anchor="middle" data-draft-text="label" fill="currentColor" stroke="none" font-family="var(--mono, ui-monospace, monospace)" font-size="11" font-weight="500" opacity="0.82">${esc(labelText)}</text>` +
+      `</g>`,
+    );
+  }
+
+  const body = parts.join('');
+  if (raw) return body;
+  const svg = draftSvg({
+    id,
+    vb: [vx, vy, vw, vh],
+    mode: epistemic,
+    title,
+    desc,
+    body,
+    embedStyles,
+  });
+  if (isolate) {
+    return draftIsolationWrap({ id: `${id}-frame`, title, caption, svg, buttonLabel });
+  }
+  return svg;
+}

@@ -26,8 +26,8 @@ export { startWorkbench, computeWorkbenchTour, normalizeCurriculum, computeWorkb
 export { startStory } from './story-runner.js';
 export { part, box, cyl, xAxis, zAxis, lines, arrow, setArrow, rod, liveTube, gearGeo, gear, rackGeo, rack, spring, shadeMat, PALETTE, TONE, V, applyTheme, setLiveAccent } from './parts.js';
 export { createAssemblyController, normalPassTone, createRenderDiff, computeBlitViewport, createSharedBlitPool } from './render.js';
-export { axes, plot, area, surface, curve, vector, field, streamline, fieldLines, flowBeads, lattice, blob, particles, molecule, parseXYZ, linkage, canvasPlate, billboard } from './prims.js';
-export { chart, samples, scale, moveCursor, moveTangent, setLivePath, interpViewBox, focusViewBox, samplePolyline, beadSlots, pathBeads, sequenceLanes, textAdvanceEm, waterfallWalk, waterfallChart, sankeyLayout, sankeyChart, computeBarDelta, isoStackChart, updateIsoStackChart, spanTimelineLayout, spanTimeline, bindSpanTimeline, setSpanTimelineCursor, slopeLayout, slopeChart, waffleLayout, waffleChart, brushChart, setBrushRange, bindBrushChart } from './chart.js';
+export { axes, plot, area, surface, curve, vector, field, streamline, fieldLines, flowBeads, lattice, blob, particles, molecule, parseXYZ, linkage, canvasPlate, billboard, graph3D } from './prims.js';
+export { chart, samples, scale, moveCursor, moveTangent, setLivePath, interpViewBox, focusViewBox, samplePolyline, beadSlots, pathBeads, sequenceLanes, textAdvanceEm, waterfallWalk, waterfallChart, sankeyLayout, sankeyChart, computeBarDelta, isoStackChart, updateIsoStackChart, spanTimelineLayout, spanTimeline, bindSpanTimeline, setSpanTimelineCursor, slopeLayout, slopeChart, waffleLayout, waffleChart, brushChart, setBrushRange, bindBrushChart, graphChart } from './chart.js';
 export { renderControl, updateControl, bindControls, mountControlModeBar, createAutoplayDirector, ensureDiegeticStyles, STATUS_ORB_VARIANTS, statusOrb, compareCurtain, bindCompareCurtain, previewStage, bindPreviewStage, mountFloatingDock, createUndoStack, showActionReceipt, stepSpaceDeck, mountSpaceDeck, holdToConfirm, bindHoldToConfirm, rollDigits, updateRollDigits, previewRail, bindPreviewRail, createRefractionMap, refractionFilterSvg, mountOpticalLoupe, slideToConfirm, bindSlideToConfirm, bindPullPhysics } from './diegetic.js';
 export { checks, near, deriv, integ, bisect, rk4, mean, variance, meanWithin, chiSquare, chiSquareCDF, chiSquareCritical, normalQuantile, binomial, checkLinkLengths } from './checks.js';
 export { circleIntersect, sliderCrank, fourBar, gearRatio, rackPinion, differential, createSolver, twoLinkIK, fabrik, jacobianIK } from './kinematics.js';
@@ -36,7 +36,8 @@ export { SFX_WAVEFORMS, SFX_PRESETS, normalizeSfxRecipe, synthSfxSamples, encode
 export { playTone, playBoop, playClick, playKnock, createHum, mountSoundToggle, playRecipe, computeSpatialMix, playSpatial, createSoundEngine } from './sound.js';
 export { normalizeLayout, parseLdtk, resolveAutoTiles, layoutToPlanSpec, layoutToIsoSpec, layoutToNetwork } from './layout.js';
 export { parseBbmodel, sampleBbmodelPose } from './bbmodel.js';
-export { parseInk, createStory, auditStoryGraph } from './story.js';
+export { parseInk, createStory, auditStoryGraph, storyToGraph } from './story.js';
+export { normalizeGraph, toposort, findCycles, connectedComponents, shortestPath, criticalPath, neighborhood, graphMetrics, resolveOverlap, clipSegmentToBox, layoutLayered, layoutForce, layoutForceAt, graphToIsoSpec } from './graph.js';
 export { createRoomState, diffRoomPatch, applyRoomPatch, tallyPredictions, createLocalRoom } from './room.js';
 export { scrub, val, term, byrne, aside, paramChip, codeBlock, badge, foilCard, diffList, diffStepState, beatBadge, calloutBox, learnChecklist, stateTable, frameInspector, bindProse, anatomyOverlay, bindAnatomyOverlay } from './prose.js';
 export { breadboard, mcuBoard, jumperWire, ledComponent, resistorComponent, servoComponent, ultrasonicComponent, braidedRope } from './phys_kit.js';

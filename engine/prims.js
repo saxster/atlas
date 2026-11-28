@@ -39,6 +39,7 @@
 import * as THREE from 'three';
 import { part, box, arrow, setArrow, rod, cyl, zAxis, lines, liveTube, shadeMat, PALETTE, TONE, V } from './parts.js';
 import { rng } from './rng.js';
+import { neighborhood } from './graph.js';
 
 const EXTRA = { ochre: '#c8962e', amber: '#c8962e', green: '#3f8a63' };
 // a colour as a palette name, made on first use for '#hex', 'ochre' and 'green' (a theme may have replaced PALETTE since)
@@ -872,4 +873,253 @@ export function billboard(parent, {
   }
 
   return { object, mesh, labels: [], update };
+}
+
+// 3D paper-and-ink node-link graph renderer (3d-force-graph idioms rendered natively in Atlas stage/render passes).
+// Supports 2D (mapped to XZ tabletop) and 3D (dim === 3) layouts, elevated curved link tubes, stateless t-pure
+// flowBeads, optional E.asm() node registration, in-place edge state updates, and 1-hop neighborhood focus().
+export function graph3D(parent, laidOut = {}, {
+  E = null,
+  scale = 0.014,
+  yOffset = 0,
+  nodeShape = 'box',
+  nodeHeight = 0.22,
+  edgeRadius = 0.034,
+  arcLift = 0.32,
+  flowEdges = null,
+  flowCount = 3,
+  flowColor = 'red',
+  flowSpeed = 0.45,
+  names = true,
+  name = 'Graph',
+} = {}) {
+  const object = new THREE.Group();
+  object.name = name;
+  parent.add(object);
+
+  const srcNodes = Array.isArray(laidOut.nodes) ? laidOut.nodes : [];
+  const srcEdges = Array.isArray(laidOut.edges) ? laidOut.edges : [];
+  const is3D = laidOut.dim === 3;
+  const b = laidOut.bounds || {};
+  const cx = Number.isFinite(b.width) ? (b.x || 0) + b.width * 0.5 : (srcNodes.reduce((s, n) => s + (n.x || 0), 0) / Math.max(1, srcNodes.length));
+  const cy = Number.isFinite(b.height) ? (b.y || 0) + b.height * 0.5 : (srcNodes.reduce((s, n) => s + (n.y || 0), 0) / Math.max(1, srcNodes.length));
+  const cz = is3D ? (Number.isFinite(b.depth) ? (b.z || 0) + b.depth * 0.5 : (srcNodes.reduce((s, n) => s + (n.z || 0), 0) / Math.max(1, srcNodes.length))) : 0;
+
+  const toWorld = (px, py, pz = 0) => is3D
+    ? [(px - cx) * scale, (py - cy) * scale + yOffset, (pz - cz) * scale]
+    : [(px - cx) * scale, yOffset, (py - cy) * scale];
+
+  const tonePalette = tone => {
+    if (tone === 'danger' || tone === 'red') return 'red';
+    if (tone === 'accent' || tone === 'ochre') return 'ochre';
+    if (tone === 'ok' || tone === 'green') return 'green';
+    if (tone === 'sky' || tone === 'blue') return 'blue';
+    if (tone === 'paper') return 'paper';
+    return 'paper';
+  };
+
+  const nodeMeshes = new Map();
+  const nodePositions = new Map();
+  const labels = [];
+
+  for (const n of srcNodes) {
+    const [wx, wy, wz] = toWorld(n.x || 0, n.y || 0, n.z || 0);
+    nodePositions.set(n.id, [wx, wy, wz]);
+
+    const holder = E && typeof E.asm === 'function'
+      ? E.asm(n.id, object, { title: n.label || n.id, sub: n.sub || '' })
+      : object;
+    const nw = Math.max(0.28, (n.w || 84) * scale * 0.85);
+    const nd = Math.max(0.22, (n.h || 32) * scale * 0.95);
+    const nh = Math.max(0.12, n.height3d ?? nodeHeight);
+    const shape = n.shape || nodeShape;
+    let geo;
+    if (shape === 'sphere') {
+      geo = new THREE.SphereGeometry(Math.max(0.16, (n.r || 18) * scale * 0.7), 20, 14);
+    } else if (shape === 'cyl') {
+      geo = cyl(Math.max(0.16, nw * 0.45), nh, 20);
+    } else {
+      geo = box(nw, nh, nd, Math.min(0.04, nh * 0.2));
+    }
+
+    const pal = palOf(n.color || tonePalette(n.tone));
+    const mesh = part(holder, geo, { pal, tone: 'hi', pos: [wx, wy + (shape === 'sphere' ? 0 : nh * 0.5), wz], name: n.label || n.id });
+    mesh.material = mesh.material.clone();
+    mesh.userData.basePal = pal;
+    nodeMeshes.set(n.id, mesh);
+
+    if (names) {
+      const lift = shape === 'sphere' ? Math.max(0.26, (n.r || 18) * scale * 0.9) : nh + 0.18;
+      labels.push(pin('part', n.label || n.id, mesh, () => V(wx, wy + lift, wz)));
+    }
+  }
+
+  const edgeGroup = new THREE.Group();
+  edgeGroup.name = `${name} edges`;
+  object.add(edgeGroup);
+
+  const safeRadius = Math.max(0.032, edgeRadius);
+  const edgeMeshes = new Map();
+  const beads = new Map();
+  const flowSet = flowEdges === true ? null : (Array.isArray(flowEdges) ? new Set(flowEdges) : new Set());
+
+  for (const e of srcEdges) {
+    const aPos = nodePositions.get(e.from);
+    const bPos = nodePositions.get(e.to);
+    if (!aPos || !bPos) continue;
+
+    const samples = 20;
+    const curvePts = [];
+    const baseLift = (nodeShape === 'sphere' ? 0 : nodeHeight * 0.5);
+
+    if (e.from === e.to) {
+      // Clean raised self-loop so liveTube never encounters zero-length tangents
+      const rLoop = Math.max(0.28, arcLift);
+      for (let i = 0; i <= samples; i++) {
+        const ang = (i / samples) * Math.PI * 2;
+        curvePts.push([
+          aPos[0] + Math.cos(ang) * rLoop * 0.65,
+          aPos[1] + baseLift + Math.sin(ang) * rLoop * 0.4 + rLoop * 0.55,
+          aPos[2] + Math.sin(ang) * rLoop * 0.55,
+        ]);
+      }
+    } else {
+      const midLift = e.arcLift ?? (e.reversed ? arcLift * 1.6 : arcLift);
+      const rawPts = Array.isArray(e.points) && e.points.length >= 2
+        ? e.points.map(p => toWorld(p[0], p[1], p[2] || 0))
+        : [aPos, bPos];
+      const pStart = rawPts[0];
+      const pEnd = rawPts[rawPts.length - 1];
+      const dist = Math.hypot(pEnd[0] - pStart[0], pEnd[1] - pStart[1], pEnd[2] - pStart[2]);
+
+      if (dist < 1e-4) {
+        for (let i = 0; i <= samples; i++) {
+          const u = i / samples;
+          curvePts.push([aPos[0] + u * 0.2, aPos[1] + baseLift + Math.sin(u * Math.PI) * 0.2, aPos[2]]);
+        }
+      } else {
+        const ctrl = rawPts.map((p, idx) => {
+          const u = idx / (rawPts.length - 1);
+          const lift = Math.sin(u * Math.PI) * midLift;
+          return V(p[0], p[1] + baseLift + lift, p[2]);
+        });
+        if (ctrl.length === 2) {
+          const mx = (ctrl[0].x + ctrl[1].x) * 0.5;
+          const my = (ctrl[0].y + ctrl[1].y) * 0.5 + midLift;
+          const mz = (ctrl[0].z + ctrl[1].z) * 0.5 + (e.reversed ? midLift * 0.7 : 0);
+          ctrl.splice(1, 0, V(mx, my, mz));
+        }
+        const spline = new THREE.CatmullRomCurve3(ctrl);
+        for (let i = 0; i <= samples; i++) {
+          const sp = spline.getPoint(i / samples);
+          curvePts.push([sp.x, sp.y, sp.z]);
+        }
+      }
+    }
+
+    const edgeColor = e.color || (e.tone === 'danger' ? 'red' : e.tone === 'accent' ? 'ochre' : 'grey');
+    const { mesh, pts } = tube(edgeGroup, samples, safeRadius, edgeColor, e.id);
+    mesh.material = mesh.material.clone();
+    mesh.material.transparent = true;
+    mesh.material.opacity = 1;
+    for (let i = 0; i <= samples; i++) pts[i].set(curvePts[i][0], curvePts[i][1], curvePts[i][2]);
+    mesh.geometry.update(pts);
+    mesh.userData.baseTone = TONE.mid;
+    mesh.userData.tone = TONE.mid;
+    if (e.hidden) mesh.visible = false;
+    edgeMeshes.set(e.id, { mesh, edge: e, curvePts, baseColor: edgeColor });
+
+    const wantsFlow = flowEdges === true || (flowSet && flowSet.has(e.id));
+    if (wantsFlow || e.allowFlow) {
+      const fb = flowBeads(edgeGroup, curvePts, {
+        count: e.flowCount ?? flowCount,
+        radius: safeRadius * 1.45,
+        color: e.flowColor || (e.tone === 'danger' ? 'red' : flowColor),
+        shape: 'cone',
+        name: `${e.id} flow`,
+      });
+      fb.object.visible = Boolean(wantsFlow && !e.hidden);
+      beads.set(e.id, fb);
+    }
+  }
+
+  function applyMatPalette(mat, colName) {
+    const pal = PALETTE[palOf(colName)] || PALETTE.paper;
+    if (mat?.uniforms?.uTop?.value?.set) {
+      mat.uniforms.uTop.value.set(pal[0]);
+      mat.uniforms.uLight?.value?.set?.(pal[1]);
+      mat.uniforms.uDark?.value?.set?.(pal[2]);
+    } else if (mat?.color?.set) {
+      mat.color.set(pal[1]);
+    }
+  }
+
+  function applyEdgeColor(entry, colName) {
+    applyMatPalette(entry.mesh.material, colName);
+  }
+
+  function setNodeColor(nodeId, colName) {
+    const mesh = nodeMeshes.get(nodeId);
+    if (!mesh) return;
+    applyMatPalette(mesh.material, colName);
+  }
+
+  function setEdgeState(edgeId, { visible, color, flow, tone } = {}) {
+    const entry = edgeMeshes.get(edgeId);
+    if (!entry) return;
+    if (visible !== undefined) entry.mesh.visible = Boolean(visible);
+    if (color !== undefined) applyEdgeColor(entry, color);
+    if (tone !== undefined) {
+      entry.mesh.userData.baseTone = TONE[tone] ?? tone;
+      entry.mesh.userData.tone = TONE[tone] ?? tone;
+    }
+    const fb = beads.get(edgeId);
+    if (fb && (flow !== undefined || visible !== undefined)) {
+      const nextVis = (visible === undefined ? entry.mesh.visible : Boolean(visible)) && (flow === undefined ? fb.object.visible : Boolean(flow));
+      fb.object.visible = nextVis;
+    }
+  }
+
+  function focus(nodeId = null, { hops = 1, directed = false } = {}) {
+    if (!nodeId || !nodeMeshes.has(nodeId)) {
+      if (E && typeof E.setIsolate === 'function') E.setIsolate(null);
+      for (const mesh of nodeMeshes.values()) {
+        mesh.userData.tone = mesh.userData.baseTone ?? TONE.hi;
+      }
+      for (const entry of edgeMeshes.values()) {
+        entry.mesh.userData.tone = entry.mesh.userData.baseTone ?? TONE.mid;
+        if (entry.mesh.material?.uniforms?.uOpacity) entry.mesh.material.uniforms.uOpacity.value = 1;
+        entry.mesh.material.opacity = 1;
+      }
+      return { center: null, nodes: [...nodeMeshes.keys()], edges: [...edgeMeshes.keys()] };
+    }
+
+    const nb = neighborhood(laidOut, nodeId, { hops, directed });
+    const nodeSet = new Set(nb.nodes);
+    const edgeSet = new Set(nb.edges.map(e => e.id));
+
+    if (E && typeof E.setIsolate === 'function') {
+      E.setIsolate({ keys: nb.nodes, mode: 'wash' });
+    }
+    for (const [id, mesh] of nodeMeshes.entries()) {
+      mesh.userData.tone = id === nodeId ? TONE.lit : (nodeSet.has(id) ? TONE.hi : TONE.faint);
+    }
+    for (const [eid, entry] of edgeMeshes.entries()) {
+      const active = edgeSet.has(eid);
+      entry.mesh.userData.tone = active ? TONE.hi : TONE.faint;
+      const op = active ? 1 : 0.24;
+      if (entry.mesh.material?.uniforms?.uOpacity) entry.mesh.material.uniforms.uOpacity.value = op;
+      entry.mesh.material.opacity = op;
+    }
+    return nb;
+  }
+
+  function update(t = 0) {
+    const phaseVal = ((Number(t) || 0) * flowSpeed) % 1;
+    for (const fb of beads.values()) {
+      if (fb.object.visible) fb.update(phaseVal);
+    }
+  }
+
+  return { object, nodeMeshes, edgeMeshes, beads, labels, update, focus, setEdgeState, setNodeColor };
 }

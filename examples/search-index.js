@@ -8118,6 +8118,21 @@ export const SEARCH_INDEX = [
     ]
   },
   {
+    "id": "systems/dag-scheduler",
+    "kind": "explorer",
+    "subject": "Systems & Algorithms",
+    "title": "Build DAG Scheduler",
+    "sub": "topological sort, critical path slack, and Tarjan cycle detection",
+    "text": "3D layered dependency graph of seven build tasks with curved arcs and flow beads tracing the critical path",
+    "href": "systems/dag-scheduler/",
+    "links": [
+      {
+        "to": "concept:dag-critical-path",
+        "why": "Concept · DAG topological order & critical-path makespan"
+      }
+    ]
+  },
+  {
     "id": "concept:diffusion",
     "kind": "concept",
     "subject": "Biology",
@@ -9840,6 +9855,21 @@ export const SEARCH_INDEX = [
       {
         "to": "systems/consistent-hashing",
         "why": "Concept · Consistent hash ring & minimal key migration"
+      }
+    ]
+  },
+  {
+    "id": "concept:dag-critical-path",
+    "kind": "concept",
+    "subject": "Systems",
+    "title": "DAG topological order & critical-path makespan",
+    "formula": "T min = max p ∈ paths Σ v ∈ p d ( v ), &nbsp;slack( v ) = LS ( v ) − ES ( v )",
+    "formulaHtml": "<i>T</i><sub>min</sub> = max<sub><i>p</i> ∈ paths</sub> Σ<sub><i>v</i> ∈ <i>p</i></sub> <i>d</i>(<i>v</i>), &nbsp;slack(<i>v</i>) = <i>LS</i>(<i>v</i>) − <i>ES</i>(<i>v</i>)",
+    "href": "systems/dag-scheduler/",
+    "links": [
+      {
+        "to": "systems/dag-scheduler",
+        "why": "Concept · DAG topological order & critical-path makespan"
       }
     ]
   },

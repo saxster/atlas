@@ -387,6 +387,30 @@ export const TARGETS = [
       'BroadcastChannel rooms stay inert under ?render so headless captures never depend on external peers.',
     ],
   },
+  {
+    slug: 'graph',
+    kind: 'kit',
+    summary: 'Pure deterministic graph queries (toposort, Tarjan SCC findCycles, Dijkstra shortestPath, criticalPath, neighborhood, graphMetrics), Sugiyama layered DAG layout (layoutLayered), WebCola-inspired constraint/overlap solver (resolveOverlap), seeded 2D/3D velocity-Verlet force layout (layoutForce, layoutForceAt), renderer bridges (draftGraph, isoGraph, graphChart, graph3D), storyToGraph, and optional on-demand ELK/MSAGL adapters.',
+    triggers: ['graph layout', 'dag layout', 'force graph', 'causal dag', 'node link diagram', 'dependency graph'],
+    modules: {
+      '@saxster/atlas/graph.js': [
+        'normalizeGraph', 'toposort', 'findCycles', 'connectedComponents', 'shortestPath',
+        'criticalPath', 'neighborhood', 'graphMetrics', 'resolveOverlap', 'clipSegmentToBox',
+        'layoutLayered', 'layoutForce', 'layoutForceAt', 'graphToIsoSpec',
+      ],
+      '@saxster/atlas/draft_kit.js': ['draftGraph'],
+      '@saxster/atlas/iso_kit.js': ['isoGraph'],
+      '@saxster/atlas/chart.js': ['graphChart'],
+      '@saxster/atlas/prims.js': ['graph3D'],
+      '@saxster/atlas/story.js': ['storyToGraph'],
+      '@saxster/atlas/adapters/graph-layout.js': ['loadElk', 'layoutWithElk', 'loadMsagl', 'layoutWithMsagl', 'layoutAuto'],
+    },
+    invariants: [
+      'engine/graph.js is a pure leaf (imports only ./rng.js; zero DOM, zero three.js, zero Math.random).',
+      'layoutLayered, resolveOverlap, layoutForce, and layoutForceAt are 100% deterministic for ?render window.seek(t).',
+      'Optional external layout engines (elkjs EPL-2.0, @msagl/core MIT) load dynamically on demand via adapters/graph-layout.js with automatic offline fallback.',
+    ],
+  },
   // ---------- Creator Voices (3 Design Registers: textbook, creative, quirky) ----------
   {
     slug: 'textbook-pure',

@@ -218,6 +218,7 @@ export function startExplorer(figure) {
     S = createStage($('gl'), $('labels'), fig(), { reduced: life.reduced, touch, dprCap: touch ? 1.5 : 2 });
     S.hooks.onHover = key => { prose.highlightPart(key); };
     S.hooks.onSelect = key => {
+      figure.onSelect?.(key, S);
       const pl = $('plate');
       if (!key || !figure.PLATES?.[key]) { pl.hidden = true; return; }
       const ud = S.E.ASM[key].userData;

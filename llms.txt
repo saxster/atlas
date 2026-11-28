@@ -31,7 +31,7 @@ npx atlas check examples/<subject>/<id>
 - `@saxster/atlas/prose.js`: Bret Victor `scrub`, `val`, `term`, `byrne`, `aside`, `paramChip`, `codeBlock`, `foilCard`, `diffList`, `frameInspector`, and `anatomyOverlay`.
 - `@saxster/atlas/theme.js` & `motion.js`: perceptual `tonalScale`, WCAG-clamped `deriveAccentTokens`, `resolveCssColor`, `observeThemeChanges`, optional `tintNeutrals`, `TYPOGRAPHY_PRESETS`, `controlRadius`, `mountThemeStudio`, `applyVoice`, `mountVoiceBar`, `31` `eases`, `stepSpring`, `areaSquash`, `leadFollowAxes`, `sizeWeightedPull`, `rubberband`, `projectMomentum`, `createMotionGovernor`, and decoupled `MOTION_FEELS`.
 - `@saxster/atlas/voices.js`, `review.js`, `present.js`, `takes.js`: single-source `VOICES` manifest, spatial `mountStageOverlay` & critique pins (+ optical Loupe), `?present` 16:9 lecture mode, and synchronized `mountTakesBoard`.
-- `@saxster/atlas/solvers.js`, `kinematics.js`, `sfx.js`, `sound.js`, `layout.js`, `bbmodel.js`, `story.js`, `room.js`, `moments.js`: pure domain-agnostic solvers (`solveNetwork`, `quantileSeeds`, `traceAxisymmetricRays`, `perceptualGlow`, `computeRefractionField`, 2D rigid-body `createWorld2D`/`simulateWorld2D`), kinematics, unified `jsfxr` PCM synth + Howler-hardened spatial WebAudio, LDtk/grid `layout.js` compilers, `.bbmodel` low-poly props, Ink branching stories, `BroadcastChannel` classroom sync, and lesson moments.
+- `@saxster/atlas/solvers.js`, `kinematics.js`, `sfx.js`, `sound.js`, `layout.js`, `bbmodel.js`, `story.js`, `graph.js`, `room.js`, `moments.js`: pure domain-agnostic solvers (`solveNetwork`, `quantileSeeds`, `traceAxisymmetricRays`, `perceptualGlow`, `computeRefractionField`, 2D rigid-body `createWorld2D`/`simulateWorld2D`), kinematics, unified `jsfxr` PCM synth + Howler-hardened spatial WebAudio, LDtk/grid `layout.js` compilers, `.bbmodel` low-poly props, Ink branching stories (`storyToGraph`), pure deterministic graph layouts & queries (`layoutLayered`, `resolveOverlap`, `layoutForce`, `criticalPath`, `findCycles`, `draftGraph`/`isoGraph`/`graphChart`/`graph3D`, plus on-demand `adapters/graph-layout.js`), `BroadcastChannel` classroom sync, and lesson moments.
 
 ## CLI & MCP Tooling
 
@@ -40,7 +40,7 @@ npx atlas check examples/<subject>/<id>
 - `npx atlas takes <figure>` & `npx atlas slides <figure> --pdf deck.pdf`: synchronized 3-take exploration boards and 16:9 presentation slide PDFs.
 - URL modes on any figure: `?voice=<id>`, `?present`, `?inspect`, `?reviewData=<base64url>`, `?embed`, `?calm`, `?render`.
 
-## Published Examples (61 Figures & Chapters + Showcases)
+## Published Examples (62 Figures & Chapters + Showcases)
 
 - **Atlas of Biology** (`examples/biology/` · `examples/biology/overview.md`): 7 figures/chapters — cells, molecules and living machines
 - **Atlas of Chemistry** (`examples/chemistry/` · `examples/chemistry/overview.md`): 6 figures/chapters — orbitals, molecules, reactions and energy
@@ -49,7 +49,7 @@ npx atlas check examples/<subject>/<id>
 - **Atlas of Mathematics** (`examples/maths/` · `examples/maths/overview.md`): 8 figures/chapters — trigonometry, calculus, linear algebra, differential equations and Fourier series
 - **Atlas of Physics** (`examples/physics/` · `examples/physics/overview.md`): 19 figures/chapters —
 - **Atlas of Statistics** (`examples/statistics/` · `examples/statistics/overview.md`): 5 figures/chapters — probability, sampling and inference
-- **Atlas of Systems & Algorithms** (`examples/systems/` · `examples/systems/overview.md`): 2 figures/chapters — load balancing, consistent hashing, and distributed flows
+- **Atlas of Systems & Algorithms** (`examples/systems/` · `examples/systems/overview.md`): 3 figures/chapters — load balancing, consistent hashing, and distributed flows
 - **Corner Atelier** (`examples/ink-ui/`): 24 live 2.5D ink widgets, Theme Studio, Voice Gallery, State Matrix, Floating Dock, Split Compare, Span Timeline, Orbs & Space Deck, plus UI Craft & Stress Lab.
 - **Concepts & Threads** (`examples/concepts/`): cross-subject concept ledger & spatial thread board.
 - **Full Catalog & Discovery**: `examples/catalog.md`, `examples/grammars.md`, `catalog.json`, and `.well-known/skills/index.json`.

@@ -150,6 +150,16 @@ div.chart > svg.chart { margin-top: 0; }
 .chart .sk-node.focal { fill: var(--red-ink); }
 .chart .sk-ribbon { fill: rgba(38, 38, 42, .16); stroke: none; }
 .chart .sk-ribbon.focal { fill: rgba(184, 52, 58, .22); stroke: none; }
+.chart .gr-node { cursor: pointer; transition: opacity 150ms var(--ease-out, ease-out); }
+.chart .gr-node:focus-visible rect { outline: none; stroke: var(--hi); stroke-width: 2.2; }
+.chart .gr-edge { transition: opacity 150ms var(--ease-out, ease-out); }
+.chart .gr-dim { opacity: 0.24; }
+.chart .gr-label { font: 600 10.5px/1 var(--mono); fill: var(--strong); }
+.chart .gr-sub { font: 500 9px/1 var(--mono); fill: var(--muted); }
+.chart .svg-bead { fill: var(--accent, var(--red-ink, #b8343a)); stroke: var(--card, #fbfbfa); stroke-width: 1; }
+@media (hover: hover) and (pointer: fine) {
+  .chart .gr-node:hover rect { stroke: var(--strong); }
+}
 .chart text, .chart .ax { font: 11px var(--mono); fill: var(--muted); }
 .chart .lab { font: 12px var(--mono); fill: var(--hi); }
 

@@ -118,3 +118,4 @@ load balancing, consistent hashing, and distributed flows
 | --- | --- | --- | --- | --- | --- |
 | `systems/load-balancing` | `workbench` | Load Balancing | round robin, least connections, heavy-work skew, and health checks | `examples/systems/load-balancing/` | `examples/systems/load-balancing/?present` |
 | `systems/consistent-hashing` | `workbench` | Consistent Hashing | add or remove servers while moving only a sliver of the keys | `examples/systems/consistent-hashing/` | `examples/systems/consistent-hashing/?present` |
+| `systems/dag-scheduler` | `explorer` | Build DAG Scheduler | topological sort, critical path slack, and Tarjan cycle detection | `examples/systems/dag-scheduler/` | `examples/systems/dag-scheduler/?present` |

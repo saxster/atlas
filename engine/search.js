@@ -401,6 +401,9 @@ function initSearch() {
         }
         grp.hidden = vis === 0;
       }
+      document.dispatchEvent(new CustomEvent('atlas:concept-filter', {
+        detail: { tokens, status: statusFilter },
+      }));
     };
     filterInp?.addEventListener('input', applyConceptFilters);
     statusBtns.forEach(b => b.addEventListener('click', () => {

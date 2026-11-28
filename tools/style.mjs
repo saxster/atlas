@@ -26,6 +26,7 @@ export const DEFAULT_PURE_LEAVES = Object.freeze([
   'engine/layout.js',
   'engine/bbmodel.js',
   'engine/story.js',
+  'engine/graph.js',
   'engine/room.js',
   'engine/guided-controls.js',
   'engine/spine-machine.js',
@@ -273,7 +274,7 @@ const bPlotter = boot('plotter-draft');
 if (!bPlotter.matched || bPlotter.slug !== 'plotter-draft') {
   fail.push('boot("plotter-draft") self-check failed to load plotter-draft voice');
 }
-for (const slug of ['story', 'layout', 'bbmodel', 'room']) {
+for (const slug of ['story', 'layout', 'bbmodel', 'room', 'graph']) {
   const res = boot(slug);
   if (!res.matched || res.slug !== slug || res.exitCode !== 0) {
     fail.push(`boot("${slug}") self-check failed`);

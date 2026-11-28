@@ -1002,3 +1002,126 @@ export function isoPacketFlow({
   }
   return `<g class="iso-packet-flow" data-tone="${esc(tone)}">${beads.join('')}</g>`;
 }
+
+/**
+ * Pure 2.5D isometric graph renderer (zero extra imports; preserves Decision #12 static/dynamic split).
+ * Accepts either graphToIsoSpec() output ({ nodes, wires }) or raw laid-out 2D ({ nodes, edges }).
+ * Projects 3D isometric wire waypoints via isoPt() before passing 2D screen coords to isoWire()/isoPacketFlow().
+ */
+export function isoGraph(spec = {}, {
+  id = 'iso-graph',
+  vbW = 600,
+  vbH = 380,
+  origin = null,
+  scale = 1,
+  quirk = 'slightly-quirky',
+  showGrid = true,
+  t = 0,
+  flowEdges = null,
+  packetCount = 3,
+  packetPeriod = 2.4,
+  reduced = false,
+  label = 'Isometric graph diagram',
+  desc = '',
+} = {}) {
+  const org = Array.isArray(origin) ? origin : [vbW * 0.5, vbH * 0.52];
+  const s = Number(scale) || 1;
+  const gradPrefix = `${id}-g`;
+  const hatchPrefix = `${id}-h`;
+
+  const rawNodes = Array.isArray(spec.nodes) ? spec.nodes : [];
+  const isIsoSpec = Array.isArray(spec.wires);
+  const rawWires = isIsoSpec ? spec.wires : (Array.isArray(spec.edges) ? spec.edges : []);
+
+  let cx = 0, cy = 0;
+  if (!isIsoSpec && rawNodes.length) {
+    const b = spec.bounds;
+    if (b && Number.isFinite(b.width) && Number.isFinite(b.height)) {
+      cx = (b.x || 0) + b.width * 0.5;
+      cy = (b.y || 0) + b.height * 0.5;
+    } else {
+      cx = rawNodes.reduce((acc, n) => acc + (Number(n.x) || 0), 0) / rawNodes.length;
+      cy = rawNodes.reduce((acc, n) => acc + (Number(n.y) || 0), 0) / rawNodes.length;
+    }
+  }
+
+  const worldNodes = rawNodes.map(n => ({
+    ...n,
+    wx: isIsoSpec ? (Number(n.x) || 0) : ((Number(n.x) || 0) - cx) * 0.45,
+    wy: isIsoSpec ? (Number(n.y) || 0) : ((Number(n.y) || 0) - cy) * 0.45,
+    wz: Number(n.z) || 0,
+  }));
+  const nodeById = new Map(worldNodes.map(n => [n.id, n]));
+
+  const projectedWires = rawWires.map(w => {
+    let pts3d = [];
+    if (Array.isArray(w.points) && w.points.length >= 2) {
+      pts3d = isIsoSpec
+        ? w.points.map(p => [Number(p[0]) || 0, Number(p[1]) || 0, Number(p[2]) || 0])
+        : w.points.map(p => [((Number(p[0]) || 0) - cx) * 0.45, ((Number(p[1]) || 0) - cy) * 0.45, Number(p[2]) || 0]);
+    } else {
+      const a = nodeById.get(w.from);
+      const b = nodeById.get(w.to);
+      if (a && b) pts3d = [[a.wx, a.wy, a.wz], [b.wx, b.wy, b.wz]];
+    }
+    const pts2d = pts3d.map(([px, py, pz]) => isoPt(px, py, pz, org, s));
+    return { wire: w, pts2d };
+  });
+
+  const flowSet = flowEdges ? new Set(flowEdges) : null;
+  const gridSvg = showGrid ? isoGrid({ vbW, vbH, origin: org, scale: s, maskId: `${id}-grid-mask` }) : '';
+  const wiresSvg = projectedWires.map(({ wire, pts2d }) => isoWire({
+    pts: pts2d,
+    dashed: Boolean(wire.dashed),
+    arrow: wire.arrow !== false,
+    label: wire.label || '',
+    tone: wire.tone || 'ink',
+    id: wire.id || '',
+    part: wire.part || wire.id || '',
+  })).join('');
+
+  // Painter's depth order (back-to-front by x + y)
+  const sortedNodes = [...worldNodes].sort((a, b) => (a.wx + a.wy) - (b.wx + b.wy));
+  const nodesSvg = sortedNodes.map(n => isoNode({
+    x: n.wx,
+    y: n.wy,
+    z: n.wz,
+    shape: n.shape || 'hex',
+    rx: n.rx ?? 30,
+    ry: n.ry ?? 18,
+    h: n.h ?? 14,
+    tone: n.tone || 'sky',
+    title: n.title ?? n.label ?? n.id,
+    sub: n.sub || '',
+    icon: n.icon || '',
+    part: n.part || n.id,
+    status: n.status || '',
+    origin: org,
+    scale: s,
+    gradPrefix,
+  })).join('');
+
+  const dynamicBody = projectedWires
+    .filter(({ wire, pts2d }) => pts2d.length >= 2 && (!flowSet || flowSet.has(wire.id)))
+    .map(({ wire, pts2d }) => isoPacketFlow({
+      pts: pts2d,
+      t,
+      count: wire.packetCount ?? packetCount,
+      period: wire.packetPeriod ?? packetPeriod,
+      tone: wire.packetTone || (wire.tone === 'danger' ? 'error' : wire.tone === 'accent' ? 'heavy' : 'request'),
+      reduced,
+    }))
+    .join('');
+
+  const extraDefs = `${isoGradientDefs(gradPrefix)}${isoHatchDefs(hatchPrefix)}`;
+  return isoSvg({
+    id,
+    vb: [0, 0, vbW, vbH],
+    quirk,
+    defs: extraDefs,
+    staticBody: `${gridSvg}${wiresSvg}${nodesSvg}`,
+    dynamicBody,
+    label,
+    desc,
+  });
+}

@@ -1,6 +1,6 @@
 {
   "schema": "atlas.catalog.v1",
-  "total": 61,
+  "total": 62,
   "subjects": [
     {
       "id": "biology",
@@ -40,7 +40,7 @@
     {
       "id": "systems",
       "name": "Atlas of Systems & Algorithms",
-      "count": 2
+      "count": 3
     }
   ],
   "examples": [
@@ -773,6 +773,18 @@
       "path": "examples/systems/consistent-hashing",
       "url": "examples/systems/consistent-hashing/",
       "presentUrl": "examples/systems/consistent-hashing/?present",
+      "hasModel": true,
+      "hasChecks": true
+    },
+    {
+      "subject": "systems",
+      "id": "dag-scheduler",
+      "grammar": "explorer",
+      "title": "Build DAG Scheduler",
+      "sub": "topological sort, critical path slack, and Tarjan cycle detection",
+      "path": "examples/systems/dag-scheduler",
+      "url": "examples/systems/dag-scheduler/",
+      "presentUrl": "examples/systems/dag-scheduler/?present",
       "hasModel": true,
       "hasChecks": true
     }

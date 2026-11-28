@@ -1159,3 +1159,97 @@ export function bindBrushChart(rootEl, { onChange = null } = {}) {
   };
 }
 
+// ---------- 7. 2D Node-Link Graph Chart (paper-and-ink SVG bridge for engine/graph.js) ----------
+
+export function graphChart(laidOut = {}, {
+  pad = 20,
+  w = null,
+  h = null,
+  focusId = null,
+  highlightNodes = null,
+  highlightEdges = null,
+  beads = null,
+  label = 'Graph diagram',
+  desc = '',
+  id = '',
+} = {}) {
+  const nodes = Array.isArray(laidOut.nodes) ? laidOut.nodes : [];
+  const edges = Array.isArray(laidOut.edges) ? laidOut.edges : [];
+  const groups = Array.isArray(laidOut.groups) ? laidOut.groups : [];
+  const b = laidOut.bounds || { x: 0, y: 0, width: 420, height: 190 };
+
+  const vw = Math.max(80, Number(w) || (Number(b.width) || 380) + pad * 2);
+  const vh = Math.max(60, Number(h) || (Number(b.height) || 160) + pad * 2);
+  const ox = pad - (Number(b.x) || 0);
+  const oy = pad - (Number(b.y) || 0);
+
+  const hiNodeSet = highlightNodes ? new Set(highlightNodes) : null;
+  const hiEdgeSet = highlightEdges ? new Set(highlightEdges) : null;
+  const hasFocus = Boolean(focusId || (hiNodeSet && hiNodeSet.size));
+
+  const groupSvg = groups.map(grp =>
+    `<rect class="gr-group" x="${(grp.x + ox).toFixed(1)}" y="${(grp.y + oy).toFixed(1)}" width="${Math.max(1, grp.width).toFixed(1)}" height="${Math.max(1, grp.height).toFixed(1)}" rx="8" fill="none" stroke="var(--faint, #d5d2ca)" stroke-dasharray="4 3"/>`,
+  ).join('');
+
+  const edgeMasks = [];
+  const edgeLabels = [];
+  const edgeSvg = edges.map(e => {
+    const pts = (Array.isArray(e.points) ? e.points : []).map(([px, py]) => [px + ox, py + oy]);
+    if (pts.length < 2) return '';
+    const isHi = Boolean((hiEdgeSet && hiEdgeSet.has(e.id)) || (focusId && (e.from === focusId || e.to === focusId)));
+    const isDanger = e.tone === 'danger' || e.cycle;
+    const isDim = hasFocus && !isHi;
+    const cls = ['gr-edge', isHi ? 'gr-edge-hi' : '', isDanger ? 'gr-edge-danger' : '', isDim ? 'gr-dim' : ''].filter(Boolean).join(' ');
+    const stroke = isDanger ? 'var(--red-ink, #b8343a)' : isHi ? 'var(--accent-ink, var(--hi, #1d1b18))' : 'var(--mid, #8b847a)';
+    const sw = isHi || isDanger ? 2.1 : 1.35;
+    const dash = e.dashed ? ' stroke-dasharray="4 3"' : '';
+    const d = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+
+    // Open arrowhead at end
+    const a = pts[pts.length - 2], tip = pts[pts.length - 1];
+    const ang = Math.atan2(tip[1] - a[1], tip[0] - a[0]);
+    const leg = 6.2;
+    const p1 = [tip[0] - leg * Math.cos(ang - 0.5), tip[1] - leg * Math.sin(ang - 0.5)];
+    const p2 = [tip[0] - leg * Math.cos(ang + 0.5), tip[1] - leg * Math.sin(ang + 0.5)];
+    const head = `<path d="M${p1[0].toFixed(1)},${p1[1].toFixed(1)} L${tip[0].toFixed(1)},${tip[1].toFixed(1)} L${p2[0].toFixed(1)},${p2[1].toFixed(1)}" fill="none" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>`;
+
+    if (e.label) {
+      const mid = samplePolyline(pts, 0.5);
+      const plate = calloutPlate(mid[0], mid[1], e.label, { above: true, fontSize: 10, cls: 'lab', w: vw, h: vh });
+      edgeMasks.push(plate.mask);
+      edgeLabels.push(plate.text);
+    }
+
+    return `<g class="${cls}" data-edge="${esc(e.id)}" data-from="${esc(e.from)}" data-to="${esc(e.to)}"><path d="${d}" fill="none" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"${dash}/>${head}</g>`;
+  }).join('');
+
+  const beadSvg = (beads && Array.isArray(beads.edgeIds) && beads.edgeIds.length)
+    ? beads.edgeIds.map(eid => beadSlots(eid, beads.count ?? 4, beads.r ?? 3.1)).join('')
+    : '';
+
+  const nodeSvg = nodes.map(n => {
+    const cx = (Number(n.x) || 0) + ox;
+    const cy = (Number(n.y) || 0) + oy;
+    const nw = Math.max(24, Number(n.w) || 84);
+    const nh = Math.max(20, Number(n.h) || 32);
+    const isFocus = focusId === n.id;
+    const isHi = Boolean(isFocus || (hiNodeSet && hiNodeSet.has(n.id)));
+    const isDanger = n.tone === 'danger' || n.cycle;
+    const isDim = hasFocus && !isHi;
+    const cls = ['gr-node', isFocus ? 'gr-node-focus' : '', isHi ? 'gr-node-hi' : '', isDanger ? 'gr-node-danger' : '', isDim ? 'gr-dim' : ''].filter(Boolean).join(' ');
+    const fill = isDanger ? 'var(--wrong-bg, #fcefef)' : isHi ? 'var(--accent-soft, #f7ece8)' : 'var(--card, #fbfbfa)';
+    const stroke = isDanger ? 'var(--red-ink, #b8343a)' : isHi ? 'var(--accent-ink, var(--hi, #1d1b18))' : 'var(--mid, #8b847a)';
+    const txt = String(n.label ?? n.id);
+    const sub = n.sub ? String(n.sub) : '';
+    const titleY = sub ? cy - 2 : cy + 3.5;
+
+    return `<g class="${cls}" data-node="${esc(n.id)}" data-part="${esc(n.id)}" role="button" tabindex="0" aria-label="${esc(sub ? `${txt} (${sub})` : txt)}">` +
+      `<rect x="${(cx - nw * 0.5).toFixed(1)}" y="${(cy - nh * 0.5).toFixed(1)}" width="${nw.toFixed(1)}" height="${nh.toFixed(1)}" rx="6" fill="${fill}" stroke="${stroke}" stroke-width="${isHi || isDanger ? 1.8 : 1.15}"/>` +
+      `<text class="gr-label" x="${cx.toFixed(1)}" y="${titleY.toFixed(1)}" text-anchor="middle" fill="var(--strong, #18181a)">${esc(txt)}</text>` +
+      (sub ? `<text class="gr-sub" x="${cx.toFixed(1)}" y="${(cy + 10.5).toFixed(1)}" text-anchor="middle" fill="var(--muted, #66635c)">${esc(sub)}</text>` : '') +
+      `</g>`;
+  }).join('');
+
+  return `${svgHeader({ w: Math.ceil(vw), h: Math.ceil(vh), label, desc, id })}${groupSvg}${edgeSvg}${beadSvg}${edgeMasks.join('')}${edgeLabels.join('')}${nodeSvg}</svg>`;
+}
+
