@@ -211,7 +211,14 @@ export const TARGETS = [
     summary: 'Pure conservation-network solver (MNA circuits/hydraulics/thermal), inverse-CDF equal-flux streamline seeding, 3D axisymmetric Snell/TIR ray-tracing, and 2D rigid-body impulse physics (+ optional Rapier WASM adapter).',
     triggers: ['circuit solver', 'nodal analysis', 'flow network', 'equal flux', 'quantile seeds', 'ray tracing', 'snell refraction', 'optical bench', 'rigid body physics', 'contact impulse', 'rapier physics'],
     modules: {
-      '@saxster/atlas/solvers.js': ['solveLinear', 'solveNetwork', 'quantileSeeds', 'opticSag', 'traceAxisymmetricRays', 'createWorld2D', 'addBody2D', 'addConstraint2D', 'stepWorld2D', 'worldMomentum2D', 'worldEnergy2D', 'simulateWorld2D'],
+      '@saxster/atlas/solvers.js': [
+        'solveLinear', 'solveNetwork', 'quantileSeeds', 'opticSag', 'traceAxisymmetricRays',
+        'createWorld2D', 'addBody2D', 'addConstraint2D', 'stepWorld2D', 'worldMomentum2D', 'worldEnergy2D', 'simulateWorld2D',
+        'windFrame', 'windSample', 'windVelocity', 'windDeform', 'windRestPoint', 'windDeformNormal',
+        'cie1931XYZ', 'xyzToLinearSRGB', 'wavelengthToLinearSRGB', 'fresnelDielectric', 'thinFilmReflectance',
+        'soapBubbleSeptum', 'diffractionGrating', 'diffractionSpectrum', 'photoelasticStressColor',
+        'birefringenceSplit', 'traceGrinRay', 'fresnelLensProfile', 'beerLambert', 'rayleighPhase', 'henyeyGreensteinPhase',
+      ],
       '@saxster/atlas/adapters/physics.js': ['loadRapier', 'createCheckpointedWorld', 'extractContactForces', 'syncPhysicsToStage'],
       '@saxster/atlas/checks.js': ['checks', 'near', 'deriv', 'integ'],
     },
@@ -254,6 +261,7 @@ export const TARGETS = [
         'swingArc', 'slideArrow', 'dimChain', 'buildSheet', 'extrudePlan',
         'revolveSection', 'extrudeCrossSections', 'extrudeLayers', 'extrudeContours',
         'procTex', 'tweakMat', 'createRevealController', 'inkAware', 'contactShadow',
+        'windAware', 'attachWind', 'proceduralSurface', 'surfaceMat', 'createCausticReceiver',
       ],
       '@saxster/atlas/mesh-audit.js': ['auditDeliverable'],
     },

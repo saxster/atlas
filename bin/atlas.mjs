@@ -25,7 +25,8 @@ atlas takes <figure> [--voices a,b,c] [--compare f1,f2,f3] [--title <text>] [--o
 atlas mcp                                                 start local stdio MCP server for coding agents
 atlas svg-lint <file…> [--strict-draft] [--compact] [--json]   lint SVG files for XML/ref hygiene and Plotter drafting rules
 atlas export-svg <in.svg> [--out <out.svg>] [--theme light|dark|atelier] [--id-prefix <p>] [--bg <hex|theme>] [--embed-font <woff2>]   resolve tokens & sanitize static SVG
-atlas svg-render <in.svg> --out <out.png> [--theme light|dark|both] [--width <px>] [--scale <n>] [--background theme|none|<hex>] [--renderer auto|browser|rsvg-convert|resvg|inkscape|magick|qlmanage]   render SVG to PNG`;
+atlas svg-render <in.svg> --out <out.png> [--theme light|dark|both] [--width <px>] [--scale <n>] [--background theme|none|<hex>] [--renderer auto|browser|rsvg-convert|resvg|inkscape|magick|qlmanage]   render SVG to PNG
+atlas gpu-check [wind|print|optics|surface…] [--json]        run headless WebGL2 RGBA8 shader assertions & negative controls`;
 
 const [cmd, ...args] = process.argv.slice(2);
 const opt = (k, d) => {
@@ -292,6 +293,12 @@ const COMMANDS = {
     const renderer = opt('--renderer', 'auto');
     if (!args[0] || !out) throw usage();
     const exitCode = await (await import('../cli/svg-render.mjs')).svgRenderCli(args[0], { out, theme, width, scale, background, renderer });
+    return { exitCode };
+  },
+  async 'gpu-check'() {
+    const json = flag('--json');
+    const suites = args.filter(a => !a.startsWith('--'));
+    const exitCode = await (await import('../cli/gpu-checks.mjs')).gpuCheckCli(suites, { json });
     return { exitCode };
   },
 };

@@ -1,6 +1,6 @@
 {
   "schema": "atlas.catalog.v1",
-  "total": 62,
+  "total": 63,
   "subjects": [
     {
       "id": "biology",
@@ -30,7 +30,7 @@
     {
       "id": "physics",
       "name": "Atlas of Physics",
-      "count": 19
+      "count": 20
     },
     {
       "id": "statistics",
@@ -689,6 +689,18 @@
       "path": "examples/physics/contact-sandbox",
       "url": "examples/physics/contact-sandbox/",
       "presentUrl": "examples/physics/contact-sandbox/?present",
+      "hasModel": true,
+      "hasChecks": true
+    },
+    {
+      "subject": "physics",
+      "id": "wave-optics",
+      "grammar": "explorer",
+      "title": "Wave Optics & Interference Bench",
+      "sub": "Airy thin-film color, Plateau soap-bubble septa, Fresnel caustics, and photoelastic fringes",
+      "path": "examples/physics/wave-optics",
+      "url": "examples/physics/wave-optics/",
+      "presentUrl": "examples/physics/wave-optics/?present",
       "hasModel": true,
       "hasChecks": true
     },

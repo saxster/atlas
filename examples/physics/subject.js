@@ -7,7 +7,7 @@ export const SUBJECT = {
   name: 'Atlas of Physics',
   chapters: ['kinematics', 'newton', 'circular', 'energy', 'momentum', 'oscillations', 'rotation', 'fluids',
     'electrostatics', 'gauss', 'potential', 'capacitors', 'circuits', 'magnetism', 'induction'],
-  figures: ['optics-bench', 'dc-motor', 'sensor-bench', 'contact-sandbox'],
+  figures: ['optics-bench', 'dc-motor', 'sensor-bench', 'contact-sandbox', 'wave-optics'],
   // extra links in each chapter's top bar, relative to the chapter's directory
   links: [{ label: 'Equations', href: '../equations/', cls: 'eqlink' }],
   source: 'https://github.com/nathanliow/atlas-of-physics',
@@ -37,6 +37,8 @@ export const SUBJECT = {
       alt: 'An ultrasonic transducer, ink-outlined acoustic pulse ring, draggable reflector paddle, air-column flame, and live 3D OLED timing display' },
     'contact-sandbox': { section: 'Mechanics · Rigid-Body Contact Explorer', title: 'Contact & Impulse Sandbox', sub: 'how normal impulses, Coulomb friction, and restitution reshape multi-body collisions', grammar: 'explorer', at: 0.90,
       alt: 'A tilted ramp with sliding blocks, rolling sphere, and live normal and friction contact-force arrows' },
+    'wave-optics': { section: 'Optics · Sketchbook Explorer', title: 'Wave Optics & Interference Bench', sub: 'Airy thin-film color, Plateau soap-bubble septa, Fresnel caustics, and photoelastic fringes', grammar: 'explorer', at: 2.2,
+      alt: 'An optical bench with a soap film, Plateau double bubble, knurled Fresnel lens, table caustics, photoelastic beam, and swaying silk ribbon' },
   },
   contents: false,   // physics/index.html is made by hand: its sections follow the AP courses
 };

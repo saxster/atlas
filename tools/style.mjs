@@ -12,6 +12,7 @@ import { lintUiFiles, DEFAULT_UI_LINT_PATHS } from '../cli/ui-lint.mjs';
 export const DEFAULT_PURE_LEAVES = Object.freeze([
   'engine/motion.js',
   'engine/solvers.js',
+  'engine/shader_chunks.js',
   'engine/kinematics.js',
   'engine/checks.js',
   'engine/rng.js',

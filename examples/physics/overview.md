@@ -23,6 +23,7 @@
 - **The split-ring trick** (`physics/dc-motor/` · `explorer`): why a brushed DC motor flips its own current every half-turn instead of trapping at 90°
 - **The hot-air echo illusion** (`physics/sensor-bench/` · `explorer`): why an ultrasonic rangefinder under-reads distance when the air warms up
 - **Contact & Impulse Sandbox** (`physics/contact-sandbox/` · `explorer`): how normal impulses, Coulomb friction, and restitution reshape multi-body collisions
+- **Wave Optics & Interference Bench** (`physics/wave-optics/` · `explorer`): Airy thin-film color, Plateau soap-bubble septa, Fresnel caustics, and photoelastic fringes
 
 ## Navigation
 

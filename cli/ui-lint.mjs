@@ -27,6 +27,7 @@ export const DEFAULT_UI_LINT_PATHS = Object.freeze([
   'examples/minimal/workbench/index.html',
   'examples/minimal/story/index.html',
   'examples/physics/contact-sandbox/index.html',
+  'examples/physics/wave-optics/index.html',
   'examples/systems/load-balancing/index.html',
   'examples/systems/consistent-hashing/index.html',
   'examples/systems/dag-scheduler/index.html',

@@ -7979,6 +7979,21 @@ export const SEARCH_INDEX = [
     "href": "physics/contact-sandbox/"
   },
   {
+    "id": "physics/wave-optics",
+    "kind": "explorer",
+    "subject": "Physics",
+    "title": "Wave Optics & Interference Bench",
+    "sub": "Airy thin-film color, Plateau soap-bubble septa, Fresnel caustics, and photoelastic fringes",
+    "text": "An optical bench with a soap film, Plateau double bubble, knurled Fresnel lens, table caustics, photoelastic beam, and swaying silk ribbon",
+    "href": "physics/wave-optics/",
+    "links": [
+      {
+        "to": "concept:thin-film-interference",
+        "why": "Concept · Thin-film interference and Airy reflectance"
+      }
+    ]
+  },
+  {
     "id": "statistics/galton",
     "kind": "explorer",
     "subject": "Statistics",
@@ -9627,6 +9642,21 @@ export const SEARCH_INDEX = [
       {
         "to": "physics/sensor-bench",
         "why": "Concept · Pulse-echo ranging and thermal sound speed"
+      }
+    ]
+  },
+  {
+    "id": "concept:thin-film-interference",
+    "kind": "concept",
+    "subject": "Physics",
+    "title": "Thin-film interference and Airy reflectance",
+    "formula": "Δ = 2 n d cos θ t",
+    "formulaHtml": "Δ = 2<i>n</i><i>d</i> cos θ<sub><i>t</i></sub>",
+    "href": "physics/wave-optics/",
+    "links": [
+      {
+        "to": "physics/wave-optics",
+        "why": "Concept · Thin-film interference and Airy reflectance"
       }
     ]
   },

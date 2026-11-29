@@ -17,4 +17,6 @@ export const CONCEPTS = [
     shownIn: ['physics/optics-bench'] },
   { id: 'pulse-echo', name: 'Pulse-echo ranging and thermal sound speed', formula: '<i>d</i> = ½<i>v</i>(<i>T</i>)Δ<i>t</i>, &nbsp;<i>v</i>(<i>T</i>) = <i>v</i><sub>0</sub>√(1 + <i>T</i>/273.15)',
     shownIn: ['physics/sensor-bench'] },
+  { id: 'thin-film-interference', name: 'Thin-film interference and Airy reflectance', formula: 'Δ = 2<i>n</i><i>d</i> cos θ<sub><i>t</i></sub>',
+    shownIn: ['physics/wave-optics'] },
 ];

@@ -6,13 +6,21 @@
 //   - uvMetres / bevelBox / shell / lathe / drape / fronts / batchGeos / branchTree: parametric 3D detailing primitives
 //   - procTex / tweakMat / createRevealController / inkAware / contactShadow: procedural textures & ink-to-PBR sweeps
 import * as THREE from 'three';
-import { part, box, cyl, lines, shadeMat, PALETTE, TONE, V, applyClipPlanes } from './parts.js';
+import { part, box, cyl, lines, shadeMat, PALETTE, TONE, V, applyClipPlanes, isSharedMaterial } from './parts.js';
 import {
   lerp, clamp01, smoothstep,
   planArea, planBounds, planPose, logFovLerp, glide,
 } from './motion.js';
 import { rng } from './rng.js';
 import { parseBbmodel, sampleBbmodelPose } from './bbmodel.js';
+import {
+  WIND_GLSL,
+  SURFACE_GLSL,
+  SURFACE_KINDS,
+  CAUSTIC_SPLAT_VERT,
+  CAUSTIC_SPLAT_FRAG,
+  CAUSTIC_PLATE_FRAG,
+} from './shader_chunks.js';
 
 export { planArea, planBounds, planPose, logFovLerp, glide, parseBbmodel, sampleBbmodelPose };
 
@@ -1217,6 +1225,81 @@ export function procTex(kind = 'wood', {
       }
     }
   }
+  if (kind === 'strata') {
+    const [br, bg, bb] = base || [214, 198, 174];
+    const [ar, ag, ab] = accent || [142, 114, 90];
+    const ph = rnd() * 6.28;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const u = x / width, v = y / height;
+        const warp = 0.08 * Math.sin(u * 6.283 + ph) + 0.03 * Math.cos(u * 12.566 - ph);
+        const t = 0.5 + 0.5 * Math.sin((v + warp) * 7 * Math.PI * 2);
+        const ledge = smoothstep(0.32, 0.68, t);
+        setPx(x, y, lerp(br, ar, ledge), lerp(bg, ag, ledge), lerp(bb, ab, ledge));
+      }
+    }
+  } else if (kind === 'knurl') {
+    const [br, bg, bb] = base || [210, 174, 96];
+    const [ar, ag, ab] = accent || [132, 102, 46];
+    const freq = 16;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const u = (x / width) * freq, v = (y / height) * freq;
+        const a = Math.abs(((u + v) % 1) - 0.5) * 2;
+        const b = Math.abs((((u - v) % 1) + 1) % 1 - 0.5) * 2;
+        const d = Math.min(a, b);
+        setPx(x, y, lerp(ar, br, d), lerp(ag, bg, d), lerp(ab, bb, d));
+      }
+    }
+  } else if (kind === 'gyroid') {
+    const [br, bg, bb] = base || [228, 228, 224];
+    const [ar, ag, ab] = accent || [72, 110, 146];
+    const s = Math.PI * 6;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const u = (x / width) * s, v = (y / height) * s;
+        const g = Math.sin(u) * Math.cos(v) + Math.sin(v) * Math.cos(0.7) + Math.sin(0.7) * Math.cos(u);
+        const band = 1 - smoothstep(0.0, 0.45, Math.abs(g));
+        setPx(x, y, lerp(br, ar, band), lerp(bg, ag, band), lerp(bb, ab, band));
+      }
+    }
+  } else if (kind === 'endgrain') {
+    const [br, bg, bb] = base || [204, 166, 118];
+    const [ar, ag, ab] = accent || [138, 96, 58];
+    const cx = width * (0.45 + 0.1 * rnd()), cy = height * (0.45 + 0.1 * rnd());
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const dx = (x - cx) / width, dy = (y - cy) / height;
+        const r = Math.hypot(dx, dy);
+        const ang = Math.atan2(dy, dx);
+        const ring = 0.5 + 0.5 * Math.sin(r * 54 + 1.1 * Math.sin(ang * 3));
+        const ray = 0.5 + 0.5 * Math.sin(ang * 24);
+        const t = clamp01(0.76 * ring + 0.24 * ray);
+        setPx(x, y, lerp(ar, br, t), lerp(ag, bg, t), lerp(ab, bb, t));
+      }
+    }
+  } else if (kind === 'fracture') {
+    const [br, bg, bb] = base || [198, 200, 206];
+    const [ar, ag, ab] = accent || [98, 102, 110];
+    const pts = Array.from({ length: 24 }, () => [rnd(), rnd(), rnd()]);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const u = x / width, v = y / height;
+        let bestD = 9, secondD = 9, bestTone = 0.5;
+        for (let k = 0; k < pts.length; k++) {
+          let dx = Math.abs(u - pts[k][0]), dy = Math.abs(v - pts[k][1]);
+          if (dx > 0.5) dx = 1 - dx;
+          if (dy > 0.5) dy = 1 - dy;
+          const d = Math.hypot(dx, dy);
+          if (d < bestD) { secondD = bestD; bestD = d; bestTone = pts[k][2]; }
+          else if (d < secondD) secondD = d;
+        }
+        const edge = smoothstep(0.0, 0.035, secondD - bestD);
+        const shade = (0.4 + 0.6 * bestTone) * edge;
+        setPx(x, y, lerp(ar, br, shade), lerp(ag, bg, shade), lerp(ab, bb, shade));
+      }
+    }
+  }
 
   const tex = new THREE.DataTexture(data, width, height, THREE.RGBAFormat);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -2101,5 +2184,465 @@ export function applyBbmodelPose(rootOrBuilt, pose = {}) {
       g.scale.set(1, 1, 1);
     }
   }
+}
+
+// ---------------------------------------------------------------------------
+// 8. Stateless Periodic Wind Deformation (windAware / attachWind)
+// ---------------------------------------------------------------------------
+
+function makeWindUniforms(opts = {}) {
+  return {
+    uWindTime: { value: Number(opts.time) || 0 },
+    uWindAnchor: { value: new THREE.Vector3(...(opts.anchor || [0, 0, 0])) },
+    uWindAxis: { value: new THREE.Vector3(...(opts.axis || [0, 1, 0])) },
+    uWindDir: { value: new THREE.Vector3(...(opts.windDir || [1, 0, 0])) },
+    uWindSpan: { value: Math.max(1e-3, Number(opts.span) || 1) },
+    uWindPeriod: { value: Math.max(0.05, Number(opts.period) || 5) },
+    uWindStrength: { value: Number(opts.strength ?? 0.55) },
+    uWindBend: { value: Number(opts.bendScale ?? 0.14) },
+    uWindTwist: { value: Number(opts.twistScale ?? 0.45) },
+    uWindSeed: { value: Number(opts.seed) || 0 },
+  };
+}
+
+const WIND_UNIF_DECL = `
+  uniform vec3 uWindAnchor;
+  uniform vec3 uWindAxis;
+  uniform vec3 uWindDir;
+  uniform float uWindTime;
+  uniform float uWindSpan;
+  uniform float uWindPeriod;
+  uniform float uWindStrength;
+  uniform float uWindBend;
+  uniform float uWindTwist;
+  uniform float uWindSeed;
+`;
+
+function injectWindVertex(src, isShaderMat) {
+  let out = src;
+  if (!out.includes('atlasWindDeform(')) {
+    const header = `${WIND_GLSL}\n${WIND_UNIF_DECL}\n`;
+    out = isShaderMat
+      ? header + out
+      : out.replace('#include <common>', `#include <common>\n${header}`);
+  }
+  const setup = `
+    mat3 _wFrame = atlasWindFrame(uWindAxis, uWindDir);
+    vec3 _wGust = atlasWindSample(uWindTime, uWindPeriod, uWindStrength, uWindSeed);
+    vec2 _wPose = vec2(uWindBend * uWindSpan * _wGust.x, uWindTwist * _wGust.y);
+  `;
+  if (isShaderMat) {
+    if (out.includes('vWN = normalize(')) {
+      out = out.replace(
+        'vWN = normalize(',
+        `${setup}\n    n = atlasWindDeformNormal(position, n, uWindAnchor, _wFrame, uWindSpan, _wPose);\n    vWN = normalize(`
+      );
+    }
+    if (out.includes('#include <begin_vertex>')) {
+      out = out.replace(
+        '#include <begin_vertex>',
+        `vec3 transformed = atlasWindDeform(position, uWindAnchor, _wFrame, uWindSpan, _wPose);`
+      );
+    }
+  } else {
+    out = out
+      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${setup}\nobjectNormal = atlasWindDeformNormal(position, objectNormal, uWindAnchor, _wFrame, uWindSpan, _wPose);`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\ntransformed = atlasWindDeform(transformed, uWindAnchor, _wFrame, uWindSpan, _wPose);`);
+  }
+  return out;
+}
+
+export function windAware(material, opts = {}) {
+  if (!material) return material;
+  const mat = isSharedMaterial(material) ? material.clone() : material;
+  const u = opts._sharedUniforms || makeWindUniforms(opts);
+  mat.userData = { ...(mat.userData || {}), wind: u };
+
+  if (mat.isShaderMaterial) {
+    mat.uniforms = { ...(mat.uniforms || {}), ...u };
+    mat.vertexShader = injectWindVertex(mat.vertexShader, true);
+    mat.needsUpdate = true;
+    return mat;
+  }
+
+  const prevCompile = mat.onBeforeCompile;
+  const prevKey = typeof mat.customProgramCacheKey === 'function' ? mat.customProgramCacheKey() : '';
+  mat.onBeforeCompile = (sh, renderer) => {
+    if (typeof prevCompile === 'function') prevCompile(sh, renderer);
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = injectWindVertex(sh.vertexShader, false);
+  };
+  mat.customProgramCacheKey = () => `${prevKey ? prevKey + '_' : ''}wind_v1`;
+  mat.needsUpdate = true;
+  return mat;
+}
+
+function makeWindNormalMat(sharedWindUniforms) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTone: { value: TONE.mid },
+      uSpecIsland: { value: 0 },
+      ...sharedWindUniforms,
+    },
+    vertexShader: `
+      #include <clipping_planes_pars_vertex>
+      ${WIND_GLSL}
+      ${WIND_UNIF_DECL}
+      varying vec3 vN;
+      void main() {
+        vec3 n = normal;
+        #ifdef USE_INSTANCING
+          n = mat3(instanceMatrix) * n;
+        #endif
+        mat3 _wFrame = atlasWindFrame(uWindAxis, uWindDir);
+        vec3 _wGust = atlasWindSample(uWindTime, uWindPeriod, uWindStrength, uWindSeed);
+        vec2 _wPose = vec2(uWindBend * uWindSpan * _wGust.x, uWindTwist * _wGust.y);
+        n = atlasWindDeformNormal(position, n, uWindAnchor, _wFrame, uWindSpan, _wPose);
+        vN = normalize(normalMatrix * n);
+        vec3 transformed = atlasWindDeform(position, uWindAnchor, _wFrame, uWindSpan, _wPose);
+        #include <project_vertex>
+        #include <clipping_planes_vertex>
+      }
+    `,
+    fragmentShader: `
+      #include <clipping_planes_pars_fragment>
+      uniform float uTone;
+      uniform float uSpecIsland;
+      varying vec3 vN;
+      void main() {
+        #include <clipping_planes_fragment>
+        vec3 n = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0);
+        vec3 outN = n * 0.5 + 0.5;
+        if (uSpecIsland > 0.5 && uTone > 0.3) {
+          vec3 lDir = normalize(vec3(0.52, 0.72, 0.45));
+          vec3 hVec = normalize(lDir + vec3(0.0, 0.0, 1.0));
+          float spec = pow(max(0.0, dot(n, hVec)), 420.0);
+          if (spec >= 0.25) outN = vec3(1.0);
+        }
+        gl_FragColor = vec4(outN, uTone);
+      }
+    `,
+  });
+}
+
+export function attachWind(meshOrGroup, opts = {}) {
+  const uniforms = makeWindUniforms(opts);
+  const meshes = [];
+  const normalMats = [];
+  const visit = o => {
+    if (!o?.isMesh || !o.material) return;
+    const mat = windAware(o.material, { ...opts, _sharedUniforms: uniforms });
+    if (mat !== o.material) o.userData._baseMat = o.material;
+    o.material = mat;
+    o.userData._ownMat = true;
+    const nMat = makeWindNormalMat(uniforms);
+    o.userData.normalMat = nMat;
+    meshes.push(o);
+    normalMats.push(nMat);
+  };
+  if (meshOrGroup?.isMesh) visit(meshOrGroup);
+  else meshOrGroup?.traverse?.(visit);
+
+  return {
+    uniforms,
+    meshes,
+    setTime(t) { uniforms.uWindTime.value = Number(t) || 0; },
+    setStrength(s) { uniforms.uWindStrength.value = Number(s) || 0; },
+    setWindDir(v) {
+      if (v?.isVector3) uniforms.uWindDir.value.copy(v);
+      else if (Array.isArray(v)) uniforms.uWindDir.value.set(v[0] ?? 1, v[1] ?? 0, v[2] ?? 0);
+    },
+    dispose() {
+      for (const nm of normalMats) nm.dispose();
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 9. Composable Procedural Surface Modules (proceduralSurface / surfaceMat)
+// ---------------------------------------------------------------------------
+
+export { SURFACE_KINDS };
+
+export function proceduralSurface(material, kind = 'knurl', {
+  scale = 8,
+  strength = 0.34,
+  bump = 0.24,
+  rough = 0.14,
+  warp = 0.4,
+  tint = null,
+  space = 'local',
+} = {}) {
+  if (!material) return material;
+  const kIdx = Math.max(0, SURFACE_KINDS.indexOf(kind));
+  const mat = isSharedMaterial(material) ? material.clone() : material;
+  const tintCol = new THREE.Color(tint || '#9a8c74');
+  const u = {
+    uSurfKind: { value: kIdx },
+    uSurfScale: { value: Math.max(0.1, Number(scale) || 8) },
+    uSurfStrength: { value: clamp01(strength) },
+    uSurfBump: { value: clamp01(bump) },
+    uSurfRough: { value: Number(rough) || 0.14 },
+    uSurfWarp: { value: Number(warp) || 0.4 },
+    uSurfTint: { value: tintCol },
+    uSurfHasTint: { value: tint ? 1 : 0 },
+    uSurfSpace: { value: space === 'world' ? 1 : 0 },
+  };
+  mat.userData = { ...(mat.userData || {}), surface: u };
+  mat.extensions = { ...(mat.extensions || {}), derivatives: true };
+
+  const SURF_UNIF = `
+    varying vec3 vSurfPos;
+    uniform int uSurfKind;
+    uniform float uSurfScale;
+    uniform float uSurfStrength;
+    uniform float uSurfBump;
+    uniform float uSurfRough;
+    uniform float uSurfWarp;
+    uniform vec3 uSurfTint;
+    uniform float uSurfHasTint;
+  `;
+
+  if (mat.isShaderMaterial) {
+    mat.uniforms = { ...(mat.uniforms || {}), ...u };
+    if (!mat.vertexShader.includes('vSurfPos')) {
+      mat.vertexShader = `varying vec3 vSurfPos;\nuniform float uSurfSpace;\n` + mat.vertexShader.replace(
+        '#include <project_vertex>',
+        `vSurfPos = uSurfSpace > 0.5 ? (modelMatrix * vec4(position, 1.0)).xyz : position;\n#include <project_vertex>`
+      );
+    }
+    if (!mat.fragmentShader.includes('atlasEvalSurface(')) {
+      mat.fragmentShader = `${SURFACE_GLSL}\n${SURF_UNIF}\n` + mat.fragmentShader.replace(
+        'gl_FragColor = vec4(c, uOpacity);',
+        `{
+          vec4 _sf = atlasEvalSurface(uSurfKind, vSurfPos, uSurfScale, uSurfWarp);
+          vec2 _ss = vec2(dFdx(_sf.x), dFdy(_sf.x));
+          float _sb = clamp(dot(normalize(vec3(-_ss * 18.0, 1.0)), normalize(vec3(-0.55, 0.72, 0.42))), 0.65, 1.25);
+          vec3 _tintTarget = uSurfHasTint > 0.5 ? uSurfTint : c * 1.18;
+          vec3 _bandCol = mix(c * (1.0 - 0.35 * uSurfStrength), _tintTarget, _sf.y * 0.55);
+          c = mix(c, _bandCol * mix(1.0, _sb, uSurfBump), uSurfStrength);
+        }
+        gl_FragColor = vec4(c, uOpacity);`
+      );
+    }
+    mat.needsUpdate = true;
+    return mat;
+  }
+
+  const prevCompile = mat.onBeforeCompile;
+  const prevKey = typeof mat.customProgramCacheKey === 'function' ? mat.customProgramCacheKey() : '';
+  mat.onBeforeCompile = (sh, renderer) => {
+    if (typeof prevCompile === 'function') prevCompile(sh, renderer);
+    Object.assign(sh.uniforms, u);
+    if (!sh.vertexShader.includes('vSurfPos')) {
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vSurfPos;\nuniform float uSurfSpace;')
+        .replace('#include <fog_vertex>', '#include <fog_vertex>\nvSurfPos = uSurfSpace > 0.5 ? (modelMatrix * vec4(transformed, 1.0)).xyz : position;');
+    }
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>\n${SURFACE_GLSL}\n${SURF_UNIF}`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        {
+          vec4 _sf = atlasEvalSurface(uSurfKind, vSurfPos, uSurfScale, uSurfWarp);
+          vec2 _ss = vec2(dFdx(_sf.x), dFdy(_sf.x));
+          float _sb = clamp(dot(normalize(vec3(-_ss * 16.0, 1.0)), normalize(vec3(-0.55, 0.72, 0.42))), 0.65, 1.25);
+          vec3 _tintTarget = uSurfHasTint > 0.5 ? uSurfTint : diffuseColor.rgb * 1.18;
+          vec3 _bandCol = mix(diffuseColor.rgb * (1.0 - 0.35 * uSurfStrength), _tintTarget, _sf.y * 0.55);
+          diffuseColor.rgb = mix(diffuseColor.rgb, _bandCol * mix(1.0, _sb, uSurfBump), uSurfStrength);
+        }`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        {
+          vec4 _sfR = atlasEvalSurface(uSurfKind, vSurfPos, uSurfScale, uSurfWarp);
+          roughnessFactor = clamp(roughnessFactor + _sfR.z * uSurfRough, 0.04, 1.0);
+        }`);
+  };
+  mat.customProgramCacheKey = () => `${prevKey ? prevKey + '_' : ''}surf_${kind}_${scale}_${space}`;
+  mat.needsUpdate = true;
+  return mat;
+}
+
+export function surfaceMat(kind = 'knurl', {
+  pal = 'paper',
+  pbr = false,
+  color = null,
+  roughness = 0.55,
+  metalness = 0.1,
+  opacity = 1,
+  poche = false,
+  ...surfaceOpts
+} = {}) {
+  const base = pbr
+    ? new THREE.MeshStandardMaterial({
+      color: color || (PALETTE[pal]?.[1] || '#d2d2cd'),
+      roughness,
+      metalness,
+      transparent: opacity < 1,
+      opacity,
+    })
+    : shadeMat(pal, { opacity, poche }).clone();
+  return proceduralSurface(base, kind, surfaceOpts);
+}
+
+// ---------------------------------------------------------------------------
+// 10. Lightweight Photon-Splat Table Caustic Receiver (createCausticReceiver)
+// ---------------------------------------------------------------------------
+
+export function createCausticReceiver(renderer, parent, {
+  size = 4.0,
+  mapSize = 256,
+  grid = 160,
+  y = 0.004,
+  pos = [0, 0, 0],
+  mode = 'lens',
+  focalLength = 1.5,
+  ior = 1.5,
+  aperture = 0.95,
+  lightDir = [0, -1, 0],
+  intensity = 1.0,
+  tint = '#f0c664',
+  exposure = 1.0,
+} = {}) {
+  const MODE_ID = { lens: 0, ripple: 1, prism: 2 };
+  const nGrid = Math.max(16, Math.round(grid || 160));
+  const mSize = Math.max(32, Math.round(mapSize || 256));
+  const splatUniforms = {
+    uSize: { value: Number(size) || 4.0 },
+    uMapSize: { value: mSize },
+    uFocalLength: { value: Math.max(0.25, Number(focalLength) || 1.5) },
+    uIor: { value: Math.max(1.01, Number(ior) || 1.5) },
+    uAperture: { value: Math.max(0.1, Number(aperture) || 0.95) },
+    uMode: { value: MODE_ID[mode] ?? 0 },
+    uPhase: { value: 0 },
+    uIntensity: { value: Number(intensity) || 1.0 },
+    uLightDir: { value: new THREE.Vector3(...lightDir).normalize() },
+  };
+
+  // 3 RGB spectral packet bands per (u, v) sample
+  const count = nGrid * nGrid * 3;
+  const coords = new Float32Array(count * 3);
+  let ptr = 0;
+  for (let iy = 0; iy < nGrid; iy++) {
+    const v = ((iy + 0.5) / nGrid) * 2 - 1;
+    for (let ix = 0; ix < nGrid; ix++) {
+      const u = ((ix + 0.5) / nGrid) * 2 - 1;
+      for (let b = 0; b < 3; b++) {
+        coords[ptr++] = u;
+        coords[ptr++] = v;
+        coords[ptr++] = b;
+      }
+    }
+  }
+  const splatGeo = new THREE.BufferGeometry();
+  splatGeo.setAttribute('position', new THREE.BufferAttribute(coords, 3));
+  const splatMat = new THREE.ShaderMaterial({
+    uniforms: splatUniforms,
+    vertexShader: CAUSTIC_SPLAT_VERT,
+    fragmentShader: CAUSTIC_SPLAT_FRAG,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const splatScene = new THREE.Scene();
+  const splatCam = new THREE.OrthographicCamera(-1, 1, 1, -1, -1, 1);
+  const points = new THREE.Points(splatGeo, splatMat);
+  points.frustumCulled = false;
+  splatScene.add(points);
+
+  let rt = null;
+  let supportsFloat = true;
+  if (renderer?.getContext) {
+    const gl = renderer.getContext();
+    const isWebGL2 = typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext;
+    supportsFloat = isWebGL2 ? !!gl.getExtension('EXT_color_buffer_float') : !!gl.getExtension('EXT_color_buffer_half_float');
+    rt = new THREE.WebGLRenderTarget(mSize, mSize, {
+      type: supportsFloat ? THREE.HalfFloatType : THREE.UnsignedByteType,
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+      depthBuffer: false,
+      stencilBuffer: false,
+    });
+  }
+
+  const plateMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+    uniforms: {
+      tCaustic: { value: rt ? rt.texture : null },
+      uTint: { value: new THREE.Color(tint) },
+      uExposure: { value: Number(exposure) || 1.0 },
+    },
+    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: CAUSTIC_PLATE_FRAG,
+  });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size), plateMat);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.set(pos[0] ?? 0, (pos[1] ?? 0) + y, pos[2] ?? 0);
+  mesh.renderOrder = 3;
+
+  let disposed = false;
+  let lastSig = '';
+  const prevClearCol = new THREE.Color();
+
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    splatGeo.dispose();
+    splatMat.dispose();
+    rt?.dispose?.();
+    mesh.geometry.dispose();
+    plateMat.dispose();
+  }
+
+  mesh.userData = { noEdge: true, _dispose: dispose };
+  parent?.add?.(mesh);
+
+  function update(next = {}) {
+    if (disposed) return false;
+    if (next.focalLength !== undefined) splatUniforms.uFocalLength.value = Math.max(0.25, Number(next.focalLength) || 1.5);
+    if (next.ior !== undefined) splatUniforms.uIor.value = Math.max(1.01, Number(next.ior) || 1.5);
+    if (next.aperture !== undefined) splatUniforms.uAperture.value = Math.max(0.1, Number(next.aperture) || 0.95);
+    if (next.mode !== undefined) splatUniforms.uMode.value = MODE_ID[next.mode] ?? 0;
+    if (next.phase !== undefined) splatUniforms.uPhase.value = Number(next.phase) || 0;
+    if (next.intensity !== undefined) splatUniforms.uIntensity.value = Number(next.intensity) || 1.0;
+    if (next.lightDir) splatUniforms.uLightDir.value.set(...next.lightDir).normalize();
+    if (next.tint !== undefined) plateMat.uniforms.uTint.value.set(next.tint);
+    if (next.exposure !== undefined) plateMat.uniforms.uExposure.value = Number(next.exposure) || 1.0;
+
+    if (!renderer || !rt) return false;
+    const ld = splatUniforms.uLightDir.value;
+    const sig = [
+      splatUniforms.uFocalLength.value.toFixed(4),
+      splatUniforms.uIor.value.toFixed(4),
+      splatUniforms.uAperture.value.toFixed(4),
+      splatUniforms.uMode.value,
+      splatUniforms.uPhase.value.toFixed(4),
+      splatUniforms.uIntensity.value.toFixed(4),
+      ld.x.toFixed(4), ld.y.toFixed(4), ld.z.toFixed(4),
+    ].join('|');
+    if (sig === lastSig) return false;
+    lastSig = sig;
+
+    const prevRT = renderer.getRenderTarget();
+    renderer.getClearColor(prevClearCol);
+    const prevAlpha = renderer.getClearAlpha();
+    const prevAutoClear = renderer.autoClear;
+
+    renderer.setRenderTarget(rt);
+    renderer.setClearColor(0x000000, 0);
+    renderer.autoClear = false;
+    renderer.clear();
+    renderer.render(splatScene, splatCam);
+
+    renderer.setRenderTarget(prevRT);
+    renderer.setClearColor(prevClearCol, prevAlpha);
+    renderer.autoClear = prevAutoClear;
+    return true;
+  }
+
+  return { mesh, target: rt, uniforms: splatUniforms, plateUniforms: plateMat.uniforms, update, dispose };
 }
 

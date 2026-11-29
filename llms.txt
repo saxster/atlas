@@ -40,14 +40,14 @@ npx atlas check examples/<subject>/<id>
 - `npx atlas takes <figure>` & `npx atlas slides <figure> --pdf deck.pdf`: synchronized 3-take exploration boards and 16:9 presentation slide PDFs.
 - URL modes on any figure: `?voice=<id>`, `?present`, `?inspect`, `?reviewData=<base64url>`, `?embed`, `?calm`, `?render`.
 
-## Published Examples (62 Figures & Chapters + Showcases)
+## Published Examples (63 Figures & Chapters + Showcases)
 
 - **Atlas of Biology** (`examples/biology/` · `examples/biology/overview.md`): 7 figures/chapters — cells, molecules and living machines
 - **Atlas of Chemistry** (`examples/chemistry/` · `examples/chemistry/overview.md`): 6 figures/chapters — orbitals, molecules, reactions and energy
 - **Atlas of Critical Thinking** (`examples/critical-thinking/` · `examples/critical-thinking/overview.md`): 9 figures/chapters — arguments, denominators, causal inference and evidence
 - **Atlas of Economics** (`examples/economics/` · `examples/economics/overview.md`): 5 figures/chapters — money, markets and growth
 - **Atlas of Mathematics** (`examples/maths/` · `examples/maths/overview.md`): 8 figures/chapters — trigonometry, calculus, linear algebra, differential equations and Fourier series
-- **Atlas of Physics** (`examples/physics/` · `examples/physics/overview.md`): 19 figures/chapters —
+- **Atlas of Physics** (`examples/physics/` · `examples/physics/overview.md`): 20 figures/chapters —
 - **Atlas of Statistics** (`examples/statistics/` · `examples/statistics/overview.md`): 5 figures/chapters — probability, sampling and inference
 - **Atlas of Systems & Algorithms** (`examples/systems/` · `examples/systems/overview.md`): 3 figures/chapters — load balancing, consistent hashing, and distributed flows
 - **Corner Atelier** (`examples/ink-ui/`): 24 live 2.5D ink widgets, Theme Studio, Voice Gallery, State Matrix, Floating Dock, Split Compare, Span Timeline, Orbs & Space Deck, plus UI Craft & Stress Lab.

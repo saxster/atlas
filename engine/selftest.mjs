@@ -3084,8 +3084,92 @@ C.check('samples: n + 1 points, both ends', samples(0, 1, 4, x => x * x).length 
     'rankSearch', 'frameAssemblies', 'separateLabels', 'checkTrajectory', 'clampSpaceDeckZoom',
     'ATLAS_INKS', 'applyClipPlanes', 'themeGrey', 'themeScene', 'studioGrid',
     'createEngine', 'mountCutBar', 'mountShareButton', 'stepDraggableLoad', 'parseTag', 'collectStageOp',
+    'windFrame', 'windSample', 'windVelocity', 'windDeform', 'windRestPoint', 'windDeformNormal',
+    'cie1931XYZ', 'xyzToLinearSRGB', 'wavelengthToLinearSRGB', 'fresnelDielectric', 'thinFilmReflectance',
+    'soapBubbleSeptum', 'diffractionGrating', 'diffractionSpectrum', 'photoelasticStressColor',
+    'birefringenceSplit', 'traceGrinRay', 'fresnelLensProfile', 'beerLambert', 'rayleighPhase', 'henyeyGreensteinPhase',
+    'windAware', 'attachWind', 'proceduralSurface', 'surfaceMat', 'SURFACE_KINDS', 'createCausticReceiver',
   ];
-  C.check('engine/index.js: all added Cluster 1 re-exports are defined',
+  C.check('engine/index.js: all added Cluster 1 and GLSL-studies re-exports are defined',
     expectedExports.every(k => barrel[k] !== undefined));
+
+  // GLSL portability static lint on engine/shader_chunks.js
+  const chunks = await import('./shader_chunks.js');
+  const pureChunks = [chunks.PRINT_MEDIUM_GLSL, chunks.WIND_GLSL, chunks.SURFACE_GLSL, chunks.OPTICS_GLSL];
+  const forbiddenRe = /(#version|precision\s+|texture2D\b|varying\b|attribute\b|out\s+vec4|gl_FragColor|\buint\b|\bivec[234]\b|float\[|\btranspose\(|\binverse\()/;
+  C.check('shader_chunks.js: pure GLSL helpers obey ES 1.00 / WebGL2 portability contract',
+    pureChunks.every(src => !forbiddenRe.test(src)) && chunks.SURFACE_KINDS.length === 6);
+
+  // Pure wind kinematics: inverse, anchor lock, 3*period closure, normal orthogonality, velocity mean
+  const wf = barrel.windFrame([0, 1, 0], [1, 0.2, -0.3]);
+  const ws0 = barrel.windSample(1.3, { period: 5, strength: 0.7, seed: 3 });
+  const ws3 = barrel.windSample(16.3, { period: 5, strength: 0.7, seed: 3 });
+  const wp = [0.2, 0.9, -0.15];
+  const wMoved = barrel.windDeform(wp, { anchor: [0, 0, 0], frame: wf, span: 1.2, pose: [0.22 * ws0.along, 0.4 * ws0.twist] });
+  const wRest = barrel.windRestPoint(wMoved, { anchor: [0, 0, 0], frame: wf, span: 1.2, pose: [0.22 * ws0.along, 0.4 * ws0.twist] });
+  const wAnchor = barrel.windDeform([0, 0, 0], { anchor: [0, 0, 0], frame: wf, span: 1.2, pose: [0.22 * ws0.along, 0.4 * ws0.twist] });
+  const wn = barrel.windDeformNormal(wp, [0, 0, 1], { anchor: [0, 0, 0], frame: wf, span: 1.2, pose: [0.22 * ws0.along, 0.4 * ws0.twist] });
+  const wTang = barrel.windDeform([wp[0], wp[1] + 1e-6, wp[2]], { anchor: [0, 0, 0], frame: wf, span: 1.2, pose: [0.22 * ws0.along, 0.4 * ws0.twist] });
+  const dtVec = [wTang[0] - wMoved[0], wTang[1] - wMoved[1], wTang[2] - wMoved[2]];
+  const dtLen = Math.hypot(...dtVec);
+  const orthoErr = Math.abs((wn[0] * dtVec[0] + wn[1] * dtVec[1] + wn[2] * dtVec[2]) / dtLen);
+  let meanVelX = 0;
+  for (let k = 0; k < 24; k++) meanVelX += barrel.windVelocity({ mean: [2.5, 0, 0], period: 4, wavelength: 10 }, [1, 0.5, 0], (k / 24) * 12)[0] / 24;
+  C.check('solvers.js wind kinematics: anchor lock, exact inverse, Jacobian normal orthogonality & mean flow',
+    Math.hypot(...wAnchor) < 1e-12
+    && Math.hypot(wRest[0] - wp[0], wRest[1] - wp[1], wRest[2] - wp[2]) < 1e-12
+    && Math.abs(ws0.along - ws3.along) < 1e-12
+    && orthoErr < 1e-5
+    && Math.abs(meanVelX - 2.5) < 1e-9,
+    `ortho=${orthoErr.toExponential(2)} meanVx=${meanVelX.toFixed(6)}`);
+
+  // Spectral colorimetry, thin-film Airy, Plateau septum, grating, photoelastic, calcite, GRIN, Fresnel profile, phase integrals
+  const flatSpectrum = barrel.thinFilmReflectance({ thicknessNm: 0, ior: 1.333, cosThetaI: 1 });
+  const thickFilm = barrel.thinFilmReflectance({ thicknessNm: 14000, ior: 1.333, cosThetaI: 1, bins: 16 });
+  const f12 = barrel.fresnelDielectric(1, 1, 1.333);
+  const incRef = (2 * f12.R) / (1 + f12.R * f12.R);
+  const bub = barrel.soapBubbleSeptum({ c1: [-0.25, 0, 0], r1: 0.62, c2: [-0.25 + Math.sqrt(0.62 * 0.62 + 0.44 * 0.44 - 0.62 * 0.44), 0, 0], r2: 0.44 });
+  const grat = barrel.diffractionGrating({ pitchNm: 1600, order: 1, incidenceRad: 0, wavelengthNm: 550 });
+  const dSpec = barrel.diffractionSpectrum({ pitchNm: 1600, incidenceRad: 0, viewRad: Math.asin(550 / 1600) });
+  const peZero = barrel.photoelasticStressColor({ stressDiffPa: 0, crossed: true });
+  const cal = barrel.birefringenceSplit({ dir: [0.8, -0.6, 0], normal: [0, 1, 0], opticAxis: [0, 0.707, 0.707] });
+  const grin = barrel.traceGrinRay({ origin: [0, 0.08, 0], dir: [1, 0, 0], n0: 1.6, gradCoeff: 0.4, length: 3.0, steps: 160 });
+  const flp = barrel.fresnelLensProfile({ focalLength: 1.5, radius: 0.8, zones: 6 });
+  const rayInt = 2 * Math.PI * integ(mu => barrel.rayleighPhase(mu), -1, 1, 64);
+  const hgInt = 2 * Math.PI * integ(mu => barrel.henyeyGreensteinPhase(mu, 0.6), -1, 1, 64);
+  const tirChk = barrel.fresnelDielectric(0.5, 1.5, 1.0);
+  C.check('solvers.js optics & scattering: Airy limits, Plateau 120°, grating, photoelastic, calcite, GRIN RK4 & phase normalization',
+    flatSpectrum.meanR < 1e-6 && Math.abs(thickFilm.meanR - incRef) < 3e-3
+    && near(bub.junctionAngleDeg, 120, 1e-6)
+    && grat.valid && near(grat.sinTheta, 550 / 1600, 1e-9) && dSpec.orders.length >= 1
+    && peZero.linearRgb.every(v => v === 0)
+    && cal.walkoffRad > 0.005
+    && Math.abs(grin.exitOrigin[1] - 0.08 * Math.cos(0.4 * grin.exitOrigin[0])) < 2e-3
+    && flp.profile.length >= 14 && tirChk.tir && tirChk.R === 1
+    && near(rayInt, 1, 1e-4) && near(hgInt, 1, 1e-3)
+    && near(barrel.beerLambert(0.5, 2), Math.exp(-1), 1e-12));
+
+  // cad_kit.js windAware / attachWind / proceduralSurface / surfaceMat / procTex / headless createCausticReceiver
+  const sharedGreen = barrel.shadeMat('green');
+  const wGroup = new THREE.Group();
+  const wMesh = part(wGroup, new THREE.BoxGeometry(0.2, 1.0, 0.2), { pal: 'green', mat: sharedGreen, name: 'Wind leaf' });
+  const wCtrl = barrel.attachWind(wGroup, { span: 1.0, strength: 0.6 });
+  wCtrl.setTime(1.5);
+  const sMeshMat = barrel.surfaceMat('knurl', { pal: 'ochre', scale: 10 });
+  const surfProcs = ['strata', 'knurl', 'gyroid', 'endgrain', 'fracture'].map(k => barrel.procTex(k, { width: 32, height: 32 }));
+  const causGroup = new THREE.Group();
+  const caus = barrel.createCausticReceiver(null, causGroup, { size: 2.0 });
+  caus.update({ focalLength: 1.6 });
+  caus.dispose();
+  C.check('cad_kit.js wind, surface & caustic lifecycle: shared material untouched, _ownMat & normalMat set, procTex deterministic & headless caustic safe',
+    !sharedGreen.vertexShader.includes('atlasWindDeform')
+    && wMesh.material !== sharedGreen && wMesh.userData._ownMat === true
+    && wMesh.userData.normalMat?.isShaderMaterial && wMesh.userData.normalMat.uniforms.uWindTime === wCtrl.uniforms.uWindTime
+    && sMeshMat.fragmentShader.includes('atlasEvalSurface(') && !sharedGreen.fragmentShader.includes('atlasEvalSurface(')
+    && surfProcs.every(t => t.image.width === 32 && t.image.data.length === 32 * 32 * 4)
+    && caus.mesh.userData.noEdge === true && typeof caus.mesh.userData._dispose === 'function');
+  wCtrl.dispose();
+  sMeshMat.dispose();
+  surfProcs.forEach(t => t.dispose());
 }
 C.report();

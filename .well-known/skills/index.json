@@ -7,28 +7,28 @@
       "path": "llms.txt",
       "mediaType": "text/plain",
       "size": 8695,
-      "sha256": "3cef4c4b5ae6d1631e26e6282e042875af3600a9c7ca673fc2d36339fc5c7a6f"
+      "sha256": "c9c605681d3d6f06acc075357c0db3836e3a9db3ff44d802fced1aa42cc0f4e1"
     },
     {
       "name": "llms-full",
       "path": "llms-full.txt",
       "mediaType": "text/plain",
-      "size": 67584,
-      "sha256": "5e96e8ed6e87e01a55ee4533d014b01ed1f3113052ed9773da104212a5237255"
+      "size": 68733,
+      "sha256": "d8728fc9a442b8751411ddc6cdc245b861cf2d972fe88733d451704561861033"
     },
     {
       "name": "examples-catalog-json",
       "path": "catalog.json",
       "mediaType": "application/json",
-      "size": 26264,
-      "sha256": "73aac0e8b6c43fa9153568fcb16f02f0759aeeffecac321ae0b8b7fc52674221"
+      "size": 26721,
+      "sha256": "0fff4ffa7d8bbae9cf0f4fe3cdd33128b772203b06d58a6a94e7f6dc3fa69ecd"
     },
     {
       "name": "examples-catalog-md",
       "path": "examples/catalog.md",
       "mediaType": "text/markdown",
-      "size": 13793,
-      "sha256": "c5afc5e10b9380f3cd97a1126c278f8622dbb8d0b60a85383b03ad6d9fbd5a03"
+      "size": 14037,
+      "sha256": "ecb4abc6edd067f4a20188c481b644009f0c8e8cff24f303e8218e65e0e71a3a"
     },
     {
       "name": "examples-grammars-md",

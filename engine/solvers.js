@@ -1022,3 +1022,535 @@ export function simulateWorld2D(buildFn, t = 0, {
   }
   return world;
 }
+
+// ===========================================================================
+// Stateless Periodic Wind Kinematics (exact parity with engine/shader_chunks.js WIND_GLSL)
+// ===========================================================================
+
+function norm3(v, fallback = [0, 1, 0]) {
+  const x = Number(v?.[0]) || 0;
+  const y = Number(v?.[1]) || 0;
+  const z = Number(v?.[2]) || 0;
+  const l = Math.hypot(x, y, z);
+  return l > 1e-8 ? [x / l, y / l, z / l] : [...fallback];
+}
+
+function cross3(a, b) {
+  return [
+    a[1] * b[2] - a[2] * b[1],
+    a[2] * b[0] - a[0] * b[2],
+    a[0] * b[1] - a[1] * b[0],
+  ];
+}
+
+function dot3(a, b) {
+  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+
+export function windFrame(axis = [0, 1, 0], windDir = [1, 0, 0]) {
+  const a = norm3(axis, [0, 1, 0]);
+  const wx = Number(windDir?.[0]) || 0;
+  const wy = Number(windDir?.[1]) || 0;
+  const wz = Number(windDir?.[2]) || 0;
+  const d = wx * a[0] + wy * a[1] + wz * a[2];
+  let px = wx - d * a[0];
+  let py = wy - d * a[1];
+  let pz = wz - d * a[2];
+  if (Math.hypot(px, py, pz) < 1e-5) {
+    const fb = Math.abs(a[0]) < 0.8 ? [1, 0, 0] : [0, 0, 1];
+    const df = dot3(fb, a);
+    px = fb[0] - df * a[0];
+    py = fb[1] - df * a[1];
+    pz = fb[2] - df * a[2];
+  }
+  const t1 = norm3([px, py, pz], [1, 0, 0]);
+  const t2 = norm3(cross3(a, t1), [0, 0, 1]);
+  return { t1, t2, axis: a };
+}
+
+export function windSample(t = 0, { period = 5, strength = 0.6, seed = 0 } = {}) {
+  const p = Math.max(0.05, Number(period) || 5);
+  const s = Math.max(0, Math.min(2, Number(strength) || 0));
+  const w = (Math.PI * 2 * (Number(t) || 0)) / (3 * p);
+  const ph = (Number(seed) || 0) * 1.7320508;
+  const along = s * (0.58
+    + 0.24 * Math.sin(w + ph)
+    + 0.13 * Math.cos(2 * w + 1.3 * ph)
+    + 0.07 * Math.sin(3 * w - 0.7 * ph)
+    + 0.04 * Math.cos(6 * w + 2.1 * ph));
+  const twist = s * (0.45 * Math.sin(2 * w + 0.6 * ph) + 0.25 * Math.cos(3 * w + 1.9 * ph));
+  const cross = s * (0.40 * Math.cos(w + 2.4 * ph) + 0.20 * Math.sin(4 * w - 0.4 * ph));
+  return { along, twist, cross };
+}
+
+export function windVelocity(field = {}, worldPos = [0, 0, 0], t = 0) {
+  const mean = field.mean || [2, 0, 0];
+  const speed = Math.hypot(mean[0] || 0, mean[1] || 0, mean[2] || 0);
+  const period = Number(field.period ?? 5);
+  const wavelength = Number(field.wavelength ?? 12);
+  if (speed <= 1e-8 || period <= 0 || wavelength <= 0) return [mean[0] || 0, mean[1] || 0, mean[2] || 0];
+  const dir = [mean[0] / speed, mean[1] / speed, mean[2] / speed];
+  const up = norm3(field.up || [0, 1, 0], [0, 1, 0]);
+  const side = norm3(cross3(up, dir), [0, 0, 1]);
+  const strength = clamp01(field.strength ?? 0.6);
+  const eddy = clamp01(field.eddy ?? 0.4);
+  const px = Number(worldPos[0]) || 0;
+  const py = Number(worldPos[1]) || 0;
+  const pz = Number(worldPos[2]) || 0;
+  const travel = dot3([px, py, pz], dir) / wavelength - (Number(t) || 0) / period;
+  const wPhase = Math.PI * 2 * travel;
+  const gust = 1 + strength * (0.34 * Math.sin(wPhase) + 0.14 * Math.cos(2 * wPhase + 0.7));
+  const crossMag = speed * eddy * (0.25 * Math.sin(wPhase + pz * 0.5) + 0.12 * Math.cos(wPhase * (2 / 3) + px * 0.35));
+  const liftMag = speed * eddy * 0.16 * Math.sin(wPhase * (4 / 3) + py * 0.6);
+  return [
+    dir[0] * speed * gust + side[0] * crossMag + up[0] * liftMag,
+    dir[1] * speed * gust + side[1] * crossMag + up[1] * liftMag,
+    dir[2] * speed * gust + side[2] * crossMag + up[2] * liftMag,
+  ];
+}
+
+function windBendVal(z, span, amp) {
+  if (z <= 0) return 0;
+  const sp = Math.max(1e-4, span);
+  if (z <= sp) {
+    const u = z / sp;
+    return amp * 0.5 * u * u * (3 - u);
+  }
+  return amp * (1 + 1.5 * (z - sp) / sp);
+}
+
+function windBendDeriv(z, span, amp) {
+  if (z <= 0) return 0;
+  const sp = Math.max(1e-4, span);
+  if (z <= sp) {
+    const u = z / sp;
+    return (amp / sp) * 1.5 * u * (2 - u);
+  }
+  return 1.5 * (amp / sp);
+}
+
+function windTwistVal(z, span, twistAmp) {
+  if (z <= 0) return 0;
+  const sp = Math.max(1e-4, span);
+  if (z >= sp) return twistAmp;
+  const u = z / sp;
+  return twistAmp * u * u * (3 - 2 * u);
+}
+
+function windTwistDeriv(z, span, twistAmp) {
+  if (z <= 0 || z >= span) return 0;
+  const sp = Math.max(1e-4, span);
+  const u = z / sp;
+  return (twistAmp / sp) * 6 * u * (1 - u);
+}
+
+function toLocal(p, anchor, frame) {
+  const dx = p[0] - anchor[0];
+  const dy = p[1] - anchor[1];
+  const dz = p[2] - anchor[2];
+  return [
+    frame.t1[0] * dx + frame.t1[1] * dy + frame.t1[2] * dz,
+    frame.t2[0] * dx + frame.t2[1] * dy + frame.t2[2] * dz,
+    frame.axis[0] * dx + frame.axis[1] * dy + frame.axis[2] * dz,
+  ];
+}
+
+function fromLocal(q, anchor, frame, addAnchor = true) {
+  const ox = addAnchor ? anchor[0] : 0;
+  const oy = addAnchor ? anchor[1] : 0;
+  const oz = addAnchor ? anchor[2] : 0;
+  return [
+    ox + frame.t1[0] * q[0] + frame.t2[0] * q[1] + frame.axis[0] * q[2],
+    oy + frame.t1[1] * q[0] + frame.t2[1] * q[1] + frame.axis[1] * q[2],
+    oz + frame.t1[2] * q[0] + frame.t2[2] * q[1] + frame.axis[2] * q[2],
+  ];
+}
+
+export function windDeform(point, { anchor = [0, 0, 0], frame = windFrame(), span = 1, pose = [0, 0] } = {}) {
+  const q = toLocal(point, anchor, frame);
+  const theta = windTwistVal(q[2], span, pose[1] || 0);
+  const c = Math.cos(theta);
+  const s = Math.sin(theta);
+  const rx = c * q[0] - s * q[1];
+  const ry = s * q[0] + c * q[1];
+  return fromLocal([rx + windBendVal(q[2], span, pose[0] || 0), ry, q[2]], anchor, frame, true);
+}
+
+export function windRestPoint(movedPoint, { anchor = [0, 0, 0], frame = windFrame(), span = 1, pose = [0, 0] } = {}) {
+  const Q = toLocal(movedPoint, anchor, frame);
+  const theta = windTwistVal(Q[2], span, pose[1] || 0);
+  const c = Math.cos(theta);
+  const s = Math.sin(theta);
+  const ux = Q[0] - windBendVal(Q[2], span, pose[0] || 0);
+  const uy = Q[1];
+  return fromLocal([c * ux + s * uy, -s * ux + c * uy, Q[2]], anchor, frame, true);
+}
+
+export function windDeformNormal(point, normal, { anchor = [0, 0, 0], frame = windFrame(), span = 1, pose = [0, 0] } = {}) {
+  const q = toLocal(point, anchor, frame);
+  const nl = toLocal(normal, [0, 0, 0], frame);
+  const theta = windTwistVal(q[2], span, pose[1] || 0);
+  const dtheta = windTwistDeriv(q[2], span, pose[1] || 0);
+  const dbend = windBendDeriv(q[2], span, pose[0] || 0);
+  const c = Math.cos(theta);
+  const s = Math.sin(theta);
+  const ux = c * q[0] - s * q[1];
+  const uy = s * q[0] + c * q[1];
+  const a = -dtheta * uy + dbend;
+  const b = dtheta * ux;
+  const wx = c * nl[0] - s * nl[1];
+  const wy = s * nl[0] + c * nl[1];
+  const wz = nl[2] - (wx * a + wy * b);
+  return norm3(fromLocal([wx, wy, wz], [0, 0, 0], frame, false), normal);
+}
+
+// ===========================================================================
+// Spectral Colorimetry, Wave Optics & Radiative Transfer Solvers
+// ===========================================================================
+
+// Wyman-Sloan-Shirley (JCGT 2013) multi-lobe analytic CIE-1931 XYZ color matching functions.
+export function cie1931XYZ(nm) {
+  const w = Number(nm) || 550;
+  const t1 = (w - 442.0) * (w < 442.0 ? 0.0624 : 0.0374);
+  const t2 = (w - 599.8) * (w < 599.8 ? 0.0264 : 0.0323);
+  const t3 = (w - 501.1) * (w < 501.1 ? 0.0490 : 0.0382);
+  const X = Math.max(0, 0.362 * Math.exp(-0.5 * t1 * t1) + 1.056 * Math.exp(-0.5 * t2 * t2) - 0.065 * Math.exp(-0.5 * t3 * t3));
+  const u1 = (w - 568.8) * (w < 568.8 ? 0.0213 : 0.0247);
+  const u2 = (w - 530.9) * (w < 530.9 ? 0.0613 : 0.0322);
+  const Y = Math.max(0, 0.821 * Math.exp(-0.5 * u1 * u1) + 0.286 * Math.exp(-0.5 * u2 * u2));
+  const v1 = (w - 437.0) * (w < 437.0 ? 0.0845 : 0.0278);
+  const v2 = (w - 459.0) * (w < 459.0 ? 0.0385 : 0.0725);
+  const Z = Math.max(0, 1.217 * Math.exp(-0.5 * v1 * v1) + 0.681 * Math.exp(-0.5 * v2 * v2));
+  return [X, Y, Z];
+}
+
+export function xyzToLinearSRGB([X = 0, Y = 0, Z = 0]) {
+  return [
+    Math.max(0, 3.2406 * X - 1.5372 * Y - 0.4986 * Z),
+    Math.max(0, -0.9689 * X + 1.8758 * Y + 0.0415 * Z),
+    Math.max(0, 0.0557 * X - 0.2040 * Y + 1.0570 * Z),
+  ];
+}
+
+function linearToSRGB(c) {
+  const v = clamp01(c);
+  return v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055;
+}
+
+export function wavelengthToLinearSRGB(nm) {
+  const raw = xyzToLinearSRGB(cie1931XYZ(nm));
+  const mx = Math.max(raw[0], raw[1], raw[2]);
+  return mx > 1e-8 ? [raw[0] / mx, raw[1] / mx, raw[2] / mx] : [0, 0, 0];
+}
+
+export function fresnelDielectric(cosI, n1 = 1, n2 = 1.5) {
+  const c = clamp01(Math.abs(Number(cosI) || 0));
+  const a = Math.max(1e-4, Number(n1) || 1);
+  const b = Math.max(1e-4, Number(n2) || 1.5);
+  const eta = a / b;
+  const sin2T = eta * eta * Math.max(0, 1 - c * c);
+  if (sin2T >= 1) {
+    return { rs: 1, rp: 1, R: 1, T: 0, tir: true, cosT: 0 };
+  }
+  const cosT = Math.sqrt(1 - sin2T);
+  const rs = (a * c - b * cosT) / Math.max(1e-9, a * c + b * cosT);
+  const rp = (b * c - a * cosT) / Math.max(1e-9, b * c + a * cosT);
+  const R = 0.5 * (rs * rs + rp * rp);
+  return { rs, rp, R, T: 1 - R, tir: false, cosT };
+}
+
+function integrateSpectrum(bins, evalFn) {
+  const n = Math.max(4, Math.round(bins || 16));
+  const step = 300 / n;
+  let r = 0, g = 0, b = 0;
+  let nr = 0, ng = 0, nb = 0;
+  for (let i = 0; i < n; i++) {
+    const nm = 400 + (i + 0.5) * step;
+    const val = evalFn(nm, step);
+    const w = xyzToLinearSRGB(cie1931XYZ(nm));
+    r += val * w[0]; g += val * w[1]; b += val * w[2];
+    nr += w[0]; ng += w[1]; nb += w[2];
+  }
+  const linearRgb = [
+    clamp01(nr > 1e-8 ? r / nr : 0),
+    clamp01(ng > 1e-8 ? g / ng : 0),
+    clamp01(nb > 1e-8 ? b / nb : 0),
+  ];
+  return {
+    linearRgb,
+    rgb: [linearToSRGB(linearRgb[0]), linearToSRGB(linearRgb[1]), linearToSRGB(linearRgb[2])],
+  };
+}
+
+// Exact two-beam Airy reflectance with finite-bin sinc(delta_d / 2) coherence damping.
+export function thinFilmReflectance({
+  thicknessNm = 320,
+  ior = 1.333,
+  cosThetaI = 1,
+  n0 = 1,
+  nSub = 1,
+  bins = 16,
+} = {}) {
+  const d = Math.max(0, Number(thicknessNm) || 0);
+  const n1 = Math.max(1e-4, Number(ior) || 1.333);
+  const na = Math.max(1e-4, Number(n0) || 1);
+  const ns = Math.max(1e-4, Number(nSub) || 1);
+  const f12 = fresnelDielectric(cosThetaI, na, n1);
+  const f23 = fresnelDielectric(f12.cosT, n1, ns);
+  const opdNm = 2 * n1 * d * f12.cosT;
+  let cohAccum = 0;
+  let meanR = 0;
+  const nBins = Math.max(4, Math.round(bins || 16));
+  const spec = integrateSpectrum(nBins, (nm, binNm) => {
+    const delta = (Math.PI * 2 * opdNm) / nm;
+    const dDelta = (Math.PI * 2 * opdNm * binNm) / (nm * nm);
+    const coh = dDelta > 1e-4 ? Math.sin(0.5 * dDelta) / (0.5 * dDelta) : 1;
+    const cosTerm = coh * Math.cos(delta);
+    const rsNum = f12.rs * f12.rs + f23.rs * f23.rs + 2 * f12.rs * f23.rs * cosTerm;
+    const rsDen = 1 + f12.rs * f12.rs * f23.rs * f23.rs + 2 * f12.rs * f23.rs * cosTerm;
+    const rpNum = f12.rp * f12.rp + f23.rp * f23.rp + 2 * f12.rp * f23.rp * cosTerm;
+    const rpDen = 1 + f12.rp * f12.rp * f23.rp * f23.rp + 2 * f12.rp * f23.rp * cosTerm;
+    const R = 0.5 * (rsNum / Math.max(1e-8, rsDen) + rpNum / Math.max(1e-8, rpDen));
+    cohAccum += coh;
+    meanR += R;
+    return clamp01(R);
+  });
+  return {
+    ...spec,
+    meanR: meanR / nBins,
+    opdNm,
+    coherence: cohAccum / nBins,
+  };
+}
+
+// Laplace-Young septum sphere and Plateau 120-deg junction check for two touching soap bubbles.
+export function soapBubbleSeptum({
+  c1 = [-0.25, 0, 0],
+  r1 = 0.62,
+  c2 = [0.30, 0, 0],
+  r2 = 0.44,
+} = {}) {
+  const R1 = Math.max(1e-4, Number(r1) || 0.62);
+  const R2 = Math.max(1e-4, Number(r2) || 0.44);
+  const plateauDistance = Math.sqrt(Math.max(0, R1 * R1 + R2 * R2 - R1 * R2));
+  const dx = (c2[0] ?? 0) - (c1[0] ?? 0);
+  const dy = (c2[1] ?? 0) - (c1[1] ?? 0);
+  const dz = (c2[2] ?? 0) - (c1[2] ?? 0);
+  const d = Math.hypot(dx, dy, dz);
+  const dr = R2 - R1;
+  const septumRadius = Math.abs(dr) < 1e-6 ? Infinity : (R1 * R2) / Math.abs(dr);
+  const septumCenter = Math.abs(dr) < 1e-6
+    ? [0.5 * ((c1[0] ?? 0) + (c2[0] ?? 0)), 0.5 * ((c1[1] ?? 0) + (c2[1] ?? 0)), 0.5 * ((c1[2] ?? 0) + (c2[2] ?? 0))]
+    : [
+      (R2 * (c1[0] ?? 0) - R1 * (c2[0] ?? 0)) / dr,
+      (R2 * (c1[1] ?? 0) - R1 * (c2[1] ?? 0)) / dr,
+      (R2 * (c1[2] ?? 0) - R1 * (c2[2] ?? 0)) / dr,
+    ];
+  let junctionAngleDeg = 180;
+  if (d > Math.abs(R1 - R2) + 1e-6 && d < R1 + R2 - 1e-6) {
+    const cosExt = Math.max(-1, Math.min(1, (R1 * R1 + R2 * R2 - d * d) / (2 * R1 * R2)));
+    junctionAngleDeg = (Math.acos(-cosExt) * 180) / Math.PI;
+  }
+  return { plateauDistance, septumRadius, septumCenter, junctionAngleDeg };
+}
+
+export function diffractionGrating({
+  pitchNm = 1600,
+  order = 1,
+  incidenceRad = 0,
+  wavelengthNm = 550,
+  slitFraction = 0.5,
+} = {}) {
+  const d = Math.max(1, Number(pitchNm) || 1600);
+  const m = Math.round(Number(order) || 0);
+  const lam = Math.max(1, Number(wavelengthNm) || 550);
+  const sinI = Math.sin(Number(incidenceRad) || 0);
+  const sinTheta = sinI + (m * lam) / d;
+  const valid = Math.abs(sinTheta) <= 1;
+  const thetaRad = valid ? Math.asin(sinTheta) : NaN;
+  const beta = Math.PI * clamp01(slitFraction) * m;
+  const sinc = Math.abs(beta) < 1e-5 ? 1 : Math.sin(beta) / beta;
+  return { valid, sinTheta, thetaRad, intensity: valid ? sinc * sinc : 0 };
+}
+
+export function diffractionSpectrum({
+  pitchNm = 1600,
+  incidenceRad = 0,
+  viewRad = 0.35,
+  maxOrder = 3,
+  slitFraction = 0.5,
+} = {}) {
+  const d = Math.max(1, Number(pitchNm) || 1600);
+  const sinDiff = Math.sin(Number(viewRad) || 0) - Math.sin(Number(incidenceRad) || 0);
+  const orders = [];
+  let r = 0, g = 0, b = 0;
+  const mMax = Math.max(1, Math.min(6, Math.round(maxOrder || 3)));
+  for (let m = -mMax; m <= mMax; m++) {
+    if (m === 0) continue;
+    const nm = (d * sinDiff) / m;
+    if (nm < 380 || nm > 740) continue;
+    const beta = Math.PI * clamp01(slitFraction) * m;
+    const sinc = Math.abs(beta) < 1e-5 ? 1 : Math.sin(beta) / beta;
+    const intensity = sinc * sinc;
+    const c = xyzToLinearSRGB(cie1931XYZ(nm));
+    r += c[0] * intensity; g += c[1] * intensity; b += c[2] * intensity;
+    orders.push({ order: m, wavelengthNm: nm, intensity });
+  }
+  const linearRgb = [clamp01(r), clamp01(g), clamp01(b)];
+  return {
+    linearRgb,
+    rgb: [linearToSRGB(linearRgb[0]), linearToSRGB(linearRgb[1]), linearToSRGB(linearRgb[2])],
+    orders,
+  };
+}
+
+export function photoelasticStressColor({
+  stressDiffPa = 8e6,
+  thicknessM = 0.005,
+  stressOpticCoeff = 5e-11,
+  crossed = true,
+  bins = 16,
+} = {}) {
+  const opdNm = Math.abs(Number(stressDiffPa) || 0) * Math.max(0, Number(thicknessM) || 0) * Math.max(0, Number(stressOpticCoeff) || 0) * 1e9;
+  const spec = integrateSpectrum(bins, nm => {
+    const phase = (Math.PI * opdNm) / nm;
+    const s = Math.sin(phase);
+    return crossed ? s * s : 1 - s * s;
+  });
+  return {
+    ...spec,
+    fringeOrder: opdNm / 550,
+    retardanceAt550: opdNm / 550,
+  };
+}
+
+export function birefringenceSplit({
+  dir = [1, 0, 0],
+  normal = [-1, 0, 0],
+  opticAxis = [0, 0.70710678, 0.70710678],
+  nO = 1.658,
+  nE = 1.486,
+} = {}) {
+  let d = norm3(dir, [1, 0, 0]);
+  let n = norm3(normal, [-1, 0, 0]);
+  if (dot3(d, n) > 0) n = [-n[0], -n[1], -n[2]];
+  const ax = norm3(opticAxis, [0, 0, 1]);
+  const refractWith = eta => {
+    const cosI = -dot3(d, n);
+    const sin2T = eta * eta * Math.max(0, 1 - cosI * cosI);
+    if (sin2T >= 1) return [d[0] + 2 * cosI * n[0], d[1] + 2 * cosI * n[1], d[2] + 2 * cosI * n[2]];
+    const k = eta * cosI - Math.sqrt(1 - sin2T);
+    return norm3([eta * d[0] + k * n[0], eta * d[1] + k * n[1], eta * d[2] + k * n[2]], d);
+  };
+  const dirO = refractWith(1 / Math.max(1e-4, nO));
+  let nEffE = nO;
+  let kE = refractWith(1 / Math.max(1e-4, nEffE));
+  for (let it = 0; it < 4; it++) {
+    const cosPhi = Math.max(-1, Math.min(1, dot3(kE, ax)));
+    const sin2Phi = Math.max(0, 1 - cosPhi * cosPhi);
+    nEffE = 1 / Math.sqrt((cosPhi * cosPhi) / (nO * nO) + sin2Phi / (nE * nE));
+    kE = refractWith(1 / Math.max(1e-4, nEffE));
+  }
+  const kPar = dot3(kE, ax);
+  const pVec = [
+    (kE[0] - kPar * ax[0]) / (nO * nO) + (kPar * ax[0]) / (nE * nE),
+    (kE[1] - kPar * ax[1]) / (nO * nO) + (kPar * ax[1]) / (nE * nE),
+    (kE[2] - kPar * ax[2]) / (nO * nO) + (kPar * ax[2]) / (nE * nE),
+  ];
+  const dirE = norm3(pVec, kE);
+  const walkoffRad = Math.acos(Math.max(-1, Math.min(1, dot3(dirO, dirE))));
+  return { dirO, dirE, walkoffRad, nEffE };
+}
+
+// RK4 eikonal ray tracer for radial GRIN medium n^2(r) = n0^2 * max(0.01, 1 - g^2 * r^2) along +X.
+export function traceGrinRay({
+  origin = [0, 0.25, 0],
+  dir = [1, 0, 0],
+  n0 = 1.6,
+  gradCoeff = 0.4,
+  length = 4,
+  steps = 120,
+} = {}) {
+  const N = Math.max(8, Math.round(steps || 120));
+  const N0 = Math.max(1, Number(n0) || 1.6);
+  const g = Math.max(0, Number(gradCoeff) || 0);
+  const d0 = norm3(dir, [1, 0, 0]);
+  const r0 = [origin[0] || 0, origin[1] || 0, origin[2] || 0];
+  const nAt = (y, z) => N0 * Math.sqrt(Math.max(0.01, 1 - g * g * (y * y + z * z)));
+  const nStart = nAt(r0[1], r0[2]);
+  // Optical ray vector v = n * dr/ds, integrated over parameter sigma (ds = n * dsigma):
+  // dr/dsigma = v,  dv/dsigma = grad(0.5 * n^2) = -N0^2 * g^2 * [0, y, z]
+  let x = r0[0], y = r0[1], z = r0[2];
+  let vx = nStart * d0[0], vy = nStart * d0[1], vz = nStart * d0[2];
+  const k2 = N0 * N0 * g * g;
+  const dSigma = Math.max(1e-4, (Number(length) || 4) / (N * Math.max(0.2, vx)));
+  const points = [[x, y, z]];
+  const derivState = (sy, sz, svx, svy, svz) => [svx, svy, svz, 0, -k2 * sy, -k2 * sz];
+  for (let i = 0; i < N; i++) {
+    const k1a = derivState(y, z, vx, vy, vz);
+    const k2a = derivState(y + 0.5 * dSigma * k1a[1], z + 0.5 * dSigma * k1a[2], vx + 0.5 * dSigma * k1a[3], vy + 0.5 * dSigma * k1a[4], vz + 0.5 * dSigma * k1a[5]);
+    const k3a = derivState(y + 0.5 * dSigma * k2a[1], z + 0.5 * dSigma * k2a[2], vx + 0.5 * dSigma * k2a[3], vy + 0.5 * dSigma * k2a[4], vz + 0.5 * dSigma * k2a[5]);
+    const k4a = derivState(y + dSigma * k3a[1], z + dSigma * k3a[2], vx + dSigma * k3a[3], vy + dSigma * k3a[4], vz + dSigma * k3a[5]);
+    x += (dSigma / 6) * (k1a[0] + 2 * k2a[0] + 2 * k3a[0] + k4a[0]);
+    y += (dSigma / 6) * (k1a[1] + 2 * k2a[1] + 2 * k3a[1] + k4a[1]);
+    z += (dSigma / 6) * (k1a[2] + 2 * k2a[2] + 2 * k3a[2] + k4a[2]);
+    vx += (dSigma / 6) * (k1a[3] + 2 * k2a[3] + 2 * k3a[3] + k4a[3]);
+    vy += (dSigma / 6) * (k1a[4] + 2 * k2a[4] + 2 * k3a[4] + k4a[4]);
+    vz += (dSigma / 6) * (k1a[5] + 2 * k2a[5] + 2 * k3a[5] + k4a[5]);
+    points.push([x, y, z]);
+  }
+  return {
+    points,
+    exitOrigin: [x, y, z],
+    exitDir: norm3([vx, vy, vz], d0),
+    pitchLength: g > 1e-6 ? (Math.PI * 2) / g : Infinity,
+  };
+}
+
+// Generates a closed 2D meridian contour [[x, r], ...] suitable for cad_kit.js revolveSection({ axis: 'x' }).
+export function fresnelLensProfile({
+  focalLength = 1.5,
+  radius = 0.9,
+  ior = 1.5,
+  zones = 6,
+  baseThickness = 0.06,
+} = {}) {
+  const f = Math.max(0.25, Number(focalLength) || 1.5);
+  const R = Math.max(0.1, Number(radius) || 0.9);
+  const n = Math.max(1.05, Number(ior) || 1.5);
+  const nz = Math.max(2, Math.round(zones || 6));
+  const base = Math.max(0.015, Number(baseThickness) || 0.06);
+  const sagAt = r => (r * r) / (2 * (n - 1) * f);
+  const zoneRadii = [];
+  const grooveDepths = [];
+  // Walk CCW in (x, r): flat back face [-base, 0] -> [-base, R] -> grooved front face -> [0, 0]
+  const profile = [[-base, 0], [-base, R]];
+  for (let i = nz; i >= 1; i--) {
+    const rOut = (i / nz) * R;
+    const rIn = ((i - 1) / nz) * R;
+    const depth = Math.max(0.012, sagAt(rOut) - sagAt(rIn));
+    zoneRadii.unshift(rOut);
+    grooveDepths.unshift(depth);
+    profile.push([0, rOut]);
+    profile.push([depth, rIn]);
+  }
+  const last = profile[profile.length - 1];
+  if (Math.hypot(last[0], last[1]) > 1e-5) profile.push([0, 0]);
+  return { profile, zoneRadii, grooveDepths };
+}
+
+export function beerLambert(sigmaT = 0.5, dist = 1) {
+  return Math.exp(-Math.max(0, Number(sigmaT) || 0) * Math.max(0, Number(dist) || 0));
+}
+
+export function rayleighPhase(cosTheta = 0) {
+  const c = Math.max(-1, Math.min(1, Number(cosTheta) || 0));
+  return (3 / (16 * Math.PI)) * (1 + c * c);
+}
+
+export function henyeyGreensteinPhase(cosTheta = 0, g = 0.5) {
+  const c = Math.max(-1, Math.min(1, Number(cosTheta) || 0));
+  const gg = Math.max(-0.98, Math.min(0.98, Number(g) || 0));
+  const g2 = gg * gg;
+  return (1 - g2) / (4 * Math.PI * Math.pow(Math.max(1e-4, 1 + g2 - 2 * gg * c), 1.5));
+}

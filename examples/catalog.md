@@ -97,6 +97,7 @@ trigonometry, calculus, linear algebra, differential equations and Fourier serie
 | `physics/dc-motor` | `explorer` | The split-ring trick | why a brushed DC motor flips its own current every half-turn instead of trapping at 90° | `examples/physics/dc-motor/` | `examples/physics/dc-motor/?present` |
 | `physics/sensor-bench` | `explorer` | The hot-air echo illusion | why an ultrasonic rangefinder under-reads distance when the air warms up | `examples/physics/sensor-bench/` | `examples/physics/sensor-bench/?present` |
 | `physics/contact-sandbox` | `explorer` | Contact & Impulse Sandbox | how normal impulses, Coulomb friction, and restitution reshape multi-body collisions | `examples/physics/contact-sandbox/` | `examples/physics/contact-sandbox/?present` |
+| `physics/wave-optics` | `explorer` | Wave Optics & Interference Bench | Airy thin-film color, Plateau soap-bubble septa, Fresnel caustics, and photoelastic fringes | `examples/physics/wave-optics/` | `examples/physics/wave-optics/?present` |
 
 ## Atlas of Statistics (`examples/statistics/`)
 
