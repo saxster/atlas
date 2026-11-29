@@ -355,6 +355,13 @@ The browser commands need Chrome; set `CHROME` if it isn't at the usual place.
 - **Story & Renderer Bridges:** `storyToGraph` (`engine/story.js`), `draftGraph` (`engine/draft_kit.js`, `--strict-draft` compliant), `isoGraph` (`engine/iso_kit.js`, zero-import static/dynamic split), `graphChart` (`engine/chart.js`), and `graph3D` (`engine/prims.js`, curved 3D link tubes, `flowBeads`, in-place `setEdgeState`/`setNodeColor`, and 1-hop `focus()`).
 - **On-Demand External Adapters (`@saxster/atlas/adapters/graph-layout.js`):** `loadElk` / `layoutWithElk` (EPL-2.0 `elkjs`, compound subgraphs & N/S/E/W ports), `loadMsagl` / `layoutWithMsagl` (MIT `@msagl/core`), and `layoutAuto` (graceful offline fallback to `engine/graph.js`).
 
+## Interactive Tasks, Guided Controls, Comic Bookends, Math Kit, Search & Shelf Chrome
+- **Figure Goals & Guided Controls (`@saxster/atlas/figure-task.js`, `guided-controls.js`):** `parseExactRational`, `rationalsEqual`, `isLowestTerms`, `evaluateFigureGoal`, and `createFigureTaskController` grade rational and constrained figure goals cleanly; `resolveControlLockMap`, `applyControlLocksToDOM`, `applyMysteryBoxMask`, and `applyRegimeShiftBanner` manage progressive parameter locks and regime banners.
+- **Spine Diagrams (`@saxster/atlas/spine-machine.js`, `spine-presets.js`):** `stepSpineModel`, `renderSpineMachineSVG`, and `createSpineMachine` drive interactive biomechanical spine curves alongside `SPINE_PRESETS`, `getSpinePreset`, and `verifySpinePresets`.
+- **Sequential Bookends (`@saxster/atlas/comic.js`):** `renderByrneInlineHTML`, `renderComicPanelSVG`, `renderComicStripHTML`, and `mountComicStrip` render Ligne-Claire 2–4 panel comic strips with optional inline 3D figure mounts.
+- **Mathematics Kit (`@saxster/atlas/math_kit.js`):** `MATH_COL`, `algebraTile`, `arcSector`, `axes3D`, `barPillar`, `coordPlane2D`, `curveTube`, `dimChain`, `numberLine3D`, `rightTrianglePlate`, `sectorWedgeGeo`, `swingArc`, `vectorArrow`, `vectorTriad` (plus shared `parts.js`/`prims.js`/`sound.js` helpers).
+- **Shelf Search & Cover Chrome (`@saxster/atlas/search.js`, `cover.js`):** `tokenizeQuery`, `buildIdf`, `scoreItem`, and `rankSearch` rank curriculum concepts, figures, chapters, and stories behind the site-wide search modal; `<script src="../../engine/cover.js" data-contents>` initializes shelf/chapter navigation chrome in browser pages.
+
 ---
 <!-- docs/voices/catalog.md -->
 

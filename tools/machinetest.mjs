@@ -7,9 +7,10 @@ import { key } from './chapters.mjs';
 
 const fig = key(process.argv[2] || 'economics/compound');
 const { server, base } = serve(), browser = await launch();
+const rows = [], check = (name, ok, info = '') => rows.push([ok ? 'PASS' : 'FAIL', name, info]);
+try {
 const p = await browser.newPage(); await p.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
 const errors = []; p.on('pageerror', e => errors.push(e.message)); p.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-const rows = [], check = (name, ok, info = '') => rows.push([ok ? 'PASS' : 'FAIL', name, info]);
 const wait = ms => new Promise(r => setTimeout(r, ms));
 // long waits for a step to finish: steps play in model time and a frame advances it by at most 1/20 s, so on a
 // software renderer (CI) a 7 s step can take minutes of wall time
@@ -58,6 +59,9 @@ await p.evaluate(() => document.fonts.ready); await wait(300);
 const a = await at(5), b = await at(20), c = await at(1), d = await at(5);
 check('render: the same t gives the same frame, in any order', a === d && a !== b && b !== c);
 check('no page errors', !errors.length, errors.join(' | '));
+} finally {
+  await browser.close().catch(() => {});
+  server.close();
+}
 for (const r of rows) console.log(r.filter(Boolean).join('  '));
-await browser.close(); server.close();
 process.exit(rows.every(r => r[0] === 'PASS') ? 0 : 1);

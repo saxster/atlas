@@ -25,7 +25,8 @@ export async function showMolecule(el, xyz, { background = '#fbfbfa' } = {}) {
     viewer.addLabel(a.elem, { position: { x: a.x, y: a.y, z: a.z }, fontColor: '#ffffff', backgroundOpacity: 0, fontSize: 15, alignment: 'center', inFront: true });
   // tipped towards the reader, so no bond points straight out of the screen and the shape reads as 3D from the start
   viewer.zoomTo(); viewer.rotate(-22, 'x'); viewer.rotate(28, 'y'); viewer.zoom(1.6); viewer.render();
-  viewer.spin('y', 0.4);
+  const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!reduced) viewer.spin('y', 0.4);
   // the XYZ comment line says where the coordinates come from
   const source = xyz.split('\n')[1]?.trim();
   return { viewer, source, destroy() { viewer.spin(false); viewer.clear(); el.innerHTML = ''; } };

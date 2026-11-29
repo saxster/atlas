@@ -229,7 +229,7 @@ export function mountMediumBar(anchorEl, figure, getStage, { initialMedium = nul
     const b = e.target.closest('[data-medium]');
     if (b) apply(b.dataset.medium);
   });
-  return { el: bar, apply, get medium() { return cur; } };
+  return { el: bar, apply, get medium() { return cur; }, destroy() { pill?.destroy?.(); bar.remove(); } };
 }
 
 export function mountQuirkBar(anchorEl, figure, getStage, { initialQuirk = null, place = 'after', onChange = null, pill: usePill = true } = {}) {
@@ -263,7 +263,7 @@ export function mountQuirkBar(anchorEl, figure, getStage, { initialQuirk = null,
     const b = e.target.closest('[data-quirk]');
     if (b) apply(b.dataset.quirk);
   });
-  return { el: bar, apply, get quirk() { return cur; } };
+  return { el: bar, apply, get quirk() { return cur; }, destroy() { pill?.destroy?.(); bar.remove(); } };
 }
 
 export function mountShareButton(anchorEl, shareUrl, cls = 'again sharebtn', syncUrl = null) {
@@ -274,13 +274,15 @@ export function mountShareButton(anchorEl, shareUrl, cls = 'again sharebtn', syn
   shareB.id = 'share';
   shareB.textContent = 'Copy link';
   anchorEl.after(shareB);
+  let resetTimer = 0;
   shareB.onclick = () => {
     const url = shareUrl();
     if (syncUrl) syncUrl();
     else history.replaceState(null, '', url);
     navigator.clipboard?.writeText(url).catch(() => {});
     shareB.textContent = 'Copied link';
-    setTimeout(() => { shareB.textContent = 'Copy link'; }, 1400);
+    if (resetTimer) clearTimeout(resetTimer);
+    resetTimer = setTimeout(() => { shareB.textContent = 'Copy link'; }, 1400);
   };
   return shareB;
 }
@@ -334,6 +336,7 @@ export function mountCutBar(anchorEl, figure, getStage, { initialMode = null, pl
       const S = getStage();
       if (S) S.cutOverride = null;
     },
+    destroy() { pill?.destroy?.(); cutBar.remove(); },
     get mode() { return cutMode; },
     get overridden() { return userOverrode; },
   };
@@ -742,6 +745,14 @@ export function createStage(canvas, labelsEl, chapter, { reduced = false, touch 
     orbit.az = 0; orbit.el = 0; orbit.pan.set(0, 0, 0);
     for (const d of liveDraggables()) d.reset();
   });
+  on(canvas, 'keydown', e => {
+    if (document.activeElement !== canvas) return;
+    if (e.key === 'ArrowLeft') { e.preventDefault(); orbitHome = false; orbit.az -= 6; }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); orbitHome = false; orbit.az += 6; }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); orbitHome = false; orbit.el = Math.min(85, orbit.el + 5); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); orbitHome = false; orbit.el = Math.max(-45, orbit.el - 5); }
+    else if (e.key === 'Home' || e.key === '0') { e.preventDefault(); orbitHome = true; orbitReturnRate = 4.5; }
+  });
   on(canvas, 'pointermove', e => {
     if (drag) {
       if (drag.pointerId !== undefined && e.pointerId !== undefined && e.pointerId !== drag.pointerId) return;
@@ -822,14 +833,14 @@ export function createStage(canvas, labelsEl, chapter, { reduced = false, touch 
         timeRate = 0;
       } else if (drag.pan) {
         // world units per screen pixel at the target's depth, so the scene follows the cursor
-        const cam = E.camera, k = 2 * Math.tan(E.THREE.MathUtils.degToRad(cam.fov / 2)) * cam.position.distanceTo(lookAt) / rect.height;
+        const cam = E.camera, k = 2 * Math.tan(E.THREE.MathUtils.degToRad(cam.fov / 2)) * cam.position.distanceTo(lookAt) / Math.max(1, rect.height);
         const right = new E.THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0), up = new E.THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1);
         orbit.pan.addScaledVector(right, -dx * k).addScaledVector(up, dy * k);
         if (SYNC_TAKES && typeof window !== 'undefined' && window.parent !== window) {
           window.parent.postMessage({ type: 'atlas:orbit', az: orbit.az, el: orbit.el, pan: orbit.pan.toArray() }, '*');
         }
       } else {
-        orbit.az -= dx * 0.35; orbit.el += dy * 0.25;
+        orbit.az -= dx * 0.35; orbit.el = clamp(orbit.el + dy * 0.25, -85, 85);
         if (SYNC_TAKES && typeof window !== 'undefined' && window.parent !== window) {
           window.parent.postMessage({ type: 'atlas:orbit', az: orbit.az, el: orbit.el, pan: orbit.pan.toArray() }, '*');
         }
@@ -857,8 +868,10 @@ export function createStage(canvas, labelsEl, chapter, { reduced = false, touch 
   // ---------- one frame ----------
   // s: the page position; litPage: whose lit thing is lit (the page whose text shows); running: time may advance
   // (false while paused or still); clockAt: set the clock outright (a recorded tour) instead of advancing it.
-  let clock = chapter.clock0 || 0, scrubbed = null, lastClockAt, focusAmt = 0, lastFocus = null, orbitPage = 0, orbitHome = false, cutOverride = null, lastLook = {};
+  let clock = chapter.clock0 || 0, scrubbed = null, lastClockAt, focusAmt = 0, lastFocus = null, orbitPage = 0, orbitHome = false, orbitReturnRate = 3.5, cutOverride = null, lastLook = {};
   let camAdjust = null;
+  let camHeldPose = null;
+  let camHoldOn = false;
   let lastCamPose = { target: [0, 0, 0], az: 0, el: 18, dist: 10, fov: 18 };
   // blend: 'turn' eases each page's camera and look in over the second part of the scroll (a book's page turn);
   // 'linear' follows s as it is, for a caller that already eases s (a machine's step).
@@ -887,7 +900,17 @@ export function createStage(canvas, labelsEl, chapter, { reduced = false, touch 
     const page = Math.round(s);
     if (page !== orbitPage) { orbitPage = page; orbitHome = true; }
     if (drag && drag.moved) orbitHome = false;
-    if (orbitHome) { const k = Math.exp(-dt * 3); orbit.az *= k; orbit.el *= k; orbit.pan.multiplyScalar(k); }
+    if (orbitHome) {
+      if (RENDER_MODE || isReduced || dt <= 0) {
+        orbit.az = 0; orbit.el = 0; orbit.pan.set(0, 0, 0); orbitHome = false;
+      } else {
+        const k = Math.exp(-dt * orbitReturnRate);
+        orbit.az *= k; orbit.el *= k; orbit.pan.multiplyScalar(k);
+        if (Math.hypot(orbit.az, orbit.el, orbit.pan.length()) < 1e-3) {
+          orbit.az = 0; orbit.el = 0; orbit.pan.set(0, 0, 0); orbitHome = false;
+        }
+      }
+    }
     focusAmt += ((selected ? 1 : 0) - focusAmt) * (1 - Math.exp(-dt * 4));
     if (selected) lastFocus = focusOf(selected);
     if (focusAmt > 0.001 && lastFocus) {
@@ -908,6 +931,10 @@ export function createStage(canvas, labelsEl, chapter, { reduced = false, touch 
       ? camAdjust.target.map((v, k) => (Number.isFinite(+v) ? +v : cam.target[k]))
       : cam.target;
     cam.target = baseTarget.map((v, k) => v + orbit.pan.getComponent(k));
+    if (camHoldOn) {
+      if (!camHeldPose) camHeldPose = { target: [...cam.target], az: cam.az, el: cam.el, dist: cam.dist, fov: cam.fov ?? E.camera.fov };
+      cam = { ...camHeldPose, target: [...camHeldPose.target] };
+    }
     lastCamPose = {
       target: cam.target.map(n => +n.toFixed(3)),
       az: +cam.az.toFixed(2),
@@ -1353,7 +1380,27 @@ export function createStage(canvas, labelsEl, chapter, { reduced = false, touch 
   const stageApi = {
     E, W, N, hooks, step, select, relight, hoverExtern, setMedium, setQuirk, setAccent, setVoice,
     setCameraAdjust, getCameraPose: () => ({ ...lastCamPose, target: [...lastCamPose.target] }),
-    resetOrbit() { orbit.az = 0; orbit.el = 0; orbit.pan.set(0, 0, 0); camAdjust = null; },
+    easeOrbitHome({ rate = 3.5 } = {}) {
+      orbitReturnRate = Math.max(0.5, Number(rate) || 3.5);
+      if (RENDER_MODE || isReduced) {
+        orbit.az = 0; orbit.el = 0; orbit.pan.set(0, 0, 0); orbitHome = false;
+      } else {
+        orbitHome = true;
+      }
+    },
+    getOrbitOffset: () => ({ az: +orbit.az.toFixed(3), el: +orbit.el.toFixed(3), pan: orbit.pan.toArray().map(n => +n.toFixed(3)) }),
+    setOrbitOffset({ az, el, pan } = {}) {
+      orbitHome = false;
+      if (typeof az === 'number' && Number.isFinite(az)) orbit.az = az;
+      if (typeof el === 'number' && Number.isFinite(el)) orbit.el = el;
+      if (Array.isArray(pan) && pan.length === 3) orbit.pan.fromArray(pan.map(Number));
+    },
+    holdCamera(on = true) {
+      camHoldOn = !!on;
+      if (!camHoldOn) camHeldPose = null;
+      else camHeldPose = { target: [...lastCamPose.target], az: lastCamPose.az, el: lastCamPose.el, dist: lastCamPose.dist, fov: lastCamPose.fov };
+    },
+    resetOrbit() { orbit.az = 0; orbit.el = 0; orbit.pan.set(0, 0, 0); orbitHome = false; camAdjust = null; },
     setReduced(flag) { isReduced = !!flag; }, labelReport, sceneReport, inspectSceneGraph, destroy, fit, draggable,
     on: bus.on, once: bus.once, off: bus.off, emit: bus.emit,
     get reduced() { return isReduced; },

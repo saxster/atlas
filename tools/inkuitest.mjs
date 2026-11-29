@@ -8,6 +8,8 @@ import { serve, launch } from '../cli/render.mjs';
 
 const { server, base } = serve();
 const browser = await launch();
+const rows = [];
+try {
 const p = await browser.newPage();
 await p.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
 
@@ -15,7 +17,6 @@ const errors = [];
 p.on('pageerror', e => errors.push(e.message));
 p.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
 
-const rows = [];
 const check = (name, ok, info = '') => rows.push([ok ? 'PASS' : 'FAIL', name, info]);
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
@@ -247,8 +248,10 @@ const bundleStudio = await p.$eval('#token-studio [data-studio-css]', el => el.v
 check('standalone single-file atelier-ink-ui.html boots all 24 widgets + #token-studio cleanly', bundleCards === 24 && bundleStudio);
 
 check('no console or page errors', !errors.length, errors.join(' | '));
+} finally {
+  await browser.close().catch(() => {});
+  server.close();
+}
 
 for (const r of rows) console.log(r.filter(Boolean).join('  '));
-await browser.close();
-server.close();
 process.exit(rows.every(r => r[0] === 'PASS') ? 0 : 1);

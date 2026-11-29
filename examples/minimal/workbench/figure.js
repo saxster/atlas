@@ -1,4 +1,4 @@
-import { scrub, val, term, diffStepState } from '../../../engine/prose.js';
+import { scrub, val, term, diffStepState } from '@saxster/atlas/prose.js';
 import * as M from './model.js';
 import { renderBigOScene, emblemSvg } from './scene.js';
 

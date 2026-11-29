@@ -1,6 +1,6 @@
 // Ch 10 · Archimedes' πr² Sector Comb, Trapezium Shear & 3D Volumes — 3D Interactive Mathematics Atlas chapter.
 import { SUBJECT } from '../subject.js';
-import * as EKit from '../../../engine/math_kit.js';
+import * as EKit from '@saxster/atlas/math_kit.js';
 import * as M from './model.js';
 
 export const PAGES = [

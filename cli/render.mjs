@@ -7,7 +7,13 @@ import path from 'node:path';
 import puppeteer from 'puppeteer-core';
 import { CHROME, GL_ARGS } from './chrome.mjs';
 
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml' };
+const types = {
+  '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css',
+  '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml',
+  '.webp': 'image/webp', '.woff2': 'font/woff2', '.woff': 'font/woff',
+  '.glb': 'model/gltf-binary', '.gltf': 'model/gltf+json', '.wasm': 'application/wasm',
+  '.txt': 'text/plain', '.md': 'text/markdown', '.bbmodel': 'application/json',
+};
 
 function headlessBookIndexHtml(title = 'Atlas Chapter') {
   return `<!doctype html>
@@ -63,7 +69,10 @@ export function serve(root = process.cwd()) {
   const ROOT = path.resolve(root);
   const server = http.createServer((req, res) => {
     const urlObj = new URL(req.url, 'http://x');
-    let p = path.join(ROOT, decodeURIComponent(urlObj.pathname));
+    let relPath;
+    try { relPath = decodeURIComponent(urlObj.pathname); }
+    catch { res.writeHead(400); return res.end(); }
+    let p = path.join(ROOT, relPath);
     const insideRoot = p === ROOT || p.startsWith(ROOT + path.sep);
     if (!insideRoot) { res.writeHead(404); return res.end(); }
     if (fs.existsSync(p) && fs.statSync(p).isDirectory()) p = path.join(p, 'index.html');
@@ -119,13 +128,18 @@ export async function open(browser, base, chapter, w = 1440, h = 900, query = 'r
   const seek = t => page.evaluate(t => window.seek(t), t);
   // pre-roll: draw the tour once and let the fonts settle, so glyphs that need a fallback font (₹ is not in EB Garamond)
   // are loaded before any frame is kept; the first frame after load also rasterises a little differently
-  for (let t = 0, D = await page.evaluate(() => window.DURATION); t <= D; t += D / 12) await seek(t);
+  const D = await page.evaluate(() => window.DURATION);
+  if (Number.isFinite(D) && D > 0) {
+    for (let t = 0; t <= D; t += D / 12) await seek(t);
+  }
   await page.evaluate(() => document.fonts.ready); await new Promise(r => setTimeout(r, 300));
   await seek(0); await page.screenshot();
   // a book's tour is dwells and turns; a machine or explorer gives its stretches' starts outright
   const { duration, dwells, turn = 0, given } = await page.evaluate(() => ({ duration: window.DURATION, dwells: window.__atlas.tour.dwells, turn: window.__atlas.tour.turn, given: window.__atlas.tour.starts }));
   const starts = given || dwells.map((_, i) => dwells.slice(0, i).reduce((a, d) => a + d + turn, 0));
   return { page, errors, seek, duration, pages: dwells.length, starts, dwells, turn,
+    start: i => starts[i],
     mid: i => starts[i] + dwells[i] / 2,                     // the middle of page i's dwell
+    end: i => starts[i] + dwells[i],
     shot: (file, t) => seek(t).then(() => page.screenshot({ path: file })) };
 }

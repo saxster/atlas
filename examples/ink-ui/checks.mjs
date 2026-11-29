@@ -1,5 +1,5 @@
 // Independent verification of examples/ink-ui/model.js before drawing any scene or UI.
-import { checks, near } from '../../engine/checks.js';
+import { checks, near } from '@saxster/atlas/checks.js';
 import * as M from './model.js';
 
 const C = checks();

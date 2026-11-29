@@ -13,8 +13,8 @@ import { pathToFileURL } from 'node:url';
 import { EXAMPLES as ROOT, subjects } from '../../tools/chapters.mjs';
 import { THREADS } from './threads.js';
 import { XREFS } from '../xrefs.js';
-import { layoutForce, neighborhood } from '../../engine/graph.js';
-import { textAdvanceEm } from '../../engine/chart.js';
+import { layoutForce, neighborhood } from '@saxster/atlas/graph.js';
+import { textAdvanceEm } from '@saxster/atlas/chart.js';
 
 const CHECK = process.argv.includes('--check');
 const all = await subjects();

@@ -4,6 +4,7 @@
 import { resolveControlLockMap, applyControlLocksToDOM, applyMysteryBoxMask, applyRegimeShiftBanner } from './guided-controls.js';
 
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+let spineSliderSeq = 0;
 
 export function stepSpineModel(preset, params = {}, chapterOrdinal = 1, regimeShift = false) {
   if (!preset || typeof preset.evaluate !== 'function') {
@@ -153,11 +154,14 @@ export function createSpineMachine(preset, opts = {}) {
     const ctlBox = document.createElement('div');
     ctlBox.className = 'kym-spine-controls';
     for (const c of preset?.controls || []) {
+      const uid = `kym-spine-${++spineSliderSeq}-${String(c.key).replace(/[^a-zA-Z0-9_-]/g, '')}`;
       const row = document.createElement('div');
       row.className = 'live-slider';
       const lab = document.createElement('label');
+      lab.htmlFor = uid;
       lab.textContent = c.label;
       const inp = document.createElement('input');
+      inp.id = uid;
       inp.type = 'range';
       inp.min = String(c.min);
       inp.max = String(c.max);

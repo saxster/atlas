@@ -582,11 +582,17 @@ export function mountVoiceBar(anchorEl, {
     }
     return commit(id);
   };
-  bar.addEventListener('click', e => {
+  const onBarClick = e => {
     const b = e.target.closest('[data-voice]');
     if (b) apply(b.dataset.voice);
-  });
-  return { el: bar, apply, get voice() { return cur; } };
+  };
+  bar.addEventListener('click', onBarClick);
+  return {
+    el: bar,
+    apply,
+    get voice() { return cur; },
+    destroy() { bar.removeEventListener('click', onBarClick); bar.remove(); },
+  };
 }
 
 export function mountSwatchBar(anchorEl, {
@@ -627,11 +633,18 @@ export function mountSwatchBar(anchorEl, {
     return tokens;
   };
   apply(curKey);
-  bar.addEventListener('click', e => {
+  const onSwatchClick = e => {
     const b = e.target.closest('button[data-swatch]');
     if (b) apply(b.dataset.swatch);
-  });
-  return { el: bar, apply, get swatch() { return curKey; }, get hex() { return swatches[curKey] || curKey; } };
+  };
+  bar.addEventListener('click', onSwatchClick);
+  return {
+    el: bar,
+    apply,
+    get swatch() { return curKey; },
+    get hex() { return swatches[curKey] || curKey; },
+    destroy() { bar.removeEventListener('click', onSwatchClick); bar.remove(); },
+  };
 }
 
 // Pure CSS token snippet builder combining WCAG-clamped accent cascades with @saxster/atlas draft & register tokens.
@@ -723,6 +736,8 @@ const isValidCssColor = val => {
   return /^#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(s);
 };
 
+let studioSeq = 0;
+
 /**
  * Interactive vanilla-DOM theme & drafting-token configurator with CSS.supports validation,
  * live host property updates, clipboard CSS snippet copy, and reset to defaults.
@@ -733,6 +748,7 @@ export function mountThemeStudio(containerEl, {
   onChange = null,
 } = {}) {
   if (!containerEl || typeof document === 'undefined') return null;
+  const sid = ++studioSeq;
 
   const baseState = () => ({
     ink: initial.ink ?? '#18181a',
@@ -760,13 +776,13 @@ export function mountThemeStudio(containerEl, {
   root.innerHTML = [
     '<div class="studio-grid">',
     '  <div class="studio-field">',
-    '    <label class="studio-lbl" for="studio-ink-input">Ink colour (CSS color)</label>',
-    '    <input id="studio-ink-input" class="studio-text" type="text" data-studio-ink="" autocomplete="off" spellcheck="false">',
+    `    <label class="studio-lbl" for="studio-${sid}-ink-input">Ink colour (CSS color)</label>`,
+    `    <input id="studio-${sid}-ink-input" class="studio-text" type="text" data-studio-ink="" autocomplete="off" spellcheck="false">`,
     '    <div class="studio-msg" data-studio-ink-msg="" aria-live="polite"></div>',
     '  </div>',
     '  <div class="studio-field">',
-    '    <label class="studio-lbl" for="studio-accent-input">Accent hex</label>',
-    '    <input id="studio-accent-input" class="studio-text" type="text" data-studio-accent="" autocomplete="off" spellcheck="false">',
+    `    <label class="studio-lbl" for="studio-${sid}-accent-input">Accent hex</label>`,
+    `    <input id="studio-${sid}-accent-input" class="studio-text" type="text" data-studio-accent="" autocomplete="off" spellcheck="false">`,
     '    <div class="studio-msg" data-studio-accent-msg="" aria-live="polite"></div>',
     '  </div>',
     '</div>',
@@ -780,8 +796,8 @@ export function mountThemeStudio(containerEl, {
     ...STUDIO_SLIDERS.map((s, idx) => (
       `<label class="studio-slider-row">` +
       `<span class="studio-lbl">${s.label}</span>` +
-      `<input type="range" id="studio-sl-${idx}" data-studio-token="${s.key}" min="${s.min}" max="${s.max}" step="${s.step}" aria-label="${s.label}">` +
-      `<output class="studio-val" for="studio-sl-${idx}" data-studio-out="${s.key}"></output>` +
+      `<input type="range" id="studio-${sid}-sl-${idx}" data-studio-token="${s.key}" min="${s.min}" max="${s.max}" step="${s.step}" aria-label="${s.label}">` +
+      `<output class="studio-val" for="studio-${sid}-sl-${idx}" data-studio-out="${s.key}"></output>` +
       `</label>`
     )),
     '</div>',

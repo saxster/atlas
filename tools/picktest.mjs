@@ -5,6 +5,7 @@ import { CHROME, GL_ARGS } from '../cli/chrome.mjs';
 const ROOT = new URL('..', import.meta.url).pathname;
 const server = http.createServer((q, s) => { let p = path.join(ROOT, decodeURIComponent(new URL(q.url, 'http://x').pathname)); if (fs.existsSync(p) && fs.statSync(p).isDirectory()) p += '/index.html'; if (!fs.existsSync(p)) { s.writeHead(404); return s.end(); } s.writeHead(200, { 'content-type': p.endsWith('.js') || p.endsWith('.mjs') ? 'text/javascript' : p.endsWith('.css') ? 'text/css' : 'text/html' }); fs.createReadStream(p).pipe(s); }).listen(0);
 const b = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: GL_ARGS });
+try {
 const pg = await b.newPage(); await pg.setViewport({ width: 1440, height: 900 });
 const errs = []; pg.on('pageerror', e => errs.push(e.message));
 await pg.goto(`http://localhost:${server.address().port}/physics/kinematics/`, { waitUntil: 'networkidle0' });
@@ -21,4 +22,7 @@ console.log('ball distance from cursor after 1 s (px):', still.toFixed(1));
 await pg.mouse.down(); await pg.mouse.up(); await new Promise(r => setTimeout(r, 400));
 const opened = await pg.evaluate(() => !document.getElementById('plate').hidden && document.querySelector('#plate h1')?.textContent);
 console.log({ hint, opened, errs });
-await b.close(); server.close();
+} finally {
+  await b.close().catch(() => {});
+  server.close();
+}

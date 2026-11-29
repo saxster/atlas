@@ -78,21 +78,21 @@ trigonometry, calculus, linear algebra, differential equations and Fourier serie
 
 | ID | Grammar | Title | Subtitle | Path | Present URL |
 | --- | --- | --- | --- | --- | --- |
-| `physics/kinematics` | `book` | kinematics |  | `examples/physics/kinematics/` | `examples/physics/kinematics/?present` |
-| `physics/newton` | `book` | newton |  | `examples/physics/newton/` | `examples/physics/newton/?present` |
-| `physics/circular` | `book` | circular |  | `examples/physics/circular/` | `examples/physics/circular/?present` |
-| `physics/energy` | `book` | energy |  | `examples/physics/energy/` | `examples/physics/energy/?present` |
-| `physics/momentum` | `book` | momentum |  | `examples/physics/momentum/` | `examples/physics/momentum/?present` |
-| `physics/oscillations` | `book` | oscillations |  | `examples/physics/oscillations/` | `examples/physics/oscillations/?present` |
-| `physics/rotation` | `book` | rotation |  | `examples/physics/rotation/` | `examples/physics/rotation/?present` |
-| `physics/fluids` | `book` | fluids |  | `examples/physics/fluids/` | `examples/physics/fluids/?present` |
-| `physics/electrostatics` | `book` | electrostatics |  | `examples/physics/electrostatics/` | `examples/physics/electrostatics/?present` |
-| `physics/gauss` | `book` | gauss |  | `examples/physics/gauss/` | `examples/physics/gauss/?present` |
-| `physics/potential` | `book` | potential |  | `examples/physics/potential/` | `examples/physics/potential/?present` |
-| `physics/capacitors` | `book` | capacitors |  | `examples/physics/capacitors/` | `examples/physics/capacitors/?present` |
-| `physics/circuits` | `book` | circuits |  | `examples/physics/circuits/` | `examples/physics/circuits/?present` |
-| `physics/magnetism` | `book` | magnetism |  | `examples/physics/magnetism/` | `examples/physics/magnetism/?present` |
-| `physics/induction` | `book` | induction |  | `examples/physics/induction/` | `examples/physics/induction/?present` |
+| `physics/kinematics` | `book` | Kinematics | motion, frames and calculus | `examples/physics/kinematics/` | `examples/physics/kinematics/?present` |
+| `physics/newton` | `book` | Newton’s laws | what changes motion | `examples/physics/newton/` | `examples/physics/newton/?present` |
+| `physics/circular` | `book` | Circular motion | circles, ellipses, escape | `examples/physics/circular/` | `examples/physics/circular/?present` |
+| `physics/energy` | `book` | Work and energy | from work to well | `examples/physics/energy/` | `examples/physics/energy/?present` |
+| `physics/momentum` | `book` | Momentum | mass in motion | `examples/physics/momentum/` | `examples/physics/momentum/?present` |
+| `physics/oscillations` | `book` | Oscillations | back and forth, and back again | `examples/physics/oscillations/` | `examples/physics/oscillations/?present` |
+| `physics/rotation` | `book` | Rotation | turning, torque, angular momentum | `examples/physics/rotation/` | `examples/physics/rotation/?present` |
+| `physics/fluids` | `book` | Fluids | pressure, buoyancy and flow | `examples/physics/fluids/` | `examples/physics/fluids/?present` |
+| `physics/electrostatics` | `book` | Electrostatics | charges, fields, superposition | `examples/physics/electrostatics/` | `examples/physics/electrostatics/?present` |
+| `physics/gauss` | `book` | Gauss’s law | flux and enclosed charge | `examples/physics/gauss/` | `examples/physics/gauss/?present` |
+| `physics/potential` | `book` | Electric potential | energy per unit charge | `examples/physics/potential/` | `examples/physics/potential/?present` |
+| `physics/capacitors` | `book` | Capacitors | charge held apart | `examples/physics/capacitors/` | `examples/physics/capacitors/?present` |
+| `physics/circuits` | `book` | Capacitors & circuits | potential as height | `examples/physics/circuits/` | `examples/physics/circuits/?present` |
+| `physics/magnetism` | `book` | Magnetic fields | made by moving charge | `examples/physics/magnetism/` | `examples/physics/magnetism/?present` |
+| `physics/induction` | `book` | Induction | changing flux, induced current | `examples/physics/induction/` | `examples/physics/induction/?present` |
 | `physics/optics-bench` | `machine` | From 2D ray diagram to 3D optical bench | thin-lens principal rays, 270° lens revolution and magnification | `examples/physics/optics-bench/` | `examples/physics/optics-bench/?present` |
 | `physics/dc-motor` | `explorer` | The split-ring trick | why a brushed DC motor flips its own current every half-turn instead of trapping at 90° | `examples/physics/dc-motor/` | `examples/physics/dc-motor/?present` |
 | `physics/sensor-bench` | `explorer` | The hot-air echo illusion | why an ultrasonic rangefinder under-reads distance when the air warms up | `examples/physics/sensor-bench/` | `examples/physics/sensor-bench/?present` |

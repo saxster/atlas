@@ -45,6 +45,8 @@ export function startBook(chapter) {
   // ?render: no clock of its own; window.seek(t) draws the page tour at time t, so any frame can be drawn in any order
   const EMBED = Q.has('embed'), RENDER = Q.has('render');
   let S = null, playB = null, raf = 0, frameReady = false, last = 0, last0 = 0;
+  const offs = [];
+  const listen = (tgt, ev, fn, opt) => { tgt.addEventListener(ev, fn, opt); offs.push(() => tgt.removeEventListener(ev, fn, opt)); };
   const life = RENDER ? { reduced: false, hidden: false, visible: true, active: true, destroy() {} } : bindPlaybackLifecycle({
     targetEl: EMBED ? $('gl') : null,
     getReducedExtra: () => !!chapter.still?.(),
@@ -71,7 +73,7 @@ export function startBook(chapter) {
   // one block per page, so touch scrolling can snap to whole pages (book.css)
   $('space').innerHTML = '<div></div>'.repeat(N);
   const sizeSpace = () => { for (const d of $('space').children) d.style.height = `${pageH}px`; };
-  addEventListener('resize', () => { if (innerWidth !== lastW || !touch) { lastW = innerWidth; pageH = innerHeight; sizeSpace(); } });
+  listen(window, 'resize', () => { if (innerWidth !== lastW || !touch) { lastW = innerWidth; pageH = innerHeight; sizeSpace(); } });
 
   // ---------- pages ----------
   sizeSpace();
@@ -318,7 +320,7 @@ export function startBook(chapter) {
   const goto = (i, now) => (now || begin(), scrollTo({ top: Math.max(0, Math.min(N - 1, i)) * pageH, behavior: life.reduced || now ? 'auto' : 'smooth' }));
   const fromHash = () => { const m = /^#(\d+)$/.exec(location.hash); return m && +m[1] < N ? +m[1] : null; };
   history.scrollRestoration = 'manual';
-  addEventListener('hashchange', () => { const k = fromHash(); if (k !== null) goto(k); });
+  listen(window, 'hashchange', () => { const k = fromHash(); if (k !== null) goto(k); });
   // a compact pager for small screens, where a row of dots would not fit
   const { links: barLinks = [], source } = chapter.subject || {};
   $('dots').insertAdjacentHTML('afterend', `<span class="pager"><button type="button" aria-label="Previous page">‹</button><span class="pager-jump-wrap"><span id="pagenum"></span>${!EMBED && !RENDER ? '<select class="page-jump" aria-label="Jump to page"></select>' : ''}</span><button type="button" aria-label="Next page">›</button></span>`
@@ -349,7 +351,7 @@ export function startBook(chapter) {
   function begin() { if (!started) { started = true; syncPlay(); } }
   if (playB) playB.onclick = () => { if (!started) { started = true; userPaused = false; } else userPaused = !userPaused; syncPlay(); };
   syncPlay();
-  for (const ev of ['wheel', 'touchmove']) addEventListener(ev, begin, { passive: true });
+  for (const ev of ['wheel', 'touchmove']) listen(window, ev, begin, { passive: true });
   const [prevB, nextB] = document.querySelectorAll('.pager button');
   prevB.onclick = () => goto(Math.round(scrollY / pageH) - 1); nextB.onclick = () => goto(Math.round(scrollY / pageH) + 1);
   PAGES.forEach((p, i) => {
@@ -409,7 +411,7 @@ export function startBook(chapter) {
   };
   // from: the button that asked (a part button), so focus can go back to it when the breakdown closes
   function select(k, from) { pendingFrom = from || null; S.select(k); }
-  addEventListener('keydown', e => {
+  listen(window, 'keydown', e => {
     if (e.key === 'Escape' && mol) { closeMolecule(true); return; }
     if (e.key === 'Escape' && S.selected) { const back = returnFocus; select(null); back?.focus(); }
     if (['ArrowRight', 'ArrowLeft', 'PageDown', 'PageUp', ' '].includes(e.key)) begin();
@@ -523,7 +525,10 @@ export function startBook(chapter) {
     if (!RENDER && !life.hidden && life.visible) raf = requestAnimationFrame(frame);
   }
   S.relight();
-  if (Q.has('t') && !RENDER) S.clock = +Q.get('t');
+  if (Q.has('t') && !RENDER) {
+    const qt = Number(Q.get('t'));
+    if (Number.isFinite(qt) && qt >= 0) S.clock = qt;
+  }
   { const k = fromHash(); if (k !== null) goto(k, true); }
   const shareUrl = () => {
     const u = new URL(location.href);
@@ -544,6 +549,7 @@ export function startBook(chapter) {
       initialMode: Q.has('inspect') ? 'inspect' : 'pins',
       initialPins: decodeReviewPins(Q.get('reviewData')),
       reviewUrl: Q.get('review'),
+      getParams: () => chapter.params || {},
     });
   }
   if (!EMBED) {
@@ -567,7 +573,18 @@ export function startBook(chapter) {
 
   // the first frame drawn: the book can open now (cover.js)
   document.fonts.ready.then(() => requestAnimationFrame(t => { frameReady = true; frame(RENDER ? 0 : t); dispatchEvent(new Event('bookready')); }));
-  window.__atlas = { E, S, select, goto, N, shareUrl, overlay, present: presentCtl, setPresent: f => presentCtl?.setActive(f), togglePresent: () => presentCtl?.toggle(), labelReport: S.labelReport, sceneReport: S.sceneReport, lifecycle: life, get started() { return started; }, get clock() { return S.clock; }, get lastHandoff() { return lastHandoff; } };
+  function destroy() {
+    cancelAnimationFrame(raf); raf = 0;
+    for (const off of offs) off();
+    offs.length = 0;
+    closeMolecule(false);
+    soundCtl?.destroy?.();
+    overlay?.destroy?.();
+    presentCtl?.destroy?.();
+    life.destroy();
+    S?.destroy?.();
+  }
+  window.__atlas = { E, S, select, goto, N, shareUrl, overlay, present: presentCtl, setPresent: f => presentCtl?.setActive(f), togglePresent: () => presentCtl?.toggle(), holdCamera: on => S.holdCamera?.(on), labelReport: S.labelReport, sceneReport: S.sceneReport, lifecycle: life, destroy, get started() { return started; }, get clock() { return S.clock; }, get lastHandoff() { return lastHandoff; } };
   if (RENDER) {
     // every frame is a pure function of t: the page from the tour, the clock from t, the sway from t
     window.DURATION = DURATION;

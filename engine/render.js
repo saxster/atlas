@@ -6,7 +6,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { TONE, ATLAS_INKS, applyTheme } from './parts.js';
+import { TONE, ATLAS_INKS, applyTheme, isSharedMaterial } from './parts.js';
 import { stepSpring } from './motion.js';
 
 export const MEDIUMS = ['paper-ink', 'ciechanow', 'pencil-wash', 'moebius', 'risograph'];
@@ -178,10 +178,11 @@ export function createAssemblyController(ASM = {}) {
       for (const m of meshesOf(g)) {
         if (m.userData.noCut) continue;
         const mat = ensureOwnMat(m);
+        if (m.userData._origSide === undefined) m.userData._origSide = mat.side;
         const isTrans = !!mat.transparent;
         mat.clipping = list.length > 0;
         mat.clippingPlanes = list.length ? list : null;
-        mat.side = list.length && !isTrans ? THREE.DoubleSide : THREE.FrontSide;
+        mat.side = list.length && !isTrans ? THREE.DoubleSide : m.userData._origSide;
         if (mat.uniforms?.uHasPoche) {
           const usePoche = list.length > 0 && !isTrans && (m.userData.poche ?? !!opts.poche);
           mat.uniforms.uHasPoche.value = usePoche ? 1 : 0;
@@ -375,10 +376,10 @@ export function createEngine(canvas, { fov = 18, near = 0.1, far = 400, bg = '#f
   let curQuirk = resolveQuirk(quirk);
   const isTransparent = Boolean(transparent || bg === 'transparent');
   const sheetHex = th ? th.sheet : (bg === 'transparent' ? '#fbfbfa' : bg);
-  const bgLinear = new THREE.Color(sheetHex).convertSRGBToLinear();
+  const clearColor = new THREE.Color(sheetHex).convertSRGBToLinear();
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: isTransparent, premultipliedAlpha: true, preserveDrawingBuffer: true });
   renderer.resetState();
-  renderer.setClearColor(bgLinear, isTransparent ? 0 : 1);
+  renderer.setClearColor(clearColor, isTransparent ? 0 : 1);
   renderer.localClippingEnabled = true;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(fov, 1, near, far);
@@ -388,42 +389,47 @@ export function createEngine(canvas, { fov = 18, near = 0.1, far = 400, bg = '#f
   const nmats = new Map();
   const specIslandU = { value: 0 };
   const normalMat = (tonePlusId, clipPlanes = null) => {
-    const cKey = clipPlanes?.length ? clipPlanes.map(p => `${p.normal.x},${p.normal.y},${p.normal.z},${p.constant}`).join('|') : '';
-    const key = `${tonePlusId.toFixed(4)}:${cKey}`;
-    if (!nmats.has(key)) nmats.set(key, new THREE.ShaderMaterial({
-      clipping: !!clipPlanes?.length,
-      clippingPlanes: clipPlanes,
-      side: clipPlanes?.length ? THREE.DoubleSide : THREE.FrontSide,
-      uniforms: { uTone: { value: tonePlusId }, uSpecIsland: specIslandU },
-      vertexShader: `
-        #include <clipping_planes_pars_vertex>
-        varying vec3 vN; void main(){
-        vec3 n = normal;
-        #ifdef USE_INSTANCING
-          n = mat3(instanceMatrix) * n;
-        #endif
-        vN = normalize(normalMatrix * n);
-        #include <begin_vertex>
-        #include <project_vertex>
-        #include <clipping_planes_vertex>
-      }`,
-      fragmentShader: `
-        #include <clipping_planes_pars_fragment>
-        uniform float uTone; uniform float uSpecIsland; varying vec3 vN;
-        void main(){
-          #include <clipping_planes_fragment>
-          vec3 n = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0);
-          vec3 outN = n * 0.5 + 0.5;
-          if (uSpecIsland > 0.5 && uTone > 0.3) {
-            vec3 lDir = normalize(vec3(0.52, 0.72, 0.45));
-            vec3 hVec = normalize(lDir + vec3(0.0, 0.0, 1.0));
-            float spec = pow(max(0.0, dot(n, hVec)), 420.0);
-            if (spec >= 0.25) outN = vec3(1.0);
-          }
-          gl_FragColor = vec4(outN, uTone);
+    const clipCount = clipPlanes?.length || 0;
+    const key = `${tonePlusId.toFixed(4)}:${clipCount}`;
+    let mat = nmats.get(key);
+    if (!mat) {
+      mat = new THREE.ShaderMaterial({
+        clipping: clipCount > 0,
+        clippingPlanes: clipCount ? clipPlanes : null,
+        side: clipCount > 0 ? THREE.DoubleSide : THREE.FrontSide,
+        uniforms: { uTone: { value: tonePlusId }, uSpecIsland: specIslandU },
+        vertexShader: `
+          #include <clipping_planes_pars_vertex>
+          varying vec3 vN; void main(){
+          vec3 n = normal;
+          #ifdef USE_INSTANCING
+            n = mat3(instanceMatrix) * n;
+          #endif
+          vN = normalize(normalMatrix * n);
+          #include <begin_vertex>
+          #include <project_vertex>
+          #include <clipping_planes_vertex>
         }`,
-    }));
-    return nmats.get(key);
+        fragmentShader: `
+          #include <clipping_planes_pars_fragment>
+          uniform float uTone; uniform float uSpecIsland; varying vec3 vN;
+          void main(){
+            #include <clipping_planes_fragment>
+            vec3 n = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0);
+            vec3 outN = n * 0.5 + 0.5;
+            if (uSpecIsland > 0.5 && uTone > 0.3) {
+              vec3 lDir = normalize(vec3(0.52, 0.72, 0.45));
+              vec3 hVec = normalize(lDir + vec3(0.0, 0.0, 1.0));
+              float spec = pow(max(0.0, dot(n, hVec)), 420.0);
+              if (spec >= 0.25) outN = vec3(1.0);
+            }
+            gl_FragColor = vec4(outN, uTone);
+          }`,
+      });
+      nmats.set(key, mat);
+    }
+    mat.clippingPlanes = clipCount ? clipPlanes : null;
+    return mat;
   };
   // NearestFilter is critical so dpr=2 fractional pixel offsets never bilinearly average n.a across silhouettes!
   const normalRT = new THREE.WebGLRenderTarget(1, 1, {
@@ -653,7 +659,8 @@ export function createEngine(canvas, { fov = 18, near = 0.1, far = 400, bg = '#f
     curMedium = mName;
     if (!th) {
       const mHex = MEDIUM_BG[mName] || sheetHex;
-      renderer.setClearColor(new THREE.Color(mHex).convertSRGBToLinear(), isTransparent ? 0 : 1);
+      clearColor.set(mHex).convertSRGBToLinear();
+      renderer.setClearColor(clearColor, isTransparent ? 0 : 1);
       edges.uniforms.uPaper.value.set(mHex);
     }
     const id = MEDIUM_ID[mName] ?? 0;
@@ -685,14 +692,16 @@ export function createEngine(canvas, { fov = 18, near = 0.1, far = 400, bg = '#f
   const setDprCap = c => { dprCap = c; resize(...size); };
   function resize(w, h) {
     renderEpoch++;
-    size = [w, h];
+    const rw = Math.max(1, Math.round(Number(w) || 1));
+    const rh = Math.max(1, Math.round(Number(h) || 1));
+    size = [rw, rh];
     const dpr = Math.min(devicePixelRatio || 1, dprCap);
-    renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
-    composer.setPixelRatio(dpr); composer.setSize(w, h);
-    normalRT.setSize(w * dpr, h * dpr);
-    edges.uniforms.uRes.value.set(w * dpr, h * dpr);
+    renderer.setPixelRatio(dpr); renderer.setSize(rw, rh, false);
+    composer.setPixelRatio(dpr); composer.setSize(rw, rh);
+    normalRT.setSize(rw * dpr, rh * dpr);
+    edges.uniforms.uRes.value.set(rw * dpr, rh * dpr);
     edges.uniforms.uPx.value = Math.max(1, dpr * 0.75);
-    camera.aspect = w / h; camera.updateProjectionMatrix();
+    camera.aspect = rw / rh; camera.updateProjectionMatrix();
   }
 
   const handleContextLost = e => {
@@ -720,8 +729,8 @@ export function createEngine(canvas, { fov = 18, near = 0.1, far = 400, bg = '#f
       if (!frameDiff.shouldDraw(fullSig)) return false;
     }
     scene.traverse(o => {
-      if (o.isMesh && o.material.uniforms && o.material.uniforms.uLit && !o.onBeforeRender.__lit) {
-        o.onBeforeRender = (r, s, c, g, mat) => { if (mat.uniforms && mat.uniforms.uLit) { mat.uniforms.uLit.value = o.userData.lit || 0; mat.uniformsNeedUpdate = true; } };
+      if (o.isMesh && o.material?.uniforms?.uLit && !o.onBeforeRender.__lit) {
+        o.onBeforeRender = (r, s, c, g, mat) => { if (mat?.uniforms?.uLit) { mat.uniforms.uLit.value = o.userData.lit || 0; mat.uniformsNeedUpdate = true; } };
         o.onBeforeRender.__lit = true;
       }
       if (curMedium === 'ciechanow' && o.isMesh && o.material?.uniforms?.uHeadlight) {
@@ -749,7 +758,8 @@ export function createEngine(canvas, { fov = 18, near = 0.1, far = 400, bg = '#f
     renderer.render(scene, camera);
     renderer.setRenderTarget(null);
     const activeHex = !th ? (MEDIUM_BG[curMedium] || sheetHex) : sheetHex;
-    renderer.setClearColor(new THREE.Color(activeHex).convertSRGBToLinear(), isTransparent ? 0 : 1);
+    clearColor.set(activeHex).convertSRGBToLinear();
+    renderer.setClearColor(clearColor, isTransparent ? 0 : 1);
     for (const [o, m] of swap) { if (m) o.material = m; else o.visible = true; }
     composer.render();
     if (fullSig) frameDiff.markDrawn(fullSig);
@@ -768,6 +778,7 @@ export function createEngine(canvas, { fov = 18, near = 0.1, far = 400, bg = '#f
   const PAD = 24, corner = new THREE.Vector3(), bb = new THREE.Box3();
   const shown = o => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
   function pick(x, y, w, h, exclude = []) {
+    if (!w || !h || w <= 0 || h <= 0) return null;
     ndc.set((x / w) * 2 - 1, -(y / h) * 2 + 1);
     ray.setFromCamera(ndc, camera);
     const groups = Object.entries(ASM).filter(([k, g]) => !exclude.includes(k) && shown(g) && !g.userData.noPick);
@@ -824,14 +835,23 @@ export function createEngine(canvas, { fov = 18, near = 0.1, far = 400, bg = '#f
   function dispose() {
     canvas?.removeEventListener?.('webglcontextlost', handleContextLost, false);
     canvas?.removeEventListener?.('webglcontextrestored', handleContextRestored, false);
+    const disposedMats = new Set();
     scene.traverse(o => {
       if (o.isInstancedMesh) o.dispose();
       if (o.geometry) o.geometry.dispose();
       if (o.userData?.normalMat) o.userData.normalMat.dispose();
+      if (o.userData?._canvasTex) o.userData._canvasTex.dispose?.();
       const m = o.material;
-      if (m) (Array.isArray(m) ? m : [m]).forEach(x => x.dispose());
+      if (m) (Array.isArray(m) ? m : [m]).forEach(x => {
+        if (!x || disposedMats.has(x) || isSharedMaterial(x)) return;
+        disposedMats.add(x);
+        x.map?.dispose?.();
+        x.dispose?.();
+      });
     });
     for (const m of nmats.values()) m.dispose();
+    nmats.clear();
+    normalRT.depthTexture?.dispose?.();
     normalRT.dispose(); colorRT.dispose(); composer.dispose?.();
     renderer.setRenderTarget(null); renderer.dispose();
     if (!retainContext && !renderer.getContext().isContextLost()) renderer.forceContextLoss();

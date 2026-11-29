@@ -45,12 +45,13 @@ export function wireModeBar(barEl) {
     }
   };
   sync();
-  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(sync).observe(barEl);
+  const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(sync) : null;
+  ro?.observe(barEl);
   const isRender = typeof location !== 'undefined' && /[?&]render\b/.test(location.search);
   if (!isRender && typeof requestAnimationFrame === 'function') {
     requestAnimationFrame(() => requestAnimationFrame(() => { sync(); barEl.setAttribute('data-ready', ''); }));
   }
-  return { el: pill, sync };
+  return { el: pill, sync, destroy() { ro?.disconnect(); } };
 }
 
 export function ensureInkChromeDefs() {
@@ -1672,6 +1673,8 @@ export function refractionFilterSvg({
     `</filter>`;
 }
 
+let loupeSeq = 0;
+
 export function mountOpticalLoupe(hostEl, {
   size = 136,
   zoom = 2,
@@ -1684,7 +1687,7 @@ export function mountOpticalLoupe(hostEl, {
   const sz = clamp(Math.round(Number(size) || 136), 88, 240);
   let curZoom = clamp(Number(zoom) || 2, 1.25, 5);
   const map = createRefractionMap({ shape: 'circle', width: sz, height: sz, strength, power: 4 });
-  const filterId = `atlas-loupe-refract-${Math.random().toString(36).slice(2, 8)}`;
+  const filterId = `atlas-loupe-refract-${++loupeSeq}`;
 
   const defsSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   defsSvg.setAttribute('aria-hidden', 'true');

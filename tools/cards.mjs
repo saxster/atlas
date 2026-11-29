@@ -22,8 +22,10 @@ const jobs = only.length
   : listed.filter(j => j.s.contents !== false || !j.book);
 const { server, base } = serve(), browser = await launch();
 let bad = 0;
+try {
 for (const j of jobs) {
   const R = await open(browser, base, j.key, 1040, 900);   // a figure near the cards' 9:8 at the desktop layout
+  try {
   const t = j.book ? R.mid(Math.min(j.card.page || 0, R.pages - 1)) : (j.card.at ?? R.duration - 0.05);
   await R.seek(t);
   // the figure's canvas, cropped from its centre to the cards' 9:8
@@ -38,7 +40,12 @@ for (const j of jobs) {
   execFileSync('sips', ['-z', '800', '900', '-s', 'formatOptions', '84', out], { stdio: 'ignore' });   // macOS; 900×800
   if (R.errors.length) bad++;
   console.log(j.key.padEnd(24), `t=${t.toFixed(1)}`, R.errors.length ? 'ERRORS ' + R.errors.join(' | ') : 'ok', path.relative(ROOT, out));
-  await R.page.close();
+  } finally {
+    await R.page.close().catch(() => {});
+  }
 }
-await browser.close(); server.close();
+} finally {
+  await browser.close().catch(() => {});
+  server.close();
+}
 process.exit(bad ? 1 : 0);

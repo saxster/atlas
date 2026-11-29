@@ -26,7 +26,7 @@ const addFg = (i, l, r = l) => { if (i >= 0 && i < N) { L[i] += l; Rt[i] += r; f
 // ---------- the bed: 72 bpm, a chord every two bars ----------
 const BEAT = 60 / 72, BAR = 4 * BEAT, CHORD = 2 * BAR;
 const CHORDS = [[53, 57, 60, 64, 67], [50, 53, 57, 60, 64], [46, 53, 57, 62, 65], [48, 55, 57, 62, 64]];   // Fmaj9 Dm9 B♭maj9 C6/9
-const chordAt = t => CHORDS[Math.floor(t / CHORD) % CHORDS.length];
+const chordAt = t => CHORDS[Math.max(0, Math.floor(t / CHORD)) % CHORDS.length];
 for (let c = 0; c * CHORD < T.duration; c++) {
   const start = c * CHORD, notes = CHORDS[c % CHORDS.length];
   const a = 1.6, len = CHORD + 1.8;   // slow swell in, ring over the next chord
@@ -170,11 +170,14 @@ const ffSpawn = a => {
   return `${res.stdout || ''}\n${res.stderr || ''}`;
 };
 // pass 1: measure
-const p1 = ffSpawn(['-i', raw, '-af', 'loudnorm=I=-14:TP=-1:LRA=11:print_format=json', '-f', 'null', '-']);
-const m = JSON.parse(p1.slice(p1.lastIndexOf('{'), p1.lastIndexOf('}') + 1));
-// pass 2: correct, linearly where it can
-ff(['-y', '-i', raw, '-af', `loudnorm=I=-14:TP=-1:LRA=11:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}:linear=true,aresample=48000`, '-c:a', 'pcm_s16le', wav]);
-fs.unlinkSync(raw);
+try {
+  const p1 = ffSpawn(['-i', raw, '-af', 'loudnorm=I=-14:TP=-1:LRA=11:print_format=json', '-f', 'null', '-']);
+  const m = JSON.parse(p1.slice(p1.lastIndexOf('{'), p1.lastIndexOf('}') + 1));
+  // pass 2: correct, linearly where it can
+  ff(['-y', '-i', raw, '-af', `loudnorm=I=-14:TP=-1:LRA=11:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}:linear=true,aresample=48000`, '-c:a', 'pcm_s16le', wav]);
+} finally {
+  if (fs.existsSync(raw)) fs.unlinkSync(raw);
+}
 // measure what came out
 const p3 = ffSpawn(['-i', wav, '-af', 'ebur128=peak=true', '-f', 'null', '-']);
 const mI = p3.match(/Integrated loudness:\s+I:\s+(-?[\d.]+)/);

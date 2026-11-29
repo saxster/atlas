@@ -18,13 +18,14 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(p).pipe(res);
 }).listen(0);
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: GL_ARGS });
+try {
 const page = await browser.newPage();
 const errors = [];
 page.on('pageerror', e => errors.push(e.message));
 page.on('console', m => { if ((m.type() === 'error' || m.type() === 'warning') && !m.location().url?.includes('/_vercel/insights/')) errors.push(m.text()); });
 await page.setViewport({ width: W, height: H, deviceScaleFactor: 2 });
 await page.goto(`http://localhost:${server.address().port}/${key(process.env.CHAPTER || "physics/kinematics")}/`, { waitUntil: 'networkidle0' });
-await page.waitForFunction('window.__atlas', { timeout: 30000 }).catch(() => { console.log('page never started:\n' + errors.join('\n')); process.exit(1); });
+await page.waitForFunction('window.__atlas', { timeout: 30000 }).catch(() => { console.log('page never started:\n' + errors.join('\n')); process.exitCode = 1; throw new Error('page never started'); });
 const wait = ms => new Promise(r => setTimeout(r, ms));
 await wait(800);
 if (process.env.DEBUG) await page.evaluate(d => { window.__atlas.S.edges.uniforms.uDebug.value = d; }, +process.env.DEBUG);
@@ -65,4 +66,7 @@ for (const entry of partList.split(',').filter(Boolean)) {
   await page.evaluate(() => window.__atlas.select(null)); await wait(900);
 }
 console.log(errors.length ? 'ERRORS:\n' + [...new Set(errors)].join('\n') : 'no console errors');
-await browser.close(); server.close();
+} finally {
+  await browser.close().catch(() => {});
+  server.close();
+}

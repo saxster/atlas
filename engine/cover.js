@@ -4,7 +4,12 @@
 // is the browser's picture of the card itself; opening, the chapter's live pages are its inside, closing, their pictures.
 // On both pages, a classic script in <head>, so it is listening before the first frame.
 (() => {
+  if (typeof document === 'undefined' || typeof location === 'undefined') return;
   const html = document.documentElement, $ = id => document.getElementById(id);
+  const getStore = k => { try { return sessionStorage.getItem(k); } catch { return null; } };
+  const setStore = (k, v) => { try { sessionStorage.setItem(k, v); } catch {} };
+  const delStore = k => { try { sessionStorage.removeItem(k); } catch {} };
+  const parseJson = raw => { try { return raw ? JSON.parse(raw) : null; } catch { return null; } };
   // a recorded (?render) or embedded (?embed) figure has no book to open: drop any page transition at once
   if (/[?&](render|embed)\b/.test(location.search)) { addEventListener('pagereveal', e => e.viewTransition?.skipTransition()); return; }
   const wide = () => !matchMedia('(max-width: 900px), (max-height: 520px), (prefers-reduced-motion: reduce)').matches;
@@ -22,12 +27,15 @@
       zoomed: `translate(${q[0] - k[0] / s}px, ${q[1] - k[1] / s}px) scale(${1 / s})` };
   }
 
-  if (!document.currentScript.hasAttribute('data-contents')) {   // a chapter
+  if (!document.currentScript?.hasAttribute('data-contents')) {   // a chapter
     addEventListener('pagereveal', e => {
-      const opening = sessionStorage.opening === location.pathname; delete sessionStorage.opening;
+      const opening = getStore('opening') === location.pathname; delStore('opening');
+      const card = parseJson(getStore('card'));
       const t = e.viewTransition;
-      if (!opening || !t || !wide()) return;
-      const book = $('book'), right = $('right'), r = right.getBoundingClientRect(), g = geo(JSON.parse(sessionStorage.card), r);
+      if (!opening || !card || !t || !wide()) return;
+      const book = $('book'), right = $('right');
+      if (!book || !right) return;
+      const r = right.getBoundingClientRect(), g = geo(card, r);
       const b = book.getBoundingClientRect(), bx = b.left + b.width / 2, by = b.top + b.height / 2;
       const dx = g.k[0] - bx - g.s * (g.q[0] - bx), dy = g.k[1] - by - g.s * (g.q[1] - by);
       html.classList.add('book-vt'); book.style.viewTransitionName = 'book';
@@ -54,10 +62,14 @@
     addEventListener('pageswap', e => {
       const to = e.activation?.entry.url;
       if (!e.viewTransition || !to || path(to) !== path('../') || !wide()) return;
-      $('left').style.viewTransitionName = 'left'; $('right').style.viewTransitionName = 'right';
-      sessionStorage.closing = JSON.stringify({ p: location.pathname, r: $('right').getBoundingClientRect() });
+      if ($('left')) $('left').style.viewTransitionName = 'left';
+      if ($('right')) $('right').style.viewTransitionName = 'right';
+      if ($('right')) setStore('closing', JSON.stringify({ p: location.pathname, r: $('right').getBoundingClientRect() }));
     });
-    addEventListener('pageshow', () => $('left').style.viewTransitionName = $('right').style.viewTransitionName = '');
+    addEventListener('pageshow', () => {
+      if ($('left')) $('left').style.viewTransitionName = '';
+      if ($('right')) $('right').style.viewTransitionName = '';
+    });
     // come from the contents page, the brand link goes back to it: where it was scrolled to, and from the cache
     addEventListener('click', e => {
       const a = e.target.closest?.('a.brand');
@@ -73,13 +85,13 @@
     const a = e.target.closest?.('a.card');
     if (!a || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     a.style.transition = a.style.transform = 'none';   // off its hover tilt, so the book sits exactly on it
-    sessionStorage.card = JSON.stringify(a.getBoundingClientRect()); sessionStorage.opening = path(a.href); opened = a;
+    setStore('card', JSON.stringify(a.getBoundingClientRect())); setStore('opening', path(a.href)); opened = a;
   });
   addEventListener('pageswap', e => e.viewTransition && opened && wide() && (opened.style.viewTransitionName = 'cover'));
   addEventListener('pagereveal', e => {
     const cards = [...document.querySelectorAll('a.card')];
     cards.forEach(a => a.style.transition = a.style.transform = a.style.viewTransitionName = ''); opened = null;
-    const shut = sessionStorage.closing && JSON.parse(sessionStorage.closing); delete sessionStorage.closing;
+    const shut = parseJson(getStore('closing')); delStore('closing');
     const a = shut && cards.find(a => path(a.href) === shut.p), t = e.viewTransition;
     if (!a || !t || !wide()) return;
     if (a.getBoundingClientRect().top < 0 || a.getBoundingClientRect().bottom > innerHeight) a.scrollIntoView({ block: 'center' });

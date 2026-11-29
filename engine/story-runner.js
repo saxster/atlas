@@ -28,11 +28,13 @@ export function startStory(figure) {
 
   let S = null, raf = 0, frameReady = false, last = performance.now();
   const life = RENDER ? { reduced: false, hidden: false, visible: true, active: true, destroy() {} } : bindPlaybackLifecycle({
+    targetEl: EMBED ? $('gl') : null,
     onChange(st) {
       S?.setReduced?.(st.reduced);
       if (!frameReady) return;
-      if (st.hidden && raf) { cancelAnimationFrame(raf); raf = 0; }
-      else if (!st.hidden && !raf) { last = performance.now(); raf = requestAnimationFrame(frame); }
+      const shouldDraw = !st.hidden && st.visible;
+      if (!shouldDraw && raf) { cancelAnimationFrame(raf); raf = 0; }
+      else if (shouldDraw && !raf) { last = performance.now(); raf = requestAnimationFrame(frame); }
     },
   });
 
@@ -275,7 +277,8 @@ export function startStory(figure) {
     const dt = Math.min((now - last) / 1000, 0.05);
     last = now;
     draw(dt);
-    raf = requestAnimationFrame(frame);
+    if (!life.hidden && life.visible) raf = requestAnimationFrame(frame);
+    else raf = 0;
   }
 
   restartStory();
@@ -398,7 +401,7 @@ export function startStory(figure) {
   } else {
     frameReady = true;
     S.E.warm?.().finally(() => {
-      if (!life.hidden) raf = requestAnimationFrame(frame);
+      if (!life.hidden && life.visible && !raf) raf = requestAnimationFrame(frame);
     });
   }
 

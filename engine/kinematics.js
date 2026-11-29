@@ -304,15 +304,22 @@ export function twoLinkIK(base, target, L1, L2, elbow = 1) {
 // baseFixed: when true (default), pins joints[0] at its starting position; when false, allows the base to translate freely.
 // Returns { joints, angles, error, iterations } with exact link lengths preserved at every step.
 export function fabrik(joints, lengths, target, { iterations = 15, tol = 1e-6, baseFixed = true } = {}) {
-  const dim = (joints[0]?.length === 3 || target.length === 3) ? 3 : 2;
+  if (!Array.isArray(joints) || joints.length === 0) {
+    return { joints: [], angles: [], error: Infinity, iterations: 0 };
+  }
+  const dim = (joints[0]?.length === 3 || target?.length === 3) ? 3 : 2;
   const toVec = p => dim === 3 ? [p[0], p[1], p[2] ?? 0] : [p[0], p[1]];
   const pts = joints.map(toVec);
-  const tgt = toVec(target);
+  const tgt = toVec(target || [0, 0, 0]);
   const n = pts.length;
+  const dist = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1], dim === 3 ? b[2] - a[2] : 0);
+  if (n === 1) {
+    const out = baseFixed ? [[...pts[0]]] : [[...tgt]];
+    return { joints: out, angles: [], error: dist(out[0], tgt), iterations: 0 };
+  }
   const lens = lengths ? [...lengths] : Array.from({ length: n - 1 }, (_, i) =>
     Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1], dim === 3 ? pts[i + 1][2] - pts[i][2] : 0));
   const base = [...pts[0]];
-  const dist = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1], dim === 3 ? b[2] - a[2] : 0);
   const place = (from, toward, L) => {
     const d = dist(from, toward) || 1e-12, u = L / d;
     return dim === 3

@@ -7,9 +7,10 @@ import { key } from './chapters.mjs';
 
 const fig = key(process.argv[2] || 'statistics/galton');
 const { server, base } = serve(), browser = await launch();
+const rows = [], check = (name, ok, info = '') => rows.push([ok ? 'PASS' : 'FAIL', name, info]);
+try {
 const p = await browser.newPage(); await p.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
 const errors = []; p.on('pageerror', e => errors.push(e.message)); p.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-const rows = [], check = (name, ok, info = '') => rows.push([ok ? 'PASS' : 'FAIL', name, info]);
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const st = () => p.evaluate(() => window.__atlas.state);
 const chips = () => p.$$eval('#chips .v', vs => vs.map(v => v.textContent));
@@ -48,6 +49,9 @@ await p.evaluate(() => document.fonts.ready); await wait(300);
 const a = await at(3), b = await at(7), c = await at(1), d = await at(3);
 check('render: the same t gives the same frame, in any order', a === d && a !== b && b !== c, `3 s again ${a === d ? 'same' : 'DIFFERS'}, 3 vs 7 ${a !== b ? 'differ' : 'SAME'}, 7 vs 1 ${b !== c ? 'differ' : 'SAME'}`);
 check('no page errors', !errors.length, errors.join(' | '));
+} finally {
+  await browser.close().catch(() => {});
+  server.close();
+}
 for (const r of rows) console.log(r.filter(Boolean).join('  '));
-await browser.close(); server.close();
 process.exit(rows.every(r => r[0] === 'PASS') ? 0 : 1);

@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 const FIGURE_MARKERS = new Set(['checks.mjs', 'model.js', 'world.js', 'figure.js', 'chapter.js', 'pages.js']);
 const SKIP_DIRS = new Set(['node_modules', 'engine', 'adapters', 'bin', 'cli', 'tools', 'docs', 'concepts', 'equations', 'evals', 'img', 'videos', 'golden', 'shots']);
 
-const FORBIDDEN_MODEL_IMPORTS = /(?:from|import)\s*\(?['"](?:three(?:\/[^'"]*)?|(?:@saxster\/atlas\/|\.{1,2}\/)(?:prims|parts|stage|render|book|machine|explorer|sandbox|workbench|story-runner|present|review|takes|sound|cad_kit|mount|iso_kit|draft_kit|draft_standard|diegetic|comic|index)\.js)['"]/m;
+const FORBIDDEN_MODEL_IMPORTS = /(?:from|import)\s*\(?['"](?:three(?:\/[^'"]*)?|(?:@saxster\/atlas\/|(?:\.\.\/)+(?:engine\/)?|\.\/)(?:prims|parts|stage|render|book|machine|explorer|sandbox|workbench|story-runner|present|review|takes|sound|cad_kit|mount|iso_kit|draft_kit|draft_standard|diegetic|comic|phys_kit|chem_kit|math_kit|bio_kit|search|cover|gridlines-probe|index)\.js)['"]/m;
 const FORBIDDEN_MODEL_DOM = /\b(?:document|window)\s*\./m;
 
 function stripComments(src) {
@@ -71,7 +71,7 @@ export function auditFigureDir(figDir, { runChecks = true } = {}) {
   };
 }
 
-function findFigureDirs(d) {
+export function findFigureDirs(d) {
   const entries = fs.readdirSync(d, { withFileTypes: true });
   const hasMarker = entries.some(e => e.isFile() && FIGURE_MARKERS.has(e.name));
   const subDirs = entries

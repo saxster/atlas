@@ -4,6 +4,7 @@ import { CHROME, GL_ARGS } from '../cli/chrome.mjs';
 import { key } from './chapters.mjs';
 const [cArg, pg, out, w = 1440, h = 900, touch] = process.argv.slice(2), c = key(cArg);
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: GL_ARGS });
+try {
 const page = await browser.newPage();
 const errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !m.location().url?.includes('/_vercel/insights/')) errors.push(m.text()); });
 await page.setViewport({ width: +w, height: +h, deviceScaleFactor: 2, isMobile: !!touch, hasTouch: !!touch });
@@ -20,4 +21,6 @@ if (info.practice) {
 await new Promise(r => setTimeout(r, 400));
 await page.screenshot({ path: out });
 console.log(errors.length ? errors.join('\n') : 'no console errors');
-await browser.close();
+} finally {
+  await browser.close().catch(() => {});
+}

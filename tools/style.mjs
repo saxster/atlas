@@ -29,6 +29,10 @@ export const DEFAULT_PURE_LEAVES = Object.freeze([
   'engine/graph.js',
   'engine/room.js',
   'engine/guided-controls.js',
+  'engine/figure-task.js',
+  'engine/scroll-story.js',
+  'engine/explorable-map.js',
+  'engine/sprite-strip.js',
   'engine/spine-machine.js',
   'engine/spine-presets.js',
 ]);

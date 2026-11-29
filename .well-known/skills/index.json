@@ -13,22 +13,22 @@
       "name": "llms-full",
       "path": "llms-full.txt",
       "mediaType": "text/plain",
-      "size": 65931,
-      "sha256": "1cd4bc529e10039646273bc81e753400fbbfe8b8a2b5a7758f7e42df0df62bf9"
+      "size": 67584,
+      "sha256": "5e96e8ed6e87e01a55ee4533d014b01ed1f3113052ed9773da104212a5237255"
     },
     {
       "name": "examples-catalog-json",
       "path": "catalog.json",
       "mediaType": "application/json",
-      "size": 25848,
-      "sha256": "6e7266c27936e8baa2ba402784d5ae251d8e29dc4051091060e1ca9429b4ad85"
+      "size": 26264,
+      "sha256": "73aac0e8b6c43fa9153568fcb16f02f0759aeeffecac321ae0b8b7fc52674221"
     },
     {
       "name": "examples-catalog-md",
       "path": "examples/catalog.md",
       "mediaType": "text/markdown",
-      "size": 13377,
-      "sha256": "61b2a6a2bd52a952c82c7bd6ff7e22883e6248c5c8dbb6821009a50d7c38f177"
+      "size": 13793,
+      "sha256": "c5afc5e10b9380f3cd97a1126c278f8622dbb8d0b60a85383b03ad6d9fbd5a03"
     },
     {
       "name": "examples-grammars-md",

@@ -3,6 +3,8 @@
 // Zero static external imports; passes auditImportClosure.
 import { createRoomState, applyRoomPatch } from '../engine/room.js';
 
+let remotePeerSeq = 0;
+
 export async function connectRemoteRoom({
   url,
   roomName = 'atlas',
@@ -14,7 +16,7 @@ export async function connectRemoteRoom({
 } = {}) {
   if (!url) throw new Error('connectRemoteRoom: url required');
   let state = createRoomState({ roomId, role });
-  const peerId = `${role}-${Math.random().toString(36).slice(2, 7)}`;
+  const peerId = `${role}-${++remotePeerSeq}`;
 
   // Optional Colyseus SDK mode if clientImporter provided or colyseus.js URL requested
   if (typeof clientImporter === 'function') {
@@ -90,7 +92,10 @@ export async function connectRemoteRoom({
   const sendJson = obj => {
     const raw = JSON.stringify(obj);
     if (ws.readyState === 1) ws.send(raw);
-    else if (ws.readyState === 0) outQueue.push(raw);
+    else if (ws.readyState === 0) {
+      if (outQueue.length >= 256) outQueue.shift();
+      outQueue.push(raw);
+    }
   };
 
   return {
@@ -112,6 +117,7 @@ export async function connectRemoteRoom({
       return state;
     },
     close() {
+      outQueue.length = 0;
       ws.removeEventListener('message', onWsMsg);
       ws.removeEventListener('open', onWsOpen);
       ws.close();

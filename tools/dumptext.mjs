@@ -6,6 +6,7 @@ import { CHROME, GL_ARGS } from '../cli/chrome.mjs';
 import { key } from './chapters.mjs';
 const [cArg, out] = process.argv.slice(2), c = key(cArg);
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new' });
+try {
 const page = await browser.newPage(); await page.setViewport({ width: 1440, height: 900 });
 await page.goto(`http://127.0.0.1:8137/${c}/`, { waitUntil: 'networkidle0' }); await page.waitForFunction('window.__atlas');
 const n = await page.evaluate(() => document.querySelectorAll('#dots button').length);
@@ -18,4 +19,6 @@ for (let i = 0; i < n; i++) {
   txt += `\n===== ${c} #${i} =====\n` + await page.evaluate(() => document.getElementById('sheet').innerText) + '\n';
 }
 out ? fs.writeFileSync(out, txt) : console.log(txt);
-await browser.close();
+} finally {
+  await browser.close().catch(() => {});
+}

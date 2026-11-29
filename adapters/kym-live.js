@@ -43,6 +43,7 @@ const CSS = `
 `;
 let styled = false;
 let activeAtlasStage = null;
+let sliderUidSeq = 0;
 // Reuse one canvas/context: WebKit can retain explicitly lost contexts until GC.
 let idleCanvas = null;
 const style = () => {
@@ -150,6 +151,12 @@ export function mountAtlas(stage, params, api, rawChapter, defaults = {}) {
   let lastSonifyAt = 0;
   let sensorCleanup = null;
   let destroyed = false;
+  function updateCanvasTouchAction() {
+    if (!S || fallback2D) return;
+    let hasDraggable = false;
+    S.E?.scene?.traverseVisible?.(o => { if (o.userData?.draggable) hasDraggable = true; });
+    canvas.style.touchAction = hasDraggable ? 'none' : 'pan-y';
+  }
   const canvasWakes = [];
   let sliderInputs = new Map();
 
@@ -332,6 +339,7 @@ export function mountAtlas(stage, params, api, rawChapter, defaults = {}) {
       if (cutMode !== 'solid') applyCutMode(cutMode);
       if (preset?.lit && S.E?.ASM?.[preset.lit]) S.litOverride = preset.lit;
       fallback2D = false;
+      updateCanvasTouchAction();
     } catch (e) {
       fallback2D = true;
       S = { selected: null, dragging: false, select(k) { this.selected = k; syncPartButtons(); }, destroy() {} };
@@ -475,6 +483,7 @@ export function mountAtlas(stage, params, api, rawChapter, defaults = {}) {
     if (S && S.selected) S.select(null);
     rebuildPartButtons();
     syncFoilStrip();
+    updateCanvasTouchAction();
     kick();
     api._refresh?.();
   }
@@ -532,7 +541,7 @@ export function mountAtlas(stage, params, api, rawChapter, defaults = {}) {
       const lab = document.createElement('label');
       const inp = document.createElement('input');
       const out = document.createElement('output');
-      const uid = `atlas-sl-${cid}-${Math.random().toString(36).slice(2, 7)}`;
+      const uid = `atlas-sl-${cid}-${++sliderUidSeq}`;
       lab.htmlFor = uid;
       lab.textContent = c.label;
       inp.id = uid;
@@ -1012,10 +1021,19 @@ export function mountAtlas(stage, params, api, rawChapter, defaults = {}) {
   if (typeof window !== 'undefined') window.__lesson = lessonHandle;
 
   draw(0, false);
+  updateCanvasTouchAction();
   return {
     setPage,
     getPage: () => page,
     getParams: () => ({ ...(chapter.params || {}) }),
+    getStateSnapshot: () => ({
+      page,
+      params: { ...(chapter.params || {}) },
+      derived: chapter.state ? chapter.state(clock, reducedMotion()) : {},
+    }),
+    easeOrbitHome(opts) {
+      if (S?.easeOrbitHome) { S.easeOrbitHome(opts); kick(); }
+    },
     setParams(overrides) {
       if (!overrides || typeof overrides !== 'object') return;
       for (const [k, v] of Object.entries(overrides)) {

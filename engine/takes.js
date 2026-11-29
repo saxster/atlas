@@ -206,13 +206,15 @@ export function mountTakesBoard(containerEl, {
   root.addEventListener('input', onInput);
 
   // Run initial telemetry audit once iframes finish loading
+  const auditTimers = [];
   iframes.forEach((f, idx) => {
     f.addEventListener('load', () => {
       const take = takes[idx];
       if (take) {
-        setTimeout(() => {
+        const tid = setTimeout(() => {
           try { f.contentWindow?.postMessage({ type: 'atlas:audit', id: take.id }, '*'); } catch {}
         }, 450);
+        auditTimers.push(tid);
       }
     });
   });
@@ -222,6 +224,8 @@ export function mountTakesBoard(containerEl, {
     runAudit,
     getPicked: () => takes.find(t => t.id === pickedId) || null,
     destroy() {
+      for (const tid of auditTimers) clearTimeout(tid);
+      auditTimers.length = 0;
       window.removeEventListener('message', onMessage);
       root.removeEventListener('click', onClick);
       root.removeEventListener('input', onInput);

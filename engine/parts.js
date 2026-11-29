@@ -138,6 +138,8 @@ export function themeScene(scene, th) {
   });
 }
 const cache = new Map();
+const SHARED_MATS = new WeakSet();
+export function isSharedMaterial(m) { return Boolean(m && SHARED_MATS.has(m)); }
 let partSeq = 0;
 export function shadeMat(pal = 'paper', { opacity = 1, poche = false, headlight = 0, pocheMode = 0, hatchSign = 1 } = {}) {
   const key = `${pal}:${opacity}:${poche ? 1 : 0}:${headlight}:${pocheMode}:${hatchSign}`;
@@ -160,7 +162,10 @@ export function shadeMat(pal = 'paper', { opacity = 1, poche = false, headlight 
     },
   });
   m.userData = { palKey: pal };
-  if (opacity === 1 && !poche && !headlight && !pocheMode) cache.set(key, m);
+  if (opacity === 1 && !poche && !headlight && !pocheMode) {
+    SHARED_MATS.add(m);
+    cache.set(key, m);
+  }
   return m;
 }
 
@@ -214,6 +219,14 @@ export function lines(parent, coords, color = '#8a8a8f', opacity = 1) {
   return l;
 }
 
+// Faint studio ground grid across stations (shared by domain kits)
+export function studioGrid(root, { x0 = -5, x1 = 48, z0 = -4, z1 = 4, y = 0.001, color = '#e6e6e2' } = {}) {
+  const g = [];
+  for (let x = x0; x <= x1; x += 2) g.push(x, y, z0, x, y, z1);
+  for (let z = z0; z <= z1; z += 1) g.push(x0, y, z, x1, y, z);
+  return lines(root, g, color);
+}
+
 // a solid arrow along +y, resized each frame with setArrow
 export function arrow(parent, pal, { r = 0.035, head = 0.16, headR = 0.09, name, tone = 'hi' } = {}) {
   const g = new THREE.Group();
@@ -227,16 +240,29 @@ export function arrow(parent, pal, { r = 0.035, head = 0.16, headR = 0.09, name,
   return g;
 }
 const UP = V(0, 1, 0);
+const _arrowFrom = V(), _arrowVec = V(), _arrowDir = V();
+function readVec3(src, out) {
+  if (src?.isVector3) return out.copy(src);
+  if (Array.isArray(src)) return out.set(src[0] ?? 0, src[1] ?? 0, src[2] ?? 0);
+  if (src && typeof src === 'object') return out.set(src.x ?? 0, src.y ?? 0, src.z ?? 0);
+  return out.set(0, 0, 0);
+}
 export function setArrow(a, from, vec, opacity = 1) {
-  const len = vec.length(), { shaft, tip, head } = a.userData.arrow;
-  a.visible = opacity > 0.01 && len > 0.012;
+  readVec3(from, _arrowFrom);
+  readVec3(vec, _arrowVec);
+  const op = Math.max(0, Math.min(1, Number.isFinite(Number(opacity)) ? Number(opacity) : 1));
+  const len = _arrowVec.length(), { shaft, tip, head } = a.userData.arrow;
+  a.visible = op > 0.01 && len > 0.012;
   if (!a.visible) return;
+  if (shaft?.material?.uniforms?.uOpacity) shaft.material.uniforms.uOpacity.value = op;
+  if (tip?.material?.uniforms?.uOpacity && tip.material !== shaft.material) tip.material.uniforms.uOpacity.value = op;
   // Steven Wittens (MathBox) cubic micro-vector ease: smoothly shrinks arrowhead below 3x head length without snapping
   const mini = Math.max(0, Math.min(1, 1 - len / (head * 3)));
   const headScale = 1 - mini * mini * mini;
   const hl = Math.min(head * headScale, len * 0.6), sl = Math.max(len - hl, 0.0005);
-  a.position.copy(from);
-  a.quaternion.setFromUnitVectors(UP, vec.clone().normalize());
+  a.position.copy(_arrowFrom);
+  _arrowDir.copy(_arrowVec).divideScalar(len);
+  a.quaternion.setFromUnitVectors(UP, _arrowDir);
   shaft.scale.set(headScale, sl, headScale); shaft.position.y = sl / 2;
   tip.scale.set(headScale, Math.max(hl / head, 0.01), headScale); tip.position.y = sl + hl / 2;
 }
@@ -263,12 +289,18 @@ export function liveTube(n, radius, radial = 6) {
   const cs = Array.from({ length: radial + 1 }, (_, j) => -Math.cos(j / radial * Math.PI * 2)), sn = cs.map((_, j) => Math.sin(j / radial * Math.PI * 2));
   const bb = geo.boundingBox = new THREE.Box3(), bs = geo.boundingSphere = new THREE.Sphere();
   geo.update = pts => {
+    if (!Array.isArray(pts) || pts.length < 2) return;
     bb.makeEmpty();
+    const last = pts.length - 1;
     for (let i = 0; i <= n; i++) {
-      const p = pts[i];
-      T.subVectors(pts[Math.min(i + 1, n)], pts[Math.max(i - 1, 0)]).normalize();
+      const p = pts[Math.min(i, last)];
+      T.subVectors(pts[Math.min(i + 1, last)], pts[Math.max(0, Math.min(i - 1, last))]);
+      if (T.lengthSq() > 1e-12) T.normalize();
+      else T.set(0, 1, 0);
       if (i === 0) N.set(Math.abs(T.y) < 0.9 ? 0 : 1, Math.abs(T.y) < 0.9 ? 1 : 0, 0);
-      N.addScaledVector(T, -N.dot(T)).normalize();
+      N.addScaledVector(T, -N.dot(T));
+      if (N.lengthSq() > 1e-12) N.normalize();
+      else N.set(1, 0, 0);
       B.crossVectors(T, N);
       bb.expandByPoint(p);
       for (let j = 0, k = i * (radial + 1) * 3; j <= radial; j++, k += 3) {

@@ -1,4 +1,4 @@
-import { checks } from '../../../engine/checks.js';
+import { checks } from '@saxster/atlas/checks.js';
 import { KEYS_COUNT, evaluateRing, atStep } from './model.js';
 
 const C = checks();

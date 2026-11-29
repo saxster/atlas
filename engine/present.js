@@ -2,7 +2,12 @@
 // Zero Three.js imports; buildSlideMeta() is pure and Node-testable.
 import { createLocalRoom, diffRoomPatch } from './room.js';
 
-const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+const esc = s => String(s ?? '')
+  .replace(/&/g, '&amp;')
+  .replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;')
+  .replace(/'/g, '&#39;');
 const stripTags = s => String(s ?? '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 
 export function buildSlideMeta({
@@ -59,6 +64,7 @@ export function mountPresentMode({
   let lastSent = { slide: clampIdx(getIndex?.()), notes: false, focus: false };
   let pendingRemoteSlide = null;
   let pendingTimer = 0;
+  let fitRaf = 0;
   let room = null;
   const ensureRoom = () => {
     if (room || !roomId || !active) return;
@@ -142,6 +148,10 @@ export function mountPresentMode({
       notesHtml: raw.notesHtml || '',
     });
 
+    const focusedPrs = document.activeElement && bar.contains(document.activeElement)
+      ? document.activeElement.getAttribute?.('data-prs')
+      : null;
+
     bar.innerHTML = [
       `<div class="prs-meta">`,
       `  <span class="prs-count">${esc(meta.counter)}</span>`,
@@ -160,6 +170,11 @@ export function mountPresentMode({
         `</div>`,
       ].join(''),
     ].join('');
+
+    if (focusedPrs) {
+      const targetBtn = bar.querySelector(`[data-prs="${focusedPrs}"]:not(:disabled)`);
+      if (targetBtn) targetBtn.focus();
+    }
 
     notes.innerHTML = `<div class="prs-notes-head"><span>Speaker Notes · ${esc(meta.counter)}</span><button type="button" data-prs="notes">Close</button></div><div class="prs-notes-body">${meta.notesHtml || '<p>No notes on this slide.</p>'}</div>`;
     notes.hidden = !(active && notesOpen && !renderOnly);
@@ -191,7 +206,8 @@ export function mountPresentMode({
     }
     syncDomClasses();
     sync();
-    requestAnimationFrame(() => getStage?.()?.fit?.());
+    if (fitRaf) cancelAnimationFrame(fitRaf);
+    fitRaf = requestAnimationFrame(() => { fitRaf = 0; getStage?.()?.fit?.(); });
     return active;
   }
 
@@ -261,7 +277,7 @@ export function mountPresentMode({
 
   syncDomClasses();
   sync();
-  if (active) requestAnimationFrame(() => getStage?.()?.fit?.());
+  if (active) fitRaf = requestAnimationFrame(() => { fitRaf = 0; getStage?.()?.fit?.(); });
 
   return {
     root,
@@ -272,11 +288,13 @@ export function mountPresentMode({
     isActive: () => active,
     destroy() {
       if (pendingTimer) clearTimeout(pendingTimer);
+      if (fitRaf) { cancelAnimationFrame(fitRaf); fitRaf = 0; }
       room?.close();
       root.removeEventListener('click', onBarClick);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('keydown', onKeyDown, { capture: true });
       document.documentElement.classList.remove('present', 'present-blank');
+      delete document.documentElement.dataset.presentKind;
       root.remove();
     },
   };

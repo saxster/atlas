@@ -1,6 +1,6 @@
 // Ch 9 · Compass Loci, 3-Figure Bearings & 3D Polyhedra — 3D Interactive Mathematics Atlas chapter.
 import { SUBJECT } from '../subject.js';
-import * as EKit from '../../../engine/math_kit.js';
+import * as EKit from '@saxster/atlas/math_kit.js';
 import * as M from './model.js';
 
 export const PAGES = [

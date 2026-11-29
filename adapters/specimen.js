@@ -103,6 +103,7 @@ export async function showSpecimen(el, spec, { background = '#fbfbfa' } = {}) {
   const lift = radius * 0.08;
   const plinthH = radius * 0.14;
   const plinthR = Math.max(radius * 0.68, Math.hypot(boxSize.x, boxSize.z) * 0.36);
+  let shadowMat = null;
   if (cfg.plinth !== false) {
     const plinth = new THREE.Mesh(
       new THREE.CylinderGeometry(plinthR, plinthR * 1.06, plinthH, 48),
@@ -110,7 +111,7 @@ export async function showSpecimen(el, spec, { background = '#fbfbfa' } = {}) {
     );
     plinth.position.y = minRelY - lift - plinthH * 0.5;
     scene.add(plinth);
-    const shadowMat = new THREE.ShaderMaterial({
+    shadowMat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
       polygonOffset: true,
@@ -194,7 +195,9 @@ export async function showSpecimen(el, spec, { background = '#fbfbfa' } = {}) {
   let scaleLine = null, scaleTxt = null;
   if (cfg.lengthMm > 0) {
     const sb = document.createElement('div');
-    sb.style.cssText = 'align-self:flex-start;display:flex;flex-direction:column;gap:3px;background:rgba(251,251,250,0.82);padding:4px 7px;border-radius:5px';
+    const sbBg = isDark ? 'rgba(24,24,28,0.84)' : 'rgba(251,251,250,0.82)';
+    const sbFg = isDark ? '#e6e2d8' : 'inherit';
+    sb.style.cssText = `align-self:flex-start;display:flex;flex-direction:column;gap:3px;background:${sbBg};color:${sbFg};padding:4px 7px;border-radius:5px`;
     scaleTxt = document.createElement('span');
     scaleLine = document.createElement('div');
     scaleLine.style.cssText = 'height:2px;background:currentColor;border-left:1.5px solid currentColor;border-right:1.5px solid currentColor;width:64px';
@@ -345,6 +348,7 @@ export async function showSpecimen(el, spec, { background = '#fbfbfa' } = {}) {
       setInkMode(false);
       plasterMat.dispose();
       wireMat.dispose();
+      shadowMat?.dispose();
       const disposedMats = new Set();
       scene.traverse(o => {
         if (o.geometry) o.geometry.dispose();

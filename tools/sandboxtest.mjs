@@ -6,9 +6,10 @@ import { key } from './chapters.mjs';
 
 const fig = key(process.argv[2] || 'minimal/sandbox');
 const { server, base } = serve(), browser = await launch();
+const rows = [], check = (name, ok, info = '') => rows.push([ok ? 'PASS' : 'FAIL', name, info]);
+try {
 const p = await browser.newPage(); await p.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
 const errors = []; p.on('pageerror', e => errors.push(e.message)); p.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-const rows = [], check = (name, ok, info = '') => rows.push([ok ? 'PASS' : 'FAIL', name, info]);
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const chips = () => p.$$eval('#chips .v', vs => vs.map(v => v.textContent));
 
@@ -49,6 +50,9 @@ await p.evaluate(() => document.fonts.ready); await wait(200);
 const a = await at(2), b = await at(6), d = await at(2);
 check('render: the same t gives the same frame, in any order', a === d, `2 s again ${a === d ? 'same' : 'DIFFERS'}`);
 check('no page errors', !errors.length, errors.join(' | '));
+} finally {
+  await browser.close().catch(() => {});
+  server.close();
+}
 for (const r of rows) console.log(r.filter(Boolean).join('  '));
-await browser.close(); server.close();
 process.exit(rows.every(r => r[0] === 'PASS') ? 0 : 1);

@@ -1,4 +1,4 @@
-import { checks, near, bisect } from '../../../engine/checks.js';
+import { checks, near, bisect } from '@saxster/atlas/checks.js';
 import { evaluateCluster, atStep, BASE_MS, CAP_PER_SERVER } from './model.js';
 
 const C = checks();

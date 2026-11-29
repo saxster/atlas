@@ -30,6 +30,7 @@ import {
   procTex, tweakMat, createRevealController, inkAware, contactShadow,
 } from './cad_kit.js';
 import { resolveControlLockMap } from './guided-controls.js';
+import { createFigureTaskController, evaluateFigureGoal, parseExactRational, rationalsEqual, isLowestTerms } from './figure-task.js';
 import { stepSpineModel } from './spine-machine.js';
 import { SPINE_PRESETS, verifySpinePresets } from './spine-presets.js';
 
@@ -2914,5 +2915,177 @@ C.check('samples: n + 1 points, both ends', samples(0, 1, 4, x => x * x).length 
     && msaglRes.engine === 'msagl' && msaglRes.nodes.length === 2 && msaglRes.nodes[1].x > msaglRes.nodes[0].x
     && fallbackRes.engine === 'builtin-fallback' && fallbackRes.fallbackReason.includes('offline') && fallbackRes.nodes.length === 5,
     `elkGroups=${elkRes.groups.length} fallback=${fallbackRes.engine}`);
+}
+{ // ---------- figure-task.js: BigInt exact rationals & live(on, { only }) ----------
+  C.check('figure-task: exact BigInt rational parsing & equivalence',
+    rationalsEqual('6/8', '3/4') && !isLowestTerms('6/8') && isLowestTerms('3/4')
+    && rationalsEqual('2 1/4', '9/4') && rationalsEqual('−2 1/4', '-2.25')
+    && rationalsEqual('$60', '60') && rationalsEqual('1 250', '1,250')
+    && parseExactRational('3/0') === null && parseExactRational('2 1/0') === null);
+  let p = { b0: 0, b1: 3, a00: 2 };
+  const dragEl = { style: {}, dataset: { ctl: 'b0' } };
+  const ctrl = createFigureTaskController({
+    getParams: () => p,
+    setParams: o => { p = { ...p, ...o }; },
+    getState: () => ({ sum: p.b0 + p.b1 }),
+    sliderRegistry: [{ id: 'b0' }, { id: 'b1' }, { id: 'a00' }],
+    draggables: [{ key: 'b0', el: dragEl }],
+  });
+  const liveRes = ctrl.live(true, { only: ['b0', 'b1'] });
+  const goal = { constraints: [{ key: 'b0', targetValue: 5, tolerance: 0.01 }, { key: 'sum', targetValue: 1, tolerance: 0.01 }] };
+  const miss = ctrl.check(goal);
+  p.b0 = 5; p.b1 = -4;
+  const hit = ctrl.check(goal);
+  ctrl.reveal({ b0: 5, b1: -4 });
+  C.check('figure-task: live(on,{only}) locks non-only keys, toggles touchAction, grades state, and locks on reveal',
+    liveRes.lockMap.get('a00').locked === true && liveRes.lockMap.get('b0').locked === false
+    && !miss.ok && hit.ok && !ctrl.isLive && dragEl.style.touchAction === '');
+}
+{
+  const { scrollProgress, at, ramp, win, cam, snapReducedMotion } = await import('./scroll-story.js');
+  const P = scrollProgress([0, 400, 800], 800, 0.5);
+  const pose = cam(0.5, [{ p: 0, az: 0, dist: 10 }, { p: 1, az: 40, dist: 6 }]);
+  C.check('scroll-story: P=k+f, at/ramp/win/cam, and prefers-reduced-motion integer snap',
+    Math.abs(P - 1.0) < 1e-6 && ramp(0.5, 0, 1) === 0.5 && at(1.2, 1) > 0.5
+    && win(0.5, 0, 1) > 0.9 && Math.abs(pose.az - 20) < 1e-6
+    && snapReducedMotion(1.4, true) === 1 && snapReducedMotion(1.4, false) === 1.4);
+
+  const { decodeTopoJSONArcs, stitchRingFromArcs, interpolateMapStops, validateExplorableMapData, createExplorableMapController } = await import('./explorable-map.js');
+  const topo = { transform: { scale: [0.1, 0.1], translate: [10, 20] }, arcs: [[[0, 0], [10, 0]], [[10, 0], [0, 10]], [[10, 10], [-10, -10]]] };
+  const arcs = decodeTopoJSONArcs(topo);
+  const ring = stitchRingFromArcs(arcs, [0, 1, 2]);
+  const mapSpec = {
+    topology: topo,
+    stops: [{ id: 's1', year: 1854 }, { id: 's2', year: 1856 }],
+  };
+  const interp = interpolateMapStops(mapSpec, 1855);
+  let threwOnUnsorted = false;
+  try { validateExplorableMapData({ stops: [{ id: 'b', year: 1860 }, { id: 'a', year: 1850 }] }); } catch { threwOnUnsorted = true; }
+  let lastStopId = '';
+  const mCtrl = createExplorableMapController(mapSpec, { onChange: s => { lastStopId = s.activeStop.id; } });
+  mCtrl.next();
+  C.check('explorable-map: TopoJSON shared-arc decode, stop interpolation, loud validation & timeline controller',
+    arcs.length === 3 && ring.length === 4 && Math.abs(interp.fraction - 0.5) < 1e-6
+    && threwOnUnsorted && lastStopId === 's2');
+
+  const { strideFrameIndex, wheelFrameIndex, poseSwapFrameIndex, spriteSourceRect } = await import('./sprite-strip.js');
+  const circ = 2 * Math.PI * 20;
+  C.check('sprite-strip: distance-calibrated stride, wheel (zero-slip), poseSwap & source rects',
+    strideFrameIndex(0, 100, 8) === 0 && strideFrameIndex(50, 100, 8) === 4
+    && strideFrameIndex(100, 100, 8) === 0 && strideFrameIndex(-25, 100, 8) === 6
+    && wheelFrameIndex(circ * 0.25, 20, 12) === 3 && wheelFrameIndex(circ, 20, 12) === 0
+    && poseSwapFrameIndex(99, 4) === 3 && spriteSourceRect(3, 64, 64, 8).sx === 192);
+}
+{ // ---------- Clusters 1-5 regression seams ----------
+  const half = parseExactRational('.5');
+  const negQuarter = parseExactRational('-.25');
+  const zeroEmpty = evaluateFigureGoal({ constraints: [{ key: 'x', targetValue: 0, tolerance: 0.01 }] }, { params: { x: '' } });
+  const zeroNull = evaluateFigureGoal({ constraints: [{ key: 'x', targetValue: 0, tolerance: 0.01 }] }, { params: { x: null } });
+  const zeroFalse = evaluateFigureGoal({ constraints: [{ key: 'x', targetValue: 0, tolerance: 0.01 }] }, { params: { x: false } });
+  const noGoal = evaluateFigureGoal({ constraints: [] }, { params: { x: 0 } });
+  const tupleMiss = evaluateFigureGoal(
+    {
+      unorderedTupleKeys: ['r0', 'r1'],
+      constraints: [
+        { key: 'r0', targetValue: 2, tolerance: 0.01 },
+        { key: 'r1', targetValue: 5, tolerance: 0.01 },
+        { key: 'c', targetValue: 9, tolerance: 0.01 },
+      ],
+    },
+    { params: { r0: 5, r1: 2, c: 1 } },
+  );
+  const tupleHit = evaluateFigureGoal(
+    {
+      unorderedTupleKeys: ['r0', 'r1'],
+      constraints: [
+        { key: 'r0', targetValue: 2, tolerance: 0.01 },
+        { key: 'r1', targetValue: 5, tolerance: 0.01 },
+        { key: 'c', targetValue: 9, tolerance: 0.01 },
+      ],
+    },
+    { params: { r0: 5, r1: 2, c: 9 } },
+  );
+  let snapState = { a: 1, nested: { v: 2 } };
+  const ctrlDrag = createFigureTaskController({
+    getParams: () => snapState,
+    setParams: next => { snapState = next; },
+    sliderRegistry: [{ id: 'keepOpen' }],
+    draggables: [{ key: 'dragOnly', el: { style: {} } }],
+  });
+  const dragLockRes = ctrlDrag.live(true, { only: ['keepOpen'] });
+  snapState.nested.v = 99;
+  const resetSnap = ctrlDrag.reset();
+  C.check('figure-task regressions: leading-dot rationals, zero-guard, empty constraints, unordered tuple+extra, draggables/clone',
+    half?.num === 1n && half?.den === 2n && negQuarter?.num === -1n && negQuarter?.den === 4n
+    && !zeroEmpty.ok && !zeroNull.ok && !zeroFalse.ok
+    && !noGoal.ok && noGoal.message === 'No constraints configured.'
+    && !tupleMiss.ok && tupleHit.ok
+    && resetSnap.params.nested.v === 2 && dragLockRes.lockMap.get('dragOnly')?.locked === true);
+
+  const f0 = fabrik([], [], [1, 0, 0]);
+  const f1 = fabrik([[2, 3, 0]], [], [5, 7, 0]);
+  C.check('kinematics.fabrik: 0-joint and 1-joint guards do not throw',
+    Array.isArray(f0.joints) && f0.joints.length === 0 && Array.isArray(f1.joints) && f1.joints.length === 1 && f1.joints[0][0] === 2 && f1.joints[0][1] === 3);
+
+  const { arrow, setArrow, liveTube, studioGrid, V } = await import('./parts.js');
+  const pRoot = new THREE.Group();
+  const arr = arrow(pRoot, 'ink');
+  setArrow(arr, [1, 0, 0], { x: 0, y: 2, z: 0 }, 0.45);
+  const arrPosOk = arr.visible && Math.abs(arr.position.x - 1) < 1e-6 && Math.abs(arr.userData.arrow.shaft.material.uniforms.uOpacity.value - 0.45) < 1e-6;
+  setArrow(arr, V(0, 0, 0), V(0, 1, 0), 0);
+  const arrHideOk = !arr.visible;
+  const lt = liveTube(4, 0.05);
+  lt.update([]);
+  lt.update([V(0, 0, 0)]);
+  const gridObj = studioGrid(pRoot);
+  C.check('parts.js regressions: setArrow tuple/opacity/hide, liveTube <2 guard, studioGrid export',
+    arrPosOk && arrHideOk && lt.attributes.position.count > 0 && !!gridObj);
+
+  await import('./cover.js');
+  const { rankSearch } = await import('./search.js');
+  const searchHits = rankSearch(
+    [
+      { kind: 'page', title: 'Kepler Storyline', url: '#p', subject: 'physics' },
+      { kind: 'story', title: 'Kepler Storyline', url: '#s', subject: 'physics' },
+    ],
+    'kepler',
+  );
+  C.check('cover.js & search.js regressions: Node cover import safe and story rank weighting applied',
+    searchHits.length === 2 && searchHits[0].kind === 'story');
+
+  const { layoutAuto } = await import('../adapters/graph-layout.js');
+  const gAuto = await layoutAuto(
+    { nodes: [{ id: 'a', label: 'Very Long Label Alpha', w: 120, h: 40 }, { id: 'b', label: 'Beta', w: 80, h: 40 }], edges: [['a', 'b']] },
+    { engine: 'builtin', preventOverlap: true, nodeSep: 4 },
+  );
+  const aNode = gAuto.nodes.find(n => n.id === 'a');
+  const bNode = gAuto.nodes.find(n => n.id === 'b');
+  const ep = gAuto.edges[0].points;
+  const onBox = (pt, nd) => Math.abs(pt[0] - nd.x) <= nd.w / 2 + 1e-4 && Math.abs(pt[1] - nd.y) <= nd.h / 2 + 1e-4;
+  C.check('adapters/graph-layout.js: layoutAuto preventOverlap re-clips edges to resolved node boxes',
+    ep.length >= 2 && onBox(ep[0], aNode) && onBox(ep.at(-1), bNode));
+
+  const os = await import('node:os');
+  const { auditFigureDir } = await import('../cli/check.mjs');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-check-audit-'));
+  try {
+    fs.writeFileSync(path.join(tmpDir, 'model.js'), "import { studioGrid } from '@saxster/atlas/math_kit.js';\nexport const state = () => ({ studioGrid });\n");
+    fs.writeFileSync(path.join(tmpDir, 'checks.mjs'), "import { state } from './model.js';\n");
+    const res = auditFigureDir(tmpDir, { runChecks: false });
+    C.check('cli/check.mjs: auditFigureDir rejects math_kit.js import inside model.js',
+      res.errors.some(e => e.includes('math_kit.js')));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+
+  const barrel = await import('./index.js');
+  const expectedExports = [
+    'createFigureTaskController', 'resolveControlLockMap', 'createSpineMachine', 'SPINE_PRESETS',
+    'rankSearch', 'frameAssemblies', 'separateLabels', 'checkTrajectory', 'clampSpaceDeckZoom',
+    'ATLAS_INKS', 'applyClipPlanes', 'themeGrey', 'themeScene', 'studioGrid',
+    'createEngine', 'mountCutBar', 'mountShareButton', 'stepDraggableLoad', 'parseTag', 'collectStageOp',
+  ];
+  C.check('engine/index.js: all added Cluster 1 re-exports are defined',
+    expectedExports.every(k => barrel[k] !== undefined));
 }
 C.report();

@@ -1,6 +1,6 @@
 // Ch 11 · Frequency Density Histograms, Boxplots & Simpson's Paradox — 3D Interactive Mathematics Atlas chapter.
 import { SUBJECT } from '../subject.js';
-import * as EKit from '../../../engine/math_kit.js';
+import * as EKit from '@saxster/atlas/math_kit.js';
 import * as M from './model.js';
 
 export const PAGES = [

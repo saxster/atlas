@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atlas Scroll-Story Showcase</title>
+<link rel="icon" href="data:,">
+<style>
+  body { margin: 0; font-family: Georgia, serif; background: #F7F4EC; color: #1F1B16; }
+  .layout { display: grid; grid-template-columns: 1fr 1fr; min-height: 300vh; }
+  .prose { padding: 48px 36px; }
+  .beat { min-height: 90vh; display: flex; flex-direction: column; justify-content: center; }
+  .stage { position: sticky; top: 0; height: 100vh; display: flex; align-items: center; justify-content: center; background: #EFE8D8; }
+  canvas { width: 420px; height: 320px; border: 1px solid #C8BFA8; border-radius: 8px; background: #FFFDF7; }
+</style>
+</head>
+<body>
+<main class="layout">
+  <div class="prose">
+    <section class="beat" data-beat="0"><h1>1. Baseline State</h1><p>Before force acts, the cart sits in rest equilibrium.</p></section>
+    <section class="beat" data-beat="1"><h1>2. Constant Push</h1><p>A steady 6 N push accelerates the 2 kg cart smoothly.</p></section>
+    <section class="beat" data-beat="2"><h1>3. Steady Coast</h1><p>Remove the push and velocity stays fixed.</p></section>
+  </div>
+  <div class="stage"><canvas id="c" width="420" height="320"></canvas></div>
+</main>
+<script type="module">
+  import { createScrollStory, ramp } from '/engine/scroll-story.js';
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const sections = [...document.querySelectorAll('.beat')];
+  createScrollStory({
+    sections,
+    render(P) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const x = 40 + 300 * ramp(P, 0, 2);
+      ctx.fillStyle = '#23519C';
+      ctx.fillRect(x, 140, 44, 28);
+      ctx.fillStyle = '#1F1B16';
+      ctx.font = '14px ui-monospace, monospace';
+      ctx.fillText(`P = ${P.toFixed(2)}`, 16, 28);
+    },
+  });
+</script>
+</body>
+</html>

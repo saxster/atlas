@@ -7,7 +7,7 @@ import { mountOpticalLoupe } from './diegetic.js';
 import { listVoices, MEDIUMS, QUIRKS } from './voices.js';
 import { autoFrameCamera } from './framing.js';
 
-export const PIN_SOURCES = Object.freeze(['human', 'labels', 'scene', 'clip', 'visual-learner', 'gridlines']);
+export const PIN_SOURCES = Object.freeze(['human', 'labels', 'scene', 'clip', 'visual-learner', 'gridlines', 'overlap']);
 export const PIN_SEVERITIES = Object.freeze(['info', 'warn', 'error']);
 
 const clampPct = v => {
@@ -635,12 +635,107 @@ export function mountStageOverlay(getStage, hostEl, {
   panel.addEventListener('input', onPanelInput);
   panel.addEventListener('change', onPanelChange);
 
+  const quickNotesKey = `atlas:notes:${figureId || 'figure'}`;
+  let quickNotes = [];
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(quickNotesKey) : null;
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) quickNotes = parsed;
+    }
+  } catch {}
+  let noteBar = null;
+
+  function saveQuickNotes() {
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem(quickNotesKey, JSON.stringify(quickNotes));
+    } catch {}
+  }
+
+  function formatQuickNotesMarkdown() {
+    if (!quickNotes.length) return '';
+    const base = new URL(location.href);
+    base.searchParams.set('review', '1');
+    return quickNotes.map((n, idx) => {
+      const u = new URL(base.toString());
+      u.searchParams.set('page', String(n.page ?? 0));
+      u.searchParams.set('t', String(Number(n.t || 0).toFixed(2)));
+      const paramSummary = n.params && Object.keys(n.params).length ? ` · params=${JSON.stringify(n.params)}` : '';
+      const camSummary = n.camera ? ` · ${formatCameraPatch(n.camera)}` : '';
+      return `${idx + 1}. **[${n.figure || figureId || 'figure'} · p.${n.page ?? 0} @ t=${Number(n.t || 0).toFixed(2)}s](${u.toString()})** — ${n.text}${paramSummary}${camSummary}`;
+    }).join('\n');
+  }
+
+  function openQuickNoteBar() {
+    if (noteBar) { noteBar.querySelector('input')?.focus(); return; }
+    const S = getStage?.();
+    const snap = {
+      figure: figureId || 'figure',
+      page: getPage(),
+      t: +(Number(getClock?.() || 0).toFixed(3)),
+      params: typeof getParams === 'function' ? { ...(getParams() || {}) } : null,
+      camera: S?.getCameraPose ? S.getCameraPose() : null,
+    };
+    noteBar = document.createElement('form');
+    noteBar.className = 'atlas-quick-note-bar';
+    noteBar.style.cssText = 'position:absolute;left:12px;right:12px;bottom:12px;z-index:40;display:flex;gap:8px;align-items:center;padding:8px 10px;border-radius:8px;background:rgba(24,22,18,0.92);color:#F7F4EC;font:13px/1.3 -apple-system,BlinkMacSystemFont,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,0.28);';
+    const meta = document.createElement('span');
+    meta.style.cssText = 'font:11px/1 ui-monospace,SFMono-Regular,monospace;opacity:0.8;white-space:nowrap;';
+    meta.textContent = `p.${snap.page} @ ${snap.t.toFixed(2)}s`;
+    const inp = document.createElement('input');
+    inp.type = 'text';
+    inp.placeholder = 'Quick review note (Enter to pin, Esc to cancel)…';
+    inp.style.cssText = 'flex:1;min-width:0;padding:6px 8px;border-radius:5px;border:1px solid rgba(255,255,255,0.22);background:rgba(255,255,255,0.08);color:#F7F4EC;font:inherit;';
+    const btn = document.createElement('button');
+    btn.type = 'submit';
+    btn.textContent = 'Save';
+    btn.style.cssText = 'padding:6px 10px;border-radius:5px;border:none;background:#E2A41C;color:#1F1B16;font-weight:600;cursor:pointer;';
+    noteBar.append(meta, inp, btn);
+    const close = () => { noteBar?.remove(); noteBar = null; };
+    inp.addEventListener('keydown', ev => { if (ev.key === 'Escape') { ev.preventDefault(); close(); } });
+    noteBar.addEventListener('submit', ev => {
+      ev.preventDefault();
+      const text = inp.value.trim();
+      if (text) {
+        quickNotes.push({ ...snap, text, createdAt: new Date().toISOString() });
+        saveQuickNotes();
+        pins = [...pins, createReviewPin({
+          figure: snap.figure,
+          page: snap.page,
+          t: snap.t,
+          xPct: 50,
+          yPct: 50,
+          source: 'human',
+          severity: 'warn',
+          text,
+          camera: snap.camera,
+        })];
+        activePinId = pins[pins.length - 1]?.id || activePinId;
+        renderPins();
+        renderPanel();
+        setStatus(`Saved note #${quickNotes.length} (Shift+N to copy batch)`);
+      }
+      close();
+    });
+    root.appendChild(noteBar);
+    inp.focus();
+  }
+
   const onKeyDown = e => {
     if (e.target?.closest?.('input, textarea, select, [contenteditable]')) return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key.toLowerCase();
     if (k === 'i') { e.preventDefault(); setMode(mode === 'inspect' ? 'interact' : 'inspect'); }
     else if (k === 'e') { e.preventDefault(); setMode(mode === 'tune' ? 'interact' : 'tune'); }
+    else if (k === 'n' && e.shiftKey) {
+      e.preventDefault();
+      const md = formatQuickNotesMarkdown();
+      if (!md) setStatus('No quick notes saved yet (press N to add)');
+      else copyText(md, `Copied ${quickNotes.length} note${quickNotes.length === 1 ? '' : 's'} as Markdown`);
+    } else if (k === 'n' && !e.shiftKey) {
+      e.preventDefault();
+      openQuickNoteBar();
+    }
   };
   window.addEventListener('keydown', onKeyDown);
 

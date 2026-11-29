@@ -1,6 +1,6 @@
 // Shared 3D physics & apparatus kit built on Atlas's paper-and-ink parts, prims, kinematics, and motion.
 import * as THREE from 'three';
-import { part, box, cyl, lines, arrow as rawArrow, setArrow as rawSetArrow, rod as rawRod, liveTube, gear, spring, shadeMat, TONE, V, xAxis, zAxis } from './parts.js';
+import { part, box, cyl, lines, studioGrid as baseStudioGrid, arrow as rawArrow, setArrow as rawSetArrow, rod as rawRod, liveTube, gear, spring, shadeMat, TONE, V, xAxis, zAxis } from './parts.js';
 import * as rawPrims from './prims.js';
 import * as K from './kinematics.js';
 import * as motion from './motion.js';
@@ -106,11 +106,8 @@ export const MOLECULES = {
 };
 
 // Faint studio ground grid across stations
-export function studioGrid(root, { x0 = -5, x1 = 60, z0 = -4, z1 = 4, y = 0.001 } = {}) {
-  const g = [];
-  for (let x = x0; x <= x1; x += 2) g.push(x, y, z0, x, y, z1);
-  for (let z = z0; z <= z1; z += 1) g.push(x0, y, z, x1, y, z);
-  lines(root, g, '#e6e6e2');
+export function studioGrid(root, opts = {}) {
+  return baseStudioGrid(root, { x1: 60, ...opts });
 }
 
 // Helical coil / solenoid / spring tube geometry
@@ -288,8 +285,17 @@ const EIA_PAL = {
 
 function ohmsToBands(ohms = 220) {
   const v = Math.max(1, Number(ohms) || 220);
-  const exp = Math.max(0, Math.min(9, Math.floor(Math.log10(v)) - 1));
-  const twoDigits = Math.max(10, Math.min(99, Math.round(v / (10 ** exp))));
+  if (v < 10) {
+    const val = Math.round(v);
+    return [EIA_NAMES[0], EIA_NAMES[Math.min(9, val)], EIA_NAMES[0], 'gold'];
+  }
+  let exp = Math.max(0, Math.min(9, Math.floor(Math.log10(v)) - 1));
+  let twoDigits = Math.max(10, Math.round(v / (10 ** exp)));
+  if (twoDigits >= 100 && exp < 9) {
+    twoDigits = Math.round(twoDigits / 10);
+    exp += 1;
+  }
+  twoDigits = Math.min(99, twoDigits);
   const d1 = Math.floor(twoDigits / 10);
   const d2 = twoDigits % 10;
   return [EIA_NAMES[d1], EIA_NAMES[d2], EIA_NAMES[exp], 'gold'];
@@ -319,7 +325,10 @@ export function resistorComponent(parent, {
   ));
   const setOhms = (newOhms) => {
     const next = ohmsToBands(newOhms);
-    for (let i = 0; i < 4; i++) bands[i] = next[i];
+    for (let i = 0; i < 4; i++) {
+      bands[i] = next[i];
+      if (bandMeshes[i]) bandMeshes[i].material = shadeMat(EIA_PAL[next[i]] || 'ink');
+    }
   };
   return { group, body, bands, bandMeshes, setOhms };
 }
@@ -384,6 +393,7 @@ export function braidedRope(parent, {
   );
   const mesh = part(group, makeGeo(points), { pal, tone: 'hi', name });
   const setPoints = (pts) => {
+    if (!Array.isArray(pts) || pts.length < 2) return;
     mesh.geometry.dispose();
     mesh.geometry = makeGeo(pts);
   };

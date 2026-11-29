@@ -29,7 +29,7 @@ export async function create(target, { grammar = 'book', cwd = process.cwd() } =
   // copy, re-pointing every relative link that leaves the template folder at the same file in the installed package
   const minRoot = path.join(HERE, 'examples', 'minimal');
   const exRoot = path.join(HERE, 'examples');
-  const LINK = /((?:href|src)=")(\.{1,2}\/[^"]*)(")|("@saxster\/atlas\/(?:adapters\/)?":\s*")(\.{1,2}\/[^"]*)(")/g;
+  const LINK = /((?:href|src)=")(\.{1,2}\/[^"]*)(")|("@saxster\/atlas(?:\/(?:adapters\/)?)?":\s*")(\.{1,2}\/[^"]*)(")/g;
   const relink = (text, from) => text.replace(LINK, (m, a1, p1, z1, a2, p2, z2) => {
     const [pre, link, post] = a1 ? [a1, p1, z1] : [a2, p2, z2];
     const abs = path.resolve(path.dirname(path.join(src, from)), link);

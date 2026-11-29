@@ -6,7 +6,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { boot } from './boot.mjs';
-import { auditFigureDir } from './check.mjs';
+import { auditFigureDir, findFigureDirs } from './check.mjs';
 import { evaluateGate } from './gate.mjs';
 import { lintSvg } from './svg-lint.mjs';
 import { lintUiFiles, DEFAULT_UI_LINT_PATHS } from './ui-lint.mjs';
@@ -19,8 +19,6 @@ import { autoFrameCamera } from '../engine/framing.js';
 import { formatCameraPatch } from '../engine/review.js';
 
 const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const FIGURE_MARKERS = new Set(['checks.mjs', 'model.js', 'world.js', 'figure.js', 'chapter.js', 'pages.js']);
-const SKIP_DIRS = new Set(['node_modules', 'engine', 'adapters', 'bin', 'cli', 'tools', 'docs', 'concepts', 'equations', 'evals', 'img', 'videos', 'golden', 'shots']);
 
 async function captureLogs(fn) {
   const logs = [];
@@ -41,17 +39,12 @@ async function captureLogs(fn) {
   }
 }
 
-function findFigureDirs(dir) {
-  if (!fs.existsSync(dir)) return [];
-  const entries = fs.readdirSync(dir, { withFileTypes: true });
-  const hasMarker = entries.some(e => e.isFile() && FIGURE_MARKERS.has(e.name));
-  const subDirs = entries
-    .filter(e => e.isDirectory() && !e.name.startsWith('.') && !SKIP_DIRS.has(e.name))
-    .flatMap(e => findFigureDirs(path.join(dir, e.name)));
-  return hasMarker ? [dir, ...subDirs] : subDirs;
-}
-
-const KNOWN_KITS = ['cad_kit', 'iso_kit', 'draft_kit', 'phys_kit', 'solvers', 'kinematics', 'chart', 'diegetic', 'prose', 'sound', 'sfx', 'layout', 'bbmodel', 'story', 'room', 'moments', 'workbench'];
+const KNOWN_KITS = [
+  'cad_kit', 'iso_kit', 'draft_kit', 'phys_kit', 'chem_kit', 'math_kit', 'bio_kit',
+  'solvers', 'kinematics', 'chart', 'diegetic', 'prose', 'sound', 'sfx', 'layout',
+  'bbmodel', 'story', 'graph', 'room', 'moments', 'workbench', 'guided-controls',
+  'figure-task', 'spine-machine', 'spine-presets',
+];
 
 export function detectKitsUsed(absFigDir) {
   if (!absFigDir || !fs.existsSync(absFigDir)) return [];
@@ -763,7 +756,7 @@ export function createMcpServer({ root = HERE } = {}) {
 
 export function runStdioServer({ root = HERE } = {}) {
   const srv = createMcpServer({ root });
-  let buf = '';
+  let buf = Buffer.alloc(0);
   let useContentLength = false;
   process.stdout.on('error', err => {
     if (err?.code === 'EPIPE') process.exit(0);
@@ -794,30 +787,37 @@ export function runStdioServer({ root = HERE } = {}) {
     });
   };
 
-  process.stdin.setEncoding('utf8');
   process.stdin.on('data', chunk => {
-    buf += chunk;
+    const chunkBuf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, 'utf8');
+    buf = Buffer.concat([buf, chunkBuf]);
     while (buf.length > 0) {
-      if (/^[A-Za-z-]+:\s*/.test(buf)) {
-        const sepMatch = /\r?\n\r?\n/.exec(buf);
-        if (!sepMatch) break;
-        const clMatch = /(?:^|\n)Content-Length:\s*(\d+)/i.exec(buf.slice(0, sepMatch.index));
+      const headPreview = buf.subarray(0, Math.min(buf.length, 512)).toString('utf8');
+      if (/^[A-Za-z-]+:\s*/.test(headPreview)) {
+        let sepIdx = buf.indexOf('\r\n\r\n');
+        let sepLen = 4;
+        const lfIdx = buf.indexOf('\n\n');
+        if (sepIdx < 0 || (lfIdx >= 0 && lfIdx < sepIdx)) {
+          sepIdx = lfIdx;
+          sepLen = 2;
+        }
+        if (sepIdx < 0) break;
+        const headerStr = buf.subarray(0, sepIdx).toString('utf8');
+        const clMatch = /(?:^|\n)Content-Length:\s*(\d+)/i.exec(headerStr);
         if (clMatch) {
           useContentLength = true;
           const len = Number(clMatch[1]);
-          const headLen = sepMatch.index + sepMatch[0].length;
-          if (Buffer.byteLength(buf.slice(headLen), 'utf8') < len) break;
-          const bodyBytes = Buffer.from(buf.slice(headLen), 'utf8');
-          const body = bodyBytes.subarray(0, len).toString('utf8');
-          buf = bodyBytes.subarray(len).toString('utf8');
+          const bodyStart = sepIdx + sepLen;
+          if (buf.length < bodyStart + len) break;
+          const body = buf.subarray(bodyStart, bodyStart + len).toString('utf8');
+          buf = buf.subarray(bodyStart + len);
           dispatchRaw(body);
           continue;
         }
       }
       const nl = buf.indexOf('\n');
       if (nl < 0) break;
-      const line = buf.slice(0, nl).trim();
-      buf = buf.slice(nl + 1);
+      const line = buf.subarray(0, nl).toString('utf8').trim();
+      buf = buf.subarray(nl + 1);
       if (line) dispatchRaw(line);
     }
   });

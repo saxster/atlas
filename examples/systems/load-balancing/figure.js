@@ -1,4 +1,4 @@
-import { scrub, paramChip, val, term } from '../../../engine/prose.js';
+import { scrub, paramChip, val, term } from '@saxster/atlas/prose.js';
 import { SYSTEMS_CURRICULUM } from '../curriculum.js';
 import * as M from './model.js';
 import { renderLoadBalancingScene, emblemSvg } from './scene.js';

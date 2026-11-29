@@ -1,7 +1,7 @@
 // Pure 2.5D isometric hash-ring scene for Consistent Hashing (using engine/iso_kit.js).
 import {
   isoSvg, isoGrid, isoHatchDefs, isoBox, isoBadge, isoPt, isoPacketFlow,
-} from '../../../engine/iso_kit.js';
+} from '@saxster/atlas/iso_kit.js';
 
 export function emblemSvg() {
   const defs = isoHatchDefs('ch-em', { color: 'var(--accent, #c94930)', bg: 'var(--card, #fbf9f5)' });

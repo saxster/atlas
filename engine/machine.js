@@ -51,12 +51,14 @@ export function startMachine(figure) {
   const CALM = !RENDER && (Q.has('calm') || (EMBED && !Q.has('auto')));
   let S = null, raf = 0, frameReady = false, last = performance.now();
   const life = RENDER ? { reduced: false, hidden: false, visible: true, active: true, destroy() {} } : bindPlaybackLifecycle({
+    targetEl: EMBED ? $('gl') : null,
     onChange(st) {
       S?.setReduced?.(st.reduced);
       if (st.reduced && mode === 'auto') { mode = 'manual'; syncMode(); }
       if (!frameReady) return;
-      if (st.hidden && raf) { cancelAnimationFrame(raf); raf = 0; }
-      else if (!st.hidden && !raf) { last = performance.now(); raf = requestAnimationFrame(frame); }
+      const shouldDraw = !st.hidden && st.visible;
+      if (!shouldDraw && raf) { cancelAnimationFrame(raf); raf = 0; }
+      else if (shouldDraw && !raf) { last = performance.now(); raf = requestAnimationFrame(frame); }
     },
   });
 
@@ -118,7 +120,7 @@ export function startMachine(figure) {
   $('steps').addEventListener('click', e => { const b = e.target.closest('.step'); if (!b) return; if (mode === 'auto') { mode = 'manual'; idleWait = 0; syncMode(); } press(+b.dataset.k); });
   $('again').onclick = startOver;
   mountShareButton($('again'), shareUrl);
-  addEventListener('keydown', e => {
+  const onKeyDown = e => {
     if (e.target.closest?.('button, input, select, textarea, a')) return;
     if (mode === 'auto' && !RENDER) idleWait = 25;
     if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (done === N) startOver(); else press(done + 1); }
@@ -126,7 +128,8 @@ export function startMachine(figure) {
     else if (e.key === 'ArrowLeft' && !k && done > 0) { e.preventDefault(); done = Math.max(0, done - 1); }
     else if ((e.key === 'r' || e.key === 'R') && !k && done > 0) { e.preventDefault(); k = done; u = 0; }
     if (e.key === 'Escape') S.select(null);
-  });
+  };
+  addEventListener('keydown', onKeyDown);
 
   // ---------- the figure ----------
   S = createStage($('gl'), $('labels'), { ...figure, PAGES }, { reduced: life.reduced, touch, dprCap: touch ? 1.5 : 2 });
@@ -135,7 +138,7 @@ export function startMachine(figure) {
   // Optional cutaway / x-ray / section bar & visual medium bar when provided
   cutBar = mountCutBar($('mode'), figure, () => S, { initialMode: Q.get('cut') || null, place: 'after' });
   if (cutBar && Q.has('cut')) cutBar.apply(Q.get('cut'), true);
-  mountMediumBar(cutBar?.el || $('mode'), figure, () => S, { initialMedium: Q.get('medium') || null, place: 'after' });
+  const medBar = mountMediumBar(cutBar?.el || $('mode'), figure, () => S, { initialMedium: Q.get('medium') || null, place: 'after' });
   const mParams = { ...(figure.params || {}) };
   if (figure.prose && $('steps')) {
     const pNote = document.createElement('div');
@@ -274,7 +277,7 @@ export function startMachine(figure) {
       }
     }
     draw(now, dt, poseOf(done, k, u));
-    if (!RENDER && !life.hidden) raf = requestAnimationFrame(frame);
+    if (!RENDER && !life.hidden && life.visible) raf = requestAnimationFrame(frame);
     else raf = 0;
   }
   if (mode === 'auto') wait = 2;   // a remembered Auto: a moment to see the page, and the Manual switch, before it moves
@@ -315,7 +318,20 @@ export function startMachine(figure) {
     renderOnly: RENDER,
   });
 
-  window.__atlas = { E: S.E, S, N: PAGES.length, overlay, present: presentCtl, setPresent: f => presentCtl?.setActive(f), togglePresent: () => presentCtl?.toggle(), labelReport: S.labelReport, sceneReport: S.sceneReport, lifecycle: life, press, startOver, shareUrl, setCut: c => cutBar?.apply(c, true),
+  function destroy() {
+    cancelAnimationFrame(raf); raf = 0;
+    removeEventListener('keydown', onKeyDown);
+    modePill?.destroy?.();
+    cutBar?.destroy?.();
+    medBar?.destroy?.();
+    soundCtl?.destroy?.();
+    overlay?.destroy?.();
+    presentCtl?.destroy?.();
+    tourCur.remove();
+    life.destroy();
+    S?.destroy?.();
+  }
+  window.__atlas = { E: S.E, S, N: PAGES.length, overlay, present: presentCtl, setPresent: f => presentCtl?.setActive(f), togglePresent: () => presentCtl?.toggle(), labelReport: S.labelReport, sceneReport: S.sceneReport, lifecycle: life, destroy, press, startOver, shareUrl, setCut: c => cutBar?.apply(c, true),
     get state() { return { done, k, u, mode, cut: cutBar?.mode || 'solid' }; }, get clock() { return S.clock; } };
   if (RENDER) {
     window.DURATION = DURATION;

@@ -2,11 +2,11 @@
 // real 3D molecular coordinates, deterministic nucleon clusters, crystal lattices,
 // laboratory glassware/electrochemical apparatus, and Web Audio sonification helpers.
 import * as THREE from 'three';
-import { PALETTE as PAL, shadeMat, part, box, lines, arrow, setArrow, rod, liveTube, gear, spring, V, xAxis, zAxis } from './parts.js';
+import { PALETTE as PAL, shadeMat, part, box, lines, studioGrid, arrow, setArrow, rod, liveTube, gear, spring, V, xAxis, zAxis } from './parts.js';
 import * as prims from './prims.js';
 export * from './cad_kit.js';
 
-export { THREE, PAL, shadeMat, part, box, lines, arrow, setArrow, rod, liveTube, gear, spring, V, xAxis, zAxis, prims };
+export { THREE, PAL, shadeMat, part, box, lines, studioGrid, arrow, setArrow, rod, liveTube, gear, spring, V, xAxis, zAxis, prims };
 
 export const cyl = (r, h, seg = 32, openOrR2 = r) =>
   typeof openOrR2 === 'boolean'
@@ -588,13 +588,7 @@ export function buildBeaker(parent, { r = 0.85, h = 1.6, liquidRatio = 0.6, liqu
   };
 }
 
-// Studio ruled floor grid matching Atlas paper-and-ink aesthetic
-export function studioGrid(root, { x0 = -5, x1 = 48, z0 = -4, z1 = 4, y = 0.001 } = {}) {
-  const g = [];
-  for (let x = x0; x <= x1; x += 2) g.push(x, y, z0, x, y, z1);
-  for (let z = z0; z <= z1; z += 1) g.push(x0, y, z, x1, y, z);
-  return lines(root, g, '#e6e6e2');
-}
+// studioGrid is re-exported from ./parts.js
 
 // Gentle Web Audio synthesis helper for opt-in sonification (consolidated in engine/sound.js)
 export { playTone, playBoop, playClick, playKnock, createHum } from './sound.js';

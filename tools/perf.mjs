@@ -5,6 +5,7 @@ import { CHROME, GL_ARGS } from '../cli/chrome.mjs';
 const chapters = process.argv.length > 2 ? process.argv.slice(2).map(key) : await allChapters();
 const W = +(process.env.W || 1440), H = +(process.env.H || 900);
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: GL_ARGS });
+try {
 const page = await browser.newPage();
 await page.setViewport({ width: W, height: H, deviceScaleFactor: +(process.env.DPR || 2) });
 const cdp = await page.createCDPSession(); await cdp.send('Performance.enable');
@@ -22,4 +23,6 @@ for (const c of chapters) {
   const per = k => ((b[k] - a[k]) / 3 * 1000).toFixed(0);
   console.log(`${c.padEnd(15)} ready ${String(ready).padStart(5)} ms  fps ${frames.toFixed(0).padStart(3)}  script ${per('ScriptDuration').padStart(4)} ms/s  layout ${per('LayoutDuration').padStart(3)} ms/s  recalc ${per('RecalcStyleDuration').padStart(3)} ms/s  layouts/s ${((b.LayoutCount - a.LayoutCount) / 3).toFixed(0)}`);
 }
-await browser.close();
+} finally {
+  await browser.close().catch(() => {});
+}

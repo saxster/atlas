@@ -10,9 +10,10 @@ import { key } from './chapters.mjs';
 const [outArg, chArg = 'physics/oscillations', pg = '8'] = process.argv.slice(2), chapter = key(chArg);
 const out = outArg && path.resolve(outArg); if (out) fs.mkdirSync(out, { recursive: true });
 const { server, base } = serve(), browser = await launch();
+const rows = [], check = (name, ok, info = '') => rows.push([ok ? 'PASS' : 'FAIL', name, info]);
+try {
 const p = await browser.newPage(); await p.setViewport({ width: 900, height: 900, deviceScaleFactor: 1 });
 const errors = []; p.on('pageerror', e => errors.push(e.message)); p.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-const rows = [], check = (name, ok, info = '') => rows.push([ok ? 'PASS' : 'FAIL', name, info]);
 const wait = ms => new Promise(r => setTimeout(r, ms));
 await p.goto(`${base}/tools/kymhost/?chapter=${chapter}&page=${pg}`, { waitUntil: 'networkidle0' });
 await p.waitForFunction('window.__host', { timeout: 30000 }); await wait(400);
@@ -57,6 +58,9 @@ if (partBtn) {
 await p.evaluate(() => window.__host.close()); await wait(200);
 check('closing removes the figure', await p.$('.atlas-stage') === null);
 check('no page errors', !errors.length, errors.join(' | '));
+} finally {
+  await browser.close().catch(() => {});
+  server.close();
+}
 for (const r of rows) console.log(r.filter(Boolean).join('  '));
-await browser.close(); server.close();
 process.exit(rows.every(r => r[0] === 'PASS') ? 0 : 1);

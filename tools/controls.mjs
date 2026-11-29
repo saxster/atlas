@@ -7,10 +7,11 @@ import { CHROME, GL_ARGS } from '../cli/chrome.mjs';
 
 const c = key(process.argv[2] || 'physics/newton'), base = 'http://127.0.0.1:8137';
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: GL_ARGS });
+const rows = [], check = (name, ok, info = '') => rows.push([ok ? 'PASS' : 'FAIL', name, info]);
+try {
 const p = await browser.newPage(); await p.setViewport({ width: 1440, height: 900 });
 const errors = []; p.on('pageerror', e => errors.push(e.message));
 const wait = ms => new Promise(r => setTimeout(r, ms));
-const rows = [], check = (name, ok, info = '') => rows.push([ok ? 'PASS' : 'FAIL', name, info]);
 const open = async url => { await p.goto(base + url, { waitUntil: 'networkidle0' }); await p.waitForFunction('window.__atlas'); };
 const clock = () => p.evaluate(() => __atlas.clock);
 
@@ -120,6 +121,8 @@ for (const ch of await allChapters()) for (const w of [360, 390]) {
 }
 check('top bar fits phones (360, 390) in every chapter', !narrow.length, narrow.join(', '));
 check('no page errors', !errors.length, errors.join(' | '));
+} finally {
+  await browser.close().catch(() => {});
+}
 for (const r of rows) console.log(r.filter(Boolean).join('  '));
-await browser.close();
 process.exit(rows.every(r => r[0] === 'PASS') ? 0 : 1);

@@ -217,10 +217,23 @@ export async function measurePerf(target = '.', {
   };
 }
 
+export function parseRefSpec(refStr) {
+  if (!refStr || typeof refStr !== 'string') return null;
+  const [figAndPage, tPart] = refStr.split('@');
+  const [figure, pageStr] = figAndPage.split(':');
+  return {
+    figure: figure?.trim() || '',
+    page: pageStr !== undefined ? Math.max(0, Number(pageStr) || 0) : null,
+    t: tPart !== undefined ? Number(tPart) : null,
+  };
+}
+
 export async function perfCli(targets = ['.'], {
   budgetsPath = null,
   runs = 3,
   json = false,
+  ref = null,
+  windowSec = 0.5,
   root = process.cwd(),
 } = {}) {
   let budgets = { ...DEFAULT_PERF_BUDGETS };
@@ -228,19 +241,37 @@ export async function perfCli(targets = ['.'], {
     const abs = path.resolve(root, budgetsPath);
     if (fs.existsSync(abs)) budgets = { ...budgets, ...JSON.parse(fs.readFileSync(abs, 'utf8')) };
   }
+  const refParsed = parseRefSpec(ref);
+  let refReport = null;
+  if (refParsed && refParsed.figure) {
+    refReport = await measurePerf(refParsed.figure, { runs, budgets, root });
+  }
   const list = Array.isArray(targets) && targets.length ? targets : ['.'];
   const reports = [];
   for (const t of list) {
-    reports.push(await measurePerf(t, { runs, budgets, root }));
+    const r = await measurePerf(t, { runs, budgets, root });
+    if (refReport) {
+      r.refComparison = {
+        ref: refParsed,
+        windowSec: Number(windowSec) || 0.5,
+        fcpDeltaMs: +(r.median.fcpMs - refReport.median.fcpMs).toFixed(1),
+        fpsDelta: +(r.median.fps - refReport.median.fps).toFixed(1),
+        scriptDeltaKB: Math.round((r.median.scriptBytes - refReport.median.scriptBytes) / 1024),
+      };
+    }
+    reports.push(r);
   }
   const ok = reports.every(r => r.pass);
   if (json) {
-    console.log(JSON.stringify({ ok, budgets, reports }, null, 2));
+    console.log(JSON.stringify({ ok, budgets, ref: refReport, reports }, null, 2));
   } else {
     for (const r of reports) {
       const m = r.median;
       const status = r.pass ? (r.advisoryOnly ? 'WARN(cpu)' : 'PASS') : 'FAIL';
-      console.log(`${status.padEnd(10)} ${r.target.padEnd(22)} FCP=${m.fcpMs}ms  CLS=${m.cls}  LT=${m.longTaskMs}ms  FPS=${m.fps}  JS=${Math.round(m.scriptBytes / 1024)}KB  (load=${r.loadRatio})`);
+      const refTag = r.refComparison
+        ? `  [vs ${r.refComparison.ref.figure} ΔFCP=${r.refComparison.fcpDeltaMs >= 0 ? '+' : ''}${r.refComparison.fcpDeltaMs}ms ΔFPS=${r.refComparison.fpsDelta >= 0 ? '+' : ''}${r.refComparison.fpsDelta}]`
+        : '';
+      console.log(`${status.padEnd(10)} ${r.target.padEnd(22)} FCP=${m.fcpMs}ms  CLS=${m.cls}  LT=${m.longTaskMs}ms  FPS=${m.fps}  JS=${Math.round(m.scriptBytes / 1024)}KB  (load=${r.loadRatio})${refTag}`);
       for (const f of r.failures) {
         console.log(`  FAIL ${f.metric}: actual=${f.actual} > budget=${f.budget}`);
       }

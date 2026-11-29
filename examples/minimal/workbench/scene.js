@@ -1,7 +1,7 @@
 // Pure 2.5D isometric scene for Big-O growth steps (using engine/iso_kit.js).
 import {
   isoSvg, isoGrid, isoHatchDefs, isoBox, isoBadge, isoPt,
-} from '../../../engine/iso_kit.js';
+} from '@saxster/atlas/iso_kit.js';
 
 export function emblemSvg() {
   const origin = [42, 46];

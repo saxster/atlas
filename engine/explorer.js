@@ -44,16 +44,26 @@ export function startExplorer(figure) {
   if (EMBED) document.documentElement.classList.add('embed');
   let S = null, raf = 0, frameReady = false, last = performance.now();
   const life = RENDER ? { reduced: false, hidden: false, visible: true, active: true, destroy() {} } : bindPlaybackLifecycle({
+    targetEl: EMBED ? $('gl') : null,
     onChange(st) {
       S?.setReduced?.(st.reduced);
       if (!frameReady) return;
-      if (st.hidden && raf) { cancelAnimationFrame(raf); raf = 0; }
-      else if (!st.hidden && !raf) { last = performance.now(); raf = requestAnimationFrame(frame); }
+      const shouldDraw = !st.hidden && st.visible;
+      if (!shouldDraw && raf) { cancelAnimationFrame(raf); raf = 0; }
+      else if (shouldDraw && !raf) { last = performance.now(); raf = requestAnimationFrame(frame); }
     },
   });
   const params = { ...figure.params };
   let hasParamQuery = false;
-  for (const c of figure.controls || []) if (Q.has(c.key)) { params[c.key] = +Q.get(c.key); hasParamQuery = true; }   // ?p=0.7 opens it so
+  for (const c of figure.controls || []) if (Q.has(c.key)) {
+    const rawVal = Number(Q.get(c.key));
+    if (Number.isFinite(rawVal)) {
+      const minV = Number.isFinite(c.min) ? c.min : -Infinity;
+      const maxV = Number.isFinite(c.max) ? c.max : Infinity;
+      params[c.key] = Math.min(Math.max(rawVal, minV), maxV);
+      hasParamQuery = true;
+    }
+  }
 
   document.title = `${figure.title} · Atlas`;
   $('figtitle').textContent = figure.title; $('figno').textContent = `Fig. ${figure.no}`;
@@ -185,7 +195,7 @@ export function startExplorer(figure) {
   };
   $('again').onclick = () => reset();
   mountShareButton($('again'), shareUrl, 'again sharebtn', syncUrl);
-  mountMediumBar($('controls'), figure, () => S, { initialMedium: Q.get('medium') || null, place: 'before' });
+  const medBar = mountMediumBar($('controls'), figure, () => S, { initialMedium: Q.get('medium') || null, place: 'before' });
   if (figure.prose) {
     const pNote = document.createElement('div');
     pNote.className = 'prose-note';
@@ -264,7 +274,7 @@ export function startExplorer(figure) {
       if (clock >= duration()) { running = false; ran = true; $('run').textContent = 'Run it again'; reveal(); syncUrl(); }
     }
     draw(now, dt, clock);
-    if (!RENDER && !life.hidden) raf = requestAnimationFrame(frame);
+    if (!RENDER && !life.hidden && life.visible) raf = requestAnimationFrame(frame);
     else raf = 0;
   }
   let presentCtl = null;
@@ -294,7 +304,17 @@ export function startExplorer(figure) {
     renderOnly: RENDER,
   });
   document.fonts.ready.then(() => requestAnimationFrame(t => { frameReady = true; last = t; if (RENDER) draw(0, 0, 0); else frame(t); }));
-  window.__atlas = { E: S.E, S, N: 1, overlay, present: presentCtl, setPresent: f => presentCtl?.setActive(f), togglePresent: () => presentCtl?.toggle(), labelReport: S.labelReport, sceneReport: S.sceneReport, lifecycle: life, params, reset, shareUrl,
+  function destroy() {
+    cancelAnimationFrame(raf); raf = 0;
+    predRoom?.close?.();
+    medBar?.destroy?.();
+    soundCtl?.destroy?.();
+    overlay?.destroy?.();
+    presentCtl?.destroy?.();
+    life.destroy();
+    S?.destroy?.();
+  }
+  window.__atlas = { E: S.E, S, N: 1, overlay, present: presentCtl, setPresent: f => presentCtl?.setActive(f), togglePresent: () => presentCtl?.toggle(), labelReport: S.labelReport, sceneReport: S.sceneReport, lifecycle: life, destroy, params, reset, shareUrl,
     get state() { return { clock, running, predicted, ran }; }, get clock() { return S.clock; } };
   if (RENDER) {
     const D = duration() + END;

@@ -1,12 +1,12 @@
 // Shared 3D biological & anatomical kit built on Atlas's paper-and-ink parts, prims, kinematics, and motion.
 import * as THREE from 'three';
-import { part, box, cyl, lines, arrow, setArrow, rod, liveTube, gear, spring, shadeMat, V, xAxis, zAxis } from './parts.js';
+import { part, box, cyl, lines, studioGrid, arrow, setArrow, rod, liveTube, gear, spring, shadeMat, V, xAxis, zAxis } from './parts.js';
 import * as prims from './prims.js';
 import * as K from './kinematics.js';
 import * as motion from './motion.js';
 export * from './cad_kit.js';
 
-export { THREE, part, box, cyl, lines, arrow, setArrow, rod, liveTube, gear, spring, shadeMat, V, xAxis, zAxis, prims, K, motion };
+export { THREE, part, box, cyl, lines, studioGrid, arrow, setArrow, rod, liveTube, gear, spring, shadeMat, V, xAxis, zAxis, prims, K, motion };
 
 export const sphere = (r, seg = 24) => new THREE.SphereGeometry(r, seg, Math.max(12, seg >> 1));
 export const torus = (R, r, rSeg = 14, tSeg = 32, arc = Math.PI * 2) => new THREE.TorusGeometry(R, r, rSeg, tSeg, arc);
@@ -100,13 +100,7 @@ export const MOLECULES = {
   },
 };
 
-// Faint studio ground grid across stations
-export function studioGrid(root, { x0 = -5, x1 = 48, z0 = -4, z1 = 4, y = 0.001 } = {}) {
-  const g = [];
-  for (let x = x0; x <= x1; x += 2) g.push(x, y, z0, x, y, z1);
-  for (let z = z0; z <= z1; z += 1) g.push(x0, y, z, x1, y, z);
-  lines(root, g, '#e6e6e2');
-}
+// studioGrid is re-exported from ./parts.js
 
 // Biconcave red blood cell mesh (or sickled when sickle > 0)
 export function rbcGeo(R = 0.9, sickle = 0) {

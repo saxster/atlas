@@ -19,6 +19,7 @@ const KIND_WEIGHT = {
   teardown: 1.15,
   blueprint: 1.15,
   workbench: 1.15,
+  story: 1.15,
   thread: 1.14,
   concept: 1.10,
   page: 1.05,
@@ -278,7 +279,14 @@ const STYLE = `
 .concept-filter:focus-visible { outline: 2px solid var(--hi); outline-offset: 2px; border-color: var(--hi); }
 `;
 
+const esc = s => String(s ?? '')
+  .replace(/&/g, '&amp;')
+  .replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;');
+
 function initSearch() {
+  if (document.getElementById('atlas-search-input')) return;
   const st = document.createElement('style'); st.textContent = STYLE; document.head.appendChild(st);
   const mac = /Mac|iPhone|iPad/.test(navigator.platform || '');
   const headerSpan = document.querySelector('header span') || document.querySelector('header');
@@ -301,7 +309,7 @@ function initSearch() {
 
   const input = backdrop.querySelector('#atlas-search-input');
   const list = backdrop.querySelector('#atlas-search-results');
-  let indexData = null, activeIdx = 0, currentLinks = [];
+  let indexData = null, activeIdx = 0, currentLinks = [], prevFocus = null;
 
   async function ensureIndex() {
     if (indexData) return indexData;
@@ -324,26 +332,31 @@ function initSearch() {
     activeIdx = 0;
     list.innerHTML = matches.map((it, i) => {
       const url = new URL(it.href, EXAMPLES_BASE).href;
-      return `<li><a href="${url}" class="${i === 0 ? 'active' : ''}">
+      return `<li><a href="${esc(url)}" class="${i === 0 ? 'active' : ''}">
         <div class="sr-main">
-          <span class="sr-title">${it.title}</span>
-          ${it.sub ? `<span class="sr-sub">${it.sub}</span>` : ''}
+          <span class="sr-title">${esc(it.title)}</span>
+          ${it.sub ? `<span class="sr-sub">${esc(it.sub)}</span>` : ''}
           ${it.formulaHtml ? `<span class="sr-eq" translate="no">${it.formulaHtml}</span>` : ''}
-          ${it.matchWhy ? `<span class="sr-why">${it.matchWhy}</span>` : ''}
+          ${it.matchWhy ? `<span class="sr-why">${esc(it.matchWhy)}</span>` : ''}
         </div>
-        <span class="sr-badge">${it.subject} · ${it.kind}</span>
+        <span class="sr-badge">${esc(it.subject)} · ${esc(it.kind)}</span>
       </a></li>`;
     }).join('');
     currentLinks = [...list.querySelectorAll('a')];
   }
 
   async function openModal() {
+    prevFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     backdrop.hidden = false;
     input.focus(); input.select();
     await ensureIndex();
     renderList(input.value);
   }
-  function closeModal() { backdrop.hidden = true; }
+  function closeModal() {
+    backdrop.hidden = true;
+    if (prevFocus && typeof prevFocus.focus === 'function') prevFocus.focus();
+    prevFocus = null;
+  }
 
   btn.onclick = openModal;
   backdrop.querySelector('.esc').onclick = closeModal;

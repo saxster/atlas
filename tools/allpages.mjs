@@ -4,12 +4,17 @@ import { chapters as allChapters, key } from './chapters.mjs';
 import { CHROME, GL_ARGS } from '../cli/chrome.mjs';
 const chapters = process.argv.length > 2 ? process.argv.slice(2).map(key) : await allChapters();
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: GL_ARGS });
+let bad = 0, qs = 0;
+try {
 const page = await browser.newPage(); await page.setViewport({ width: 1440, height: 900 });
 let errors = []; page.on('pageerror', e => errors.push(e.stack.split('\n').slice(0, 4).join(' <- '))); page.on('console', m => { if (m.type() === 'error' && !m.location().url?.includes('/_vercel/insights/')) errors.push(m.text()); });
-let bad = 0, qs = 0;
 for (const c of chapters) {
   errors = [];
-  await page.goto(`http://127.0.0.1:8137/${c}/`, { waitUntil: 'networkidle0' }); await page.waitForFunction('window.__atlas');
+  await page.goto(`http://127.0.0.1:8137/${c}/`, { waitUntil: 'networkidle0' });
+  await page.waitForFunction('window.__atlas').catch(err => {
+    console.error('BOOT TIMEOUT', c, errors.join(' | '));
+    throw err;
+  });
   const n = await page.evaluate(() => document.querySelectorAll('#dots button').length), missing = [];
   for (let i = 0; i < n; i++) {
     await page.evaluate(i => { location.hash = '#' + i; }, i);
@@ -22,5 +27,8 @@ for (const c of chapters) {
   if (missing.length || errors.length) bad++;
   console.log(c.padEnd(15), n, 'pages', missing.length ? 'MISSING ' + missing : 'practice on all', errors.length ? 'ERRORS ' + errors.join(' | ') : 'no errors');
 }
-console.log('questions', qs, bad ? 'PROBLEMS ' + bad : 'all ok'); await browser.close();
+} finally {
+  await browser.close().catch(() => {});
+}
+console.log('questions', qs, bad ? 'PROBLEMS ' + bad : 'all ok');
 process.exit(bad ? 1 : 0);

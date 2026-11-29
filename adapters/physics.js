@@ -2,7 +2,11 @@
 // Provides deterministic checkpointed world seeking (`window.seek(t)` under ?render) and live
 // contact-force arrow + velocity-knock + Stage signal-bus synchronization.
 import { playKnock } from '../engine/sound.js';
-import { setArrow } from '../engine/parts.js';
+import { setArrow, V } from '../engine/parts.js';
+
+const Z_AXIS = V(0, 0, 1);
+const _p = V();
+const _v = V();
 
 export async function loadRapier({ dim = 3, moduleUrl = null, importer = null } = {}) {
   const pkg = moduleUrl || (dim === 2
@@ -183,7 +187,7 @@ export function syncPhysicsToStage(world, bodyMap, {
       if (t && mesh.position) mesh.position.set(t.x ?? 0, t.y ?? 0, t.z ?? 0);
       const r = typeof rb.rotation === 'function' ? rb.rotation() : null;
       if (typeof r === 'number' && mesh.quaternion) {
-        mesh.quaternion.setFromAxisAngle({ x: 0, y: 0, z: 1 }, r);
+        mesh.quaternion.setFromAxisAngle(Z_AXIS, r);
       } else if (r && mesh.quaternion) {
         mesh.quaternion.set(r.x ?? 0, r.y ?? 0, r.z ?? 0, r.w ?? 1);
       }
@@ -202,7 +206,9 @@ export function syncPhysicsToStage(world, bodyMap, {
       const n = c.normal || [0, 1, 0];
       const vx = n[0] * len, vy = n[1] * len, vz = (n[2] ?? 0) * len;
       if (a.userData?.arrow) {
-        setArrow(a, { x: p[0], y: p[1], z: p[2] ?? 0 }, { x: vx, y: vy, z: vz });
+        _p.set(p[0] ?? 0, p[1] ?? 0, p[2] ?? 0);
+        _v.set(vx, vy, vz);
+        setArrow(a, _p, _v);
       } else if (typeof a.set === 'function') {
         a.set(p, [p[0] + vx, p[1] + vy, (p[2] ?? 0) + vz]);
         if (a.object) a.object.visible = true;

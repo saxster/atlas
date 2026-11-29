@@ -31,11 +31,13 @@ export function startSandbox(figure) {
   const CALM = !RENDER && (Q.has('calm') || (EMBED && !Q.has('auto')));
   let S = null, raf = 0, frameReady = false, last = performance.now();
   const life = RENDER ? { reduced: false, hidden: false, visible: true, active: true, destroy() {} } : bindPlaybackLifecycle({
+    targetEl: EMBED ? $('gl') : null,
     onChange(st) {
       S?.setReduced?.(st.reduced);
       if (!frameReady) return;
-      if (st.hidden && raf) { cancelAnimationFrame(raf); raf = 0; }
-      else if (!st.hidden && !raf) { last = performance.now(); raf = requestAnimationFrame(frame); }
+      const shouldDraw = !st.hidden && st.visible;
+      if (!shouldDraw && raf) { cancelAnimationFrame(raf); raf = 0; }
+      else if (shouldDraw && !raf) { last = performance.now(); raf = requestAnimationFrame(frame); }
     },
   });
 
@@ -343,7 +345,7 @@ export function startSandbox(figure) {
     const dt = Math.min(Math.max((now - last) / 1000, 0), 1 / 20); last = now;
     if (!life.reduced && !CALM) clock += dt;
     draw(now, dt, clock);
-    if (!RENDER && !life.hidden) raf = requestAnimationFrame(frame);
+    if (!RENDER && !life.hidden && life.visible) raf = requestAnimationFrame(frame);
     else raf = 0;
   }
   document.fonts.ready.then(() => requestAnimationFrame(t => { frameReady = true; last = t; if (RENDER) draw(0, 0, 0); else frame(t); }));
@@ -369,14 +371,15 @@ export function startSandbox(figure) {
     restoreSnapshot(entry.snapshot);
     return true;
   };
+  const onUndoKey = e => {
+    if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'z') return;
+    if (e.target?.closest?.('input, textarea, select, [contenteditable]')) return;
+    e.preventDefault();
+    if (e.shiftKey) redo();
+    else undo();
+  };
   if (!RENDER) {
-    addEventListener('keydown', e => {
-      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'z') return;
-      if (e.target?.closest?.('input, textarea, select, [contenteditable]')) return;
-      e.preventDefault();
-      if (e.shiftKey) redo();
-      else undo();
-    });
+    addEventListener('keydown', onUndoKey);
   }
 
   if (!RENDER && !EMBED && (Q.has('inspect') || Q.has('review') || Q.has('reviewData'))) {
@@ -421,8 +424,18 @@ export function startSandbox(figure) {
     renderOnly: RENDER,
   });
 
+  function destroy() {
+    cancelAnimationFrame(raf); raf = 0;
+    if (!RENDER) removeEventListener('keydown', onUndoKey);
+    cutBar?.destroy?.();
+    soundCtl?.destroy?.();
+    overlay?.destroy?.();
+    presentCtl?.destroy?.();
+    life.destroy();
+    S?.destroy?.();
+  }
   window.__atlas = {
-    E: S.E, S, N: 1, overlay, present: presentCtl, setPresent: f => presentCtl?.setActive(f), togglePresent: () => presentCtl?.toggle(), labelReport: S.labelReport, sceneReport: S.sceneReport, lifecycle: life, params, get items() { return items; },
+    E: S.E, S, N: 1, overlay, present: presentCtl, setPresent: f => presentCtl?.setActive(f), togglePresent: () => presentCtl?.toggle(), labelReport: S.labelReport, sceneReport: S.sceneReport, lifecycle: life, destroy, params, get items() { return items; },
     reset, undo, redo, get canUndo() { return undoStack.canUndo; }, get canRedo() { return undoStack.canRedo; },
     shareUrl, setCut: c => cutBar?.apply(c, true), setParam: worldHooks.setParam, setParams: worldHooks.setParams, updateItem: worldHooks.updateItem,
     get state() { return { clock, params: { ...params }, items: clone(items), activePreset, cut: cutBar?.mode || 'solid' }; },

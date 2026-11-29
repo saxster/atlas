@@ -27,4 +27,4 @@ export async function everything() {
   return (await subjects()).flatMap(s => [...(s.chapters || []), ...(s.figures || [])].map(c => `examples/${s.id}/${c}`));
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) console.log((await everything()).join('\n'));
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) console.log((await everything()).join('\n'));

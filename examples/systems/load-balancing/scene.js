@@ -1,7 +1,7 @@
 // Pure 2.5D isometric scene for Load Balancing (using engine/iso_kit.js).
 import {
   isoSvg, isoGrid, isoGradientDefs, isoNode, isoNodeMeter, isoWire, isoPacketFlow, isoBadge, isoPt,
-} from '../../../engine/iso_kit.js';
+} from '@saxster/atlas/iso_kit.js';
 
 export function emblemSvg() {
   const defs = isoGradientDefs('lb-em');

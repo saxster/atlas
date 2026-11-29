@@ -223,18 +223,19 @@ ${cards.join('\n')}
     btns.forEach(b => b.addEventListener('click', () => setView(b.dataset.shelfView)));
     const tabsEl = document.getElementById('shelf-toc-tabs');
     const panelEl = document.getElementById('shelf-toc-panel');
+    const escHtml = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     function selectTocSubject(subjectId) {
       if (!tabsEl || !panelEl || !rows.length) return;
       const row = rows.find(r => r.id === subjectId) || rows[0];
       [...tabsEl.querySelectorAll('button')].forEach(b => b.setAttribute('aria-selected', String(b.dataset.tocSubject === row.id)));
-      const headHtml = '<div class="shelf-toc-panel-head"><h3>' + row.label + '</h3><a class="shelf-toc-all" href="' + row.id + '/">Open ' + row.label + ' shelf →</a></div>';
+      const headHtml = '<div class="shelf-toc-panel-head"><h3>' + escHtml(row.label) + '</h3><a class="shelf-toc-all" href="' + escHtml(row.id) + '/">Open ' + escHtml(row.label) + ' shelf →</a></div>';
       const listHtml = '<ol class="shelf-toc-list">' + row.items.map((it, idx) =>
-        '<li><a href="' + it.href + '"><span class="st-idx">' + String(idx + 1).padStart(2, '0') + '</span><span class="st-title">' + it.title + '</span><span class="st-sub">' + (it.sub || '') + '</span></a></li>'
+        '<li><a href="' + escHtml(it.href) + '"><span class="st-idx">' + String(idx + 1).padStart(2, '0') + '</span><span class="st-title">' + escHtml(it.title) + '</span><span class="st-sub">' + escHtml(it.sub || '') + '</span></a></li>'
       ).join('') + '</ol>';
       panelEl.innerHTML = headHtml + listHtml;
     }
     if (tabsEl && panelEl && rows.length) {
-      tabsEl.innerHTML = rows.map(r => '<button type="button" role="tab" data-toc-subject="' + r.id + '" aria-selected="false"><span>' + r.label + '</span><em>' + r.items.length + '</em></button>').join('');
+      tabsEl.innerHTML = rows.map(r => '<button type="button" role="tab" data-toc-subject="' + escHtml(r.id) + '" aria-selected="false"><span>' + escHtml(r.label) + '</span><em>' + r.items.length + '</em></button>').join('');
       tabsEl.addEventListener('click', e => {
         const btn = e.target.closest('button[data-toc-subject]');
         if (btn) selectTocSubject(btn.dataset.tocSubject);
@@ -276,7 +277,10 @@ ${sec.items.map(it => {
   }).join('\n')}
   </section>`).join('\n');
   const links = (s.links || []).map(l => `<a href="${esc(l.href.replace(/^\.\.\//, ''))}">${esc(l.label)}</a>`).join('');
-  return head(s.name, '../../', `<script src="../../engine/cover.js" data-contents></script>\n<link rel="alternate" type="text/markdown" href="overview.md" title="${esc(s.name)} overview">\n`) + `<body>
+  const overviewLink = fs.existsSync(path.join(EXAMPLES, s.id, 'overview.md'))
+    ? `<link rel="alternate" type="text/markdown" href="overview.md" title="${esc(s.name)} overview">\n`
+    : '';
+  return head(s.name, '../../', `<script src="../../engine/cover.js" data-contents></script>\n${overviewLink}`) + `<body>
   <a class="skip-link" href="#main">Skip to content</a>
 ${GENERATED}  <header><a class="home" href="../">Atlas</a><span>${links}<a href="../concepts/">Concepts</a></span></header>
   <main id="main">
@@ -288,6 +292,7 @@ ${body}
   </main>
   <div class="shelf-toast" id="shelf-toast" role="status" aria-live="polite"></div>
   <script>
+    let toastTimer = 0;
     document.addEventListener('click', async e => {
       const toast = document.getElementById('shelf-toast');
       const rBtn = e.target.closest('[data-card-remix]');
@@ -295,7 +300,11 @@ ${body}
         const fig = rBtn.dataset.cardRemix, g = rBtn.dataset.cardGrammar || 'machine';
         const txt = 'Remix @saxster/atlas figure examples/' + fig + '/ (' + g + '). First run \`npx atlas boot ' + g + '\` and preserve pure model.js + checks.mjs.';
         try { await navigator.clipboard?.writeText(txt); } catch {}
-        if (toast) { toast.textContent = 'Copied remix prompt for ' + fig; setTimeout(() => { toast.textContent = ''; }, 2000); }
+        if (toast) {
+          toast.textContent = 'Copied remix prompt for ' + fig;
+          clearTimeout(toastTimer);
+          toastTimer = setTimeout(() => { toast.textContent = ''; }, 2000);
+        }
         return;
       }
       const eBtn = e.target.closest('[data-card-embed]');
@@ -303,7 +312,11 @@ ${body}
         const fig = eBtn.dataset.cardEmbed;
         const txt = ':::live atlas ' + fig + ' #0\\n<!-- or HTML iframe -->\\n<iframe src="https://saxster.github.io/atlas/examples/' + fig + '/?embed&page=0" loading="lazy" style="width:100%;height:480px;border:0"></iframe>';
         try { await navigator.clipboard?.writeText(txt); } catch {}
-        if (toast) { toast.textContent = 'Copied embed snippet for ' + fig; setTimeout(() => { toast.textContent = ''; }, 2000); }
+        if (toast) {
+          toast.textContent = 'Copied embed snippet for ' + fig;
+          clearTimeout(toastTimer);
+          toastTimer = setTimeout(() => { toast.textContent = ''; }, 2000);
+        }
       }
     });
   </script>

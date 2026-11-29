@@ -3,7 +3,7 @@
 // - loadElk / layoutWithElk: dynamic import of elkjs (EPL-2.0, loaded on demand from jsDelivr; never vendored in engine/)
 // - loadMsagl / layoutWithMsagl: dynamic import of @msagl/core (MIT, loaded on demand from jsDelivr)
 // - layoutAuto: automatic graceful offline fallback to pure MIT engine/graph.js (layoutLayered + resolveOverlap)
-import { normalizeGraph, layoutLayered, resolveOverlap } from '../engine/graph.js';
+import { normalizeGraph, layoutLayered, resolveOverlap, clipSegmentToBox } from '../engine/graph.js';
 
 export const DEFAULT_ELK_URL = 'https://cdn.jsdelivr.net/npm/elkjs@0.12.2/lib/elk.bundled.js/+esm';
 export const DEFAULT_MSAGL_URL = 'https://cdn.jsdelivr.net/npm/@msagl/core@1.1.25/+esm';
@@ -236,7 +236,7 @@ export async function layoutWithMsagl(input, {
 } = {}) {
   const g = normalizeGraph(input);
   const core = msagl || await loadMsagl({ moduleUrl, importer });
-  const { Graph, Node, Edge, GeomGraph, GeomNode, GeomEdge, CurveFactory, Point, SugiyamaLayoutSettings, LayerDirectionEnum, layoutGraphWithSugiayma } = core;
+  const { Graph, Node, Edge, GeomGraph, GeomNode, GeomEdge, CurveFactory, Point, SugiyamaLayoutSettings, LayerDirectionEnum, layoutGraphWithSugiyama, layoutGraphWithSugiayma } = core;
 
   const graph = new Graph('atlas');
   const geomGraph = new GeomGraph(graph);
@@ -275,12 +275,13 @@ export async function layoutWithMsagl(input, {
   }
   geomGraph.layoutSettings = settings;
 
-  if (typeof layoutGraphWithSugiayma === 'function') {
-    layoutGraphWithSugiayma(geomGraph, null, true);
+  const sugiyamaFn = typeof layoutGraphWithSugiyama === 'function' ? layoutGraphWithSugiyama : layoutGraphWithSugiayma;
+  if (typeof sugiyamaFn === 'function') {
+    sugiyamaFn(geomGraph, null, true);
   } else if (typeof core.layoutGeomGraph === 'function') {
     core.layoutGeomGraph(geomGraph);
   } else {
-    throw new Error('layoutWithMsagl: module missing layoutGraphWithSugiayma / layoutGeomGraph');
+    throw new Error('layoutWithMsagl: module missing layoutGraphWithSugiyama / layoutGeomGraph');
   }
 
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -335,6 +336,18 @@ export async function layoutAuto(input, {
       laid.nodes = ov.nodes;
       laid.groups = ov.groups;
       laid.bounds = ov.bounds;
+      const nodeMap = new Map(laid.nodes.map(n => [n.id, n]));
+      laid.edges = laid.edges.map(e => {
+        const src = nodeMap.get(e.from);
+        const dst = nodeMap.get(e.to);
+        if (!src || !dst || src.id === dst.id) return e;
+        const p1 = clipSegmentToBox(src, [src.x, src.y], [dst.x, dst.y]);
+        const p2 = clipSegmentToBox(dst, [dst.x, dst.y], [src.x, src.y]);
+        const pts = Array.isArray(e.points) && e.points.length > 2
+          ? [p1, ...e.points.slice(1, -1), p2]
+          : [p1, p2];
+        return { ...e, points: pts };
+      });
     }
     return fallbackReason ? { ...laid, engine: engineTag, fallbackReason } : { ...laid, engine: engineTag };
   };
