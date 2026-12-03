@@ -37,6 +37,15 @@
       document.documentElement.setAttribute('data-theme', 'dark');
     }
 
+    const clampScale = s => {
+      const n = Number(s);
+      if (!Number.isFinite(n) || n <= 0) return 1;
+      return Math.min(1.6, Math.max(0.85, n));
+    };
+    if (Q.has('fontScale')) {
+      document.documentElement.style.setProperty('--ab-font-scale', String(clampScale(Q.get('fontScale'))));
+    }
+
     const post = payload => {
       try {
         window.webkit?.messageHandlers?.kymmathsBridge?.postMessage(payload);
@@ -53,13 +62,15 @@
     const wanted = Q.get('board') || manifest.boards[0]?.id;
     const entry = manifest.boards.find(b => b.id === wanted) || manifest.boards[0];
     const mod = await import(entry.volumeModule);
-    const list = mod.BOARDS || mod.CH01_BOARDS || mod.default || [];
+    const list = mod.BOARDS || Object.values(mod).find(v => Array.isArray(v)) || [];
     const spec = list.find(b => b.id === entry.id) || list[0];
 
     const ctrl = mountBoard(host, spec, {
       variant: Q.get('variant') || (entry.kind === 'mistake' ? 'micro' : 'full'),
       initialMode: Q.get('mode') === 'text' ? 'text' : 'board',
       initialTime: Q.has('t') ? Number(Q.get('t')) : 0,
+      initialVariant: Q.has('set') ? Number(Q.get('set')) : 0,
+      voiceSync: Q.get('voiceSync') === '1' || Q.get('voiceSync') === 'true',
       renderOnly: Q.has('render'),
       onAssisted: ({ source, boardId }) => {
         post({ type: 'boardAssisted', boardId: boardId || entry.id, source });
@@ -68,10 +79,35 @@
         post({
           type: 'boardStep',
           boardId: entry.id,
+          boardTitle: pose?.title || entry.title || '',
           stepIndex,
+          stepCount: pose?.stepCount || ctrl?.getTimeline?.().count || 1,
           label: step?.label || '',
+          math: pose?.math || step?.math || '',
+          plainMath: pose?.plainMath || '',
+          plainReason: pose?.plainReason || '',
           plainCaption: pose?.plainCaption || '',
+          sayBack: pose?.sayBack || '',
+          kind: step?.kind || 'step',
+          waitingForPredict: Boolean(pose?.waitingForPredict),
+          predictPrompt: pose?.predictPrompt || '',
+          variantIndex: pose?.variantIndex || 0,
         });
+        requestAnimationFrame(reportHeight);
+      },
+      onPlaybackStateChange: state => {
+        post({ type: 'boardPlayback', ...state });
+        requestAnimationFrame(reportHeight);
+      },
+      onSpeedChange: speed => {
+        post({ type: 'boardSpeed', boardId: entry.id, speed });
+      },
+      onPredict: info => {
+        post({ type: 'boardPredict', ...info });
+        requestAnimationFrame(reportHeight);
+      },
+      onVariantChange: info => {
+        post({ type: 'boardVariant', ...info });
         requestAnimationFrame(reportHeight);
       },
     });
@@ -79,7 +115,31 @@
     window.setBoardTheme = isDark => {
       document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
     };
-    window.DURATION = ctrl.timeline.totalDuration;
+    window.setBoardFontScale = scale => {
+      document.documentElement.style.setProperty('--ab-font-scale', String(clampScale(scale)));
+      requestAnimationFrame(reportHeight);
+    };
+    window.setBoardVoiceSync = enabled => {
+      ctrl.setVoiceSync(Boolean(enabled));
+    };
+    window.setBoardVariant = idx => {
+      const next = ctrl.setVariant(idx);
+      requestAnimationFrame(reportHeight);
+      return next;
+    };
+    window.boardAdvanceFromVoice = () => ctrl.advanceFromVoice();
+    window.boardSetPlaying = playing => {
+      if (playing) ctrl.play();
+      else ctrl.pause();
+    };
+    window.boardGetStepContext = () => ctrl.getActiveStepContext();
+
+    Object.defineProperty(window, 'DURATION', {
+      configurable: true,
+      get() {
+        return ctrl.getTimeline().totalDuration;
+      },
+    });
     window.seek = t => {
       const pose = ctrl.seek(t);
       requestAnimationFrame(reportHeight);

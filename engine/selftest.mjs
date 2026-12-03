@@ -3190,15 +3190,32 @@ C.check('samples: n + 1 points, both ends', samples(0, 1, 4, x => x * x).length 
 
   const tl = buildBoardTimeline([
     { id: 's1', label: 'Sizes', math: '{given:4 × 6} = {given:24}', reason: 'Multiply sizes', duration: 2.0, pause: 1.0 },
+    {
+      id: 'g1',
+      label: 'Predict the sign',
+      kind: 'predict-gate',
+      math: '{moves:(−1) × (−1)} = ?',
+      reason: 'Two about-turns bring you back.',
+      duration: 1.5,
+      pause: 0.5,
+      predict: {
+        prompt: 'Will the answer be positive or negative?',
+        choices: [
+          { id: 'pos', label: 'Positive', role: 'proven', isCorrect: true, feedback: 'Two minus signs turn around twice.' },
+          { id: 'neg', label: 'Negative', role: 'moves', isCorrect: false, feedback: 'One minus turns back, the second turns forward.' },
+        ],
+      },
+    },
     { id: 's2', label: 'Signs', math: '{moves:(−1) × (−1)} = {proven:+1}', reason: 'Two about-turns', duration: 3.0, pause: 0.5 },
     { id: 's3', label: 'Trap', kind: 'mistake', math: '−3 − 4 = −7', reason: 'Walk left', duration: 2.0, pause: 0.5 },
   ]);
 
   // Property check: monotonic progress, bounded stepIndex, order-independent seek(t)
-  let monoOk = tl.count === 3 && near(tl.totalDuration, 9.0, 1e-9);
+  let monoOk = tl.count === 4 && near(tl.totalDuration, 11.0, 1e-9)
+    && tl.beats[1].kind === 'predict-gate' && tl.beats[1].predict.choices.length === 2;
   let prevProg = -1;
-  for (let i = 0; i <= 36; i++) {
-    const t = (i / 36) * tl.totalDuration;
+  for (let i = 0; i <= 44; i++) {
+    const t = (i / 44) * tl.totalDuration;
     const p1 = boardPoseAt(tl, t);
     const p2 = boardPoseAt(tl, t);
     if (p1.progress < prevProg - 1e-12 || p1.stepIndex !== p2.stepIndex || !near(p1.eased, p2.eased, 1e-12)) monoOk = false;
@@ -3213,15 +3230,15 @@ C.check('samples: n + 1 points, both ends', samples(0, 1, 4, x => x * x).length 
     sayBack: 'Two {moves:about-turns} face forward.',
   }, tl);
 
-  C.check('engine/board.js: Byrne math typesetter, timeline monotonicity, seek determinism, and Text Solution renderer work cleanly',
+  C.check('engine/board.js: Byrne math typesetter, predict-gate timeline, seek determinism, and Text Solution renderer work cleanly',
     BOARD_SPEEDS.includes(1)
     && formatBoardTime(0) === '0:00' && formatBoardTime(75) === '1:15'
     && mathOk && monoOk
     && pNeg.t === 0 && pNeg.stepIndex === 0
-    && near(pOver.t, tl.totalDuration, 1e-9) && pOver.isComplete && pOver.stepIndex === 2
+    && near(pOver.t, tl.totalDuration, 1e-9) && pOver.isComplete && pOver.stepIndex === 3
     && near(pStep1Settled.stepProgress, 1, 1e-9) && pStep1Settled.stepIndex === 0
     && pStep2Start.stepIndex === 1 && near(pStep2Start.stepProgress, 0, 1e-9)
-    && txtHtml.includes('class="ab-text-list"') && txtHtml.includes('Watch out') && txtHtml.includes('Say it back'));
+    && txtHtml.includes('class="ab-text-list"') && txtHtml.includes('Watch out') && txtHtml.includes('ab-text-predict') && txtHtml.includes('Say it back'));
 
   const { stripByrneMarkup } = await import('./board.js');
   const { BOARD_DIAGRAM_PRIMITIVES } = await import('./board_diagrams.js');
@@ -3247,14 +3264,57 @@ C.check('samples: n + 1 points, both ends', samples(0, 1, 4, x => x * x).length 
     angleDiagram: { lines: [{ x1: 60, y1: 140, x2: 380, y2: 140 }], arcs: [{ cx: 220, cy: 140, r: 28, startDeg: 0, endDeg: 60, label: '60°' }] },
     shapeGeometry: { polygons: [{ points: [[120, 200], [260, 200], [260, 110]] }] },
     probTree: { nodes: [{ id: 'r', x: 70, y: 140, label: '100' }, { id: 'a', x: 220, y: 100, label: '40' }], edges: [{ from: 'r', to: 'a', label: '0.4' }] },
-    vectorMatrix: { parallelogram: { i: [2, 0.5], j: [0.5, 2] }, vectors: [{ to: [2, 1], label: 'a' }] },
+    vectorMatrix: { parallelogram: { i: [2, 0.5], j: [0.5, 2] }, eigenAxes: [{ dir: [1, 1], label: 'λ=3' }], dotAngle: { a: [1, 0], b: [0, 1], label: '90°' }, vectors: [{ to: [2, 1], label: 'a' }] },
+    truthTable: { cols: ['P', 'Q', 'P → Q'], rows: [{ cells: ['T', 'T', 'T'] }, { cells: ['T', 'F', 'F'], highlight: true, role: 'moves' }] },
+    rightTriangleTrig: { adjLabel: '5 m', oppLabel: '2 m', hypLabel: 'ramp', angleLabel: 'θ', ratioText: 'tan θ = 2 / 5' },
+    pegboardBell: { pegRows: 4, counts: [1, 4, 6, 4, 1], highlightIndex: 2 },
+    compassLocus: { arcs: [{ cx: 180, cy: 160, r: 50 }], segments: [{ x1: 180, y1: 160, x2: 260, y2: 160 }], points: [{ x: 180, y: 160, label: 'A' }] },
+    transformGrid: { object: [[1, 1], [3, 1], [1, 3]], image: [[-1, 1], [-3, 1], [-1, 3]], mirrorLine: [[0, -3], [0, 3]], mirrorLabel: 'x = 0' },
+    boxStemPlot: { min: 0, max: 100, low: 15, q1: 35, median: 52, q3: 70, high: 90, iqrLabel: 'IQR = 35' },
   };
-  const all12Valid = Object.keys(BOARD_DIAGRAM_PRIMITIVES).length === 12
+  const all18Valid = Object.keys(BOARD_DIAGRAM_PRIMITIVES).length === 18
     && Object.entries(BOARD_DIAGRAM_PRIMITIVES).every(([k, fn]) => {
-      const svg = fn(diagConfigs[k], { eased: 0.75 });
-      return typeof svg === 'string' && svg.startsWith('<svg') && svg.endsWith('</svg>');
+      return [0, 0.5, 1].every(eased => {
+        const svg = fn(diagConfigs[k], { eased });
+        return typeof svg === 'string' && svg.startsWith('<svg') && svg.endsWith('</svg>') && !/\bNaN\b|\bundefined\b/.test(svg);
+      });
     });
-  C.check('engine/board_diagrams.js & stripByrneMarkup: all 12 pure Byrne SVG primitives and voice markup stripping work cleanly',
-    plainSpoken === 'Divide 24 over 3 to get 8 and square root of 9.' && extOk && vennUnique && all12Valid);
+  C.check('engine/board_diagrams.js & stripByrneMarkup: all 18 pure Byrne SVG primitives and voice markup stripping work cleanly',
+    plainSpoken === 'Divide 24 over 3 to get 8 and square root of 9.' && extOk && vennUnique && all18Valid);
+
+  // Science notation, ion charges, reversible arrows, science-aware TTS, subject presets, and pure-leaf board_element
+  const { BOARD_SUBJECT_PRESETS } = await import('./board.js');
+  const { HALO, esc: bdEsc, svgWrap, clamp: bdClamp, clamp01: bdClamp01, lerp: bdLerp } = await import('./board_diagrams.js');
+  const { AtlasBoardElement, defineAtlasBoardElement } = await import('./board_element.js');
+  const sciHtml = renderByrneMathHTML('Na^+ + Cl^- -> NaCl, Fe^2+ + SO_4^{2-} <=> FeSO_4, \\Delta H \\xrightleftharpoons{Fe} 2NH_3, 9.8 m s^{-2}, \\lambda \\Omega \\mu \\theta \\pi \\circ');
+  const sciHtmlOk = sciHtml.includes('<sup class="ab-sup ab-charge">+</sup>')
+    && sciHtml.includes('<sup class="ab-sup ab-charge">−</sup>')
+    && sciHtml.includes('<sup class="ab-sup ab-charge">2+</sup>')
+    && sciHtml.includes('<sup class="ab-sup ab-charge">2−</sup>')
+    && sciHtml.includes('<sup class="ab-sup">-2</sup>')
+    && sciHtml.includes('ab-eq-arrow')
+    && sciHtml.includes('⇌')
+    && sciHtml.includes('Δ') && sciHtml.includes('λ') && sciHtml.includes('Ω')
+    && sciHtml.includes('μ') && sciHtml.includes('θ') && sciHtml.includes('π') && sciHtml.includes('°')
+    && !sciHtml.includes('\\');
+  const spokenFe = stripByrneMarkup('Fe^{2+} + SO_4^{2-} -> FeSO_4', { subject: 'chemistry' });
+  const spokenNa = stripByrneMarkup('Na^+ + OH^- <=> H_2O + CO_2', { subject: 'chemistry' });
+  const spokenSi = stripByrneMarkup('a = 9.8 m s^{-2} and x^{-2} + y^2');
+  const sciSpokenOk = spokenFe === 'Fe 2 plus + S O 4 2 minus reacts to form Fe S O 4'
+    && spokenNa === 'Na plus + O H minus is in equilibrium with H 2 O + C O 2'
+    && spokenSi === 'a = 9.8 metres per second squared and x to the power of -2 + y squared';
+  const presetsOk = ['maths', 'physics', 'chemistry', 'biology'].every(k =>
+    BOARD_SUBJECT_PRESETS[k]?.legend?.length === 3
+    && Boolean(BOARD_SUBJECT_PRESETS[k]?.variantLabel)
+    && Boolean(BOARD_SUBJECT_PRESETS[k]?.textModeLabel)
+    && Boolean(BOARD_SUBJECT_PRESETS[k]?.diagramAriaLabel));
+  const elemOk = typeof AtlasBoardElement === 'function'
+    && typeof defineAtlasBoardElement === 'function'
+    && ['src', 'board', 'subject', 'variant', 'theme', 'mode'].every(a => AtlasBoardElement.observedAttributes.includes(a))
+    && typeof HALO === 'string' && typeof bdEsc === 'function' && typeof svgWrap === 'function'
+    && typeof bdClamp === 'function' && typeof bdClamp01 === 'function' && typeof bdLerp === 'function';
+  C.check('engine/board.js science extensions & board_element.js: ion charges, reversible arrows, science TTS, 4 subject presets & pure-leaf Web Component',
+    sciHtmlOk && sciSpokenOk && presetsOk && elemOk,
+    `sciHtmlOk=${sciHtmlOk} spokenFe="${spokenFe}" spokenNa="${spokenNa}" spokenSi="${spokenSi}" presetsOk=${presetsOk} elemOk=${elemOk}`);
 }
 C.report();

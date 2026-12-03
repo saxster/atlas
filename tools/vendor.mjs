@@ -18,17 +18,37 @@ const target = (from, spec) => spec.startsWith('@saxster/atlas/')
   ? (spec.startsWith('@saxster/atlas/adapters/') ? spec.slice('@saxster/atlas/'.length) : 'engine/' + spec.slice('@saxster/atlas/'.length))
   : path.normalize(path.join(path.dirname(from), spec));
 const files = new Set();
+const addStatic = rel => {
+  const abs = path.join(ROOT, rel);
+  if (!fs.existsSync(abs)) throw new Error(`missing ${rel}`);
+  files.add(rel);
+};
 const walk = rel => {
   if (files.has(rel)) return;
   const abs = path.join(ROOT, rel);
   if (!fs.existsSync(abs)) throw new Error(`missing ${rel}`);
   files.add(rel);
+  if (!/\.m?js$/.test(rel)) return;
   // imports only: block comments and whole-line comments (a usage example) are not code
   const src = fs.readFileSync(abs, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   for (const [, , , spec] of src.matchAll(SPEC)) walk(target(rel, spec));
 };
 walk('adapters/kym-live.js');
 for (const c of chapters) {
+  const dirAbs = path.join(ROOT, c);
+  const manifestAbs = path.join(dirAbs, 'manifest.json');
+  if (c.endsWith('/boards') && fs.existsSync(manifestAbs)) {
+    addStatic(path.join(c, 'manifest.json'));
+    addStatic('engine/board.css');
+    walk('engine/board.js');
+    walk('engine/board_element.js');
+    if (fs.existsSync(path.join(dirAbs, 'model.js'))) walk(path.join(c, 'model.js'));
+    const volFiles = fs.readdirSync(dirAbs)
+      .filter(f => /^vol\d+\.js$/.test(f))
+      .sort();
+    for (const vf of volFiles) walk(path.join(c, vf));
+    continue;
+  }
   const entry = fs.existsSync(path.join(ROOT, c, 'chapter.js')) ? 'chapter.js' : 'figure.js';
   walk(path.join(c, entry));
 }

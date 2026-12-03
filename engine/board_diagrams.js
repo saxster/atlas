@@ -1,7 +1,8 @@
-// engine/board_diagrams.js — 12 pure-leaf Byrne paper-and-ink 2D SVG diagram renderers for animated math boards.
+// engine/board_diagrams.js — 18 pure-leaf Byrne paper-and-ink 2D SVG diagram renderers for animated boards.
 // Zero DOM, zero Three.js, zero Node built-ins: pure functions of (state, pose) for deterministic ?render & live scrubbing.
 
 import { lerp, clamp, clamp01 } from './motion.js';
+export { lerp, clamp, clamp01 };
 
 export const B_COL = Object.freeze({
   ink: 'var(--ab-ink, #1d2422)',
@@ -37,22 +38,22 @@ export const fmtNum = n => {
   return r < 0 ? `−${Math.abs(r)}` : String(r);
 };
 
-const esc = s => String(s ?? '')
+export const esc = s => String(s ?? '')
   .replace(/&/g, '&amp;')
   .replace(/</g, '&lt;')
   .replace(/>/g, '&gt;')
   .replace(/"/g, '&quot;');
 
-const HALO = `paint-order:stroke;stroke:${B_COL.surf};stroke-width:5px;stroke-linejoin:round`;
+export const HALO = `paint-order:stroke;stroke:${B_COL.surf};stroke-width:5px;stroke-linejoin:round`;
 
-function svgWrap(W, H, ariaLabel, banner, badges = [], body = '') {
+export function svgWrap(W, H, ariaLabel, banner, badges = [], body = '') {
   const bText = banner
     ? `<text x="18" y="22" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" letter-spacing="0.8" fill="${B_COL.muted}">${esc(banner)}</text>`
     : '';
   let bx = 18;
   const badgeSvg = (badges || []).map(b => {
     const col = roleColor(b.role, B_COL.ink);
-    const w = Math.max(82, Math.min(185, String(b.text || '').length * 7.2 + 24));
+    const w = Math.max(82, Math.min(W - bx - 16, String(b.text || '').length * 7.2 + 24));
     const el = `<rect x="${bx}" y="31" width="${w.toFixed(0)}" height="23" rx="11.5" fill="none" stroke="${col}" stroke-width="1.5"/>` +
       `<text x="${(bx + w / 2).toFixed(1)}" y="46.5" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" font-weight="600" fill="${b.role === 'stays' ? B_COL.ink : col}">${esc(b.text)}</text>`;
     bx += w + 8;
@@ -615,11 +616,295 @@ export function drawVectorMatrix(cfg = {}, pose = { eased: 1 }) {
       (v.label ? `<text x="${((x1 + x2) / 2 + (v.dx ?? 10)).toFixed(1)}" y="${((y1 + y2) / 2 + (v.dy ?? -8)).toFixed(1)}" font-family="Georgia, serif" font-size="13.5" font-weight="700" fill="${col}" style="${HALO}">${esc(v.label)}</text>` : '');
   }).join('');
 
+  // Optional eigen axes (dashed invariant lines through origin)
+  const eigenSvg = (cfg.eigenAxes || []).map(ax => {
+    const [dx, dy] = ax.dir || [1, 0];
+    const len = Math.hypot(dx, dy) || 1;
+    const ux = (dx / len) * 5.2, uy = (dy / len) * 5.2;
+    const [x1, y1] = pt(-ux, -uy), [x2, y2] = pt(ux, uy);
+    const col = roleColor(ax.role, B_COL.proven);
+    return `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${col}" stroke-width="1.6" stroke-dasharray="5 3" opacity="0.72"/>` +
+      (ax.label ? `<text x="${pt(ux * 0.65, uy * 0.65)[0].toFixed(1)}" y="${(pt(ux * 0.65, uy * 0.65)[1] - 6).toFixed(1)}" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700" fill="${col}" style="${HALO}">${esc(ax.label)}</text>` : '');
+  }).join('');
+
+  // Optional right-angle or angle-between-vectors marker
+  let dotSvg = '';
+  if (cfg.dotAngle) {
+    const [ax, ay] = cfg.dotAngle.a || [1, 0];
+    const [bx, by] = cfg.dotAngle.b || [0, 1];
+    const la = Math.hypot(ax, ay) || 1, lb = Math.hypot(bx, by) || 1;
+    const s = 0.45;
+    const p1 = pt((ax / la) * s, (ay / la) * s);
+    const p2 = pt((ax / la + bx / lb) * s, (ay / la + by / lb) * s);
+    const p3 = pt((bx / lb) * s, (by / lb) * s);
+    const col = roleColor(cfg.dotAngle.role, B_COL.proven);
+    dotSvg = `<polyline points="${p1[0].toFixed(1)},${p1[1].toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)} ${p3[0].toFixed(1)},${p3[1].toFixed(1)}" fill="none" stroke="${col}" stroke-width="2"/>` +
+      (cfg.dotAngle.label ? `<text x="${(p2[0] + 10).toFixed(1)}" y="${(p2[1] - 4).toFixed(1)}" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="${col}" style="${HALO}">${esc(cfg.dotAngle.label)}</text>` : '');
+  }
+
   const axes = `<line x1="28" y1="${oy}" x2="${W - 24}" y2="${oy}" stroke="${B_COL.ink}" stroke-width="1.6"/>` +
     `<line x1="${ox}" y1="62" x2="${ox}" y2="244" stroke="${B_COL.ink}" stroke-width="1.6"/>` +
     `<circle cx="${ox}" cy="${oy}" r="4" fill="${B_COL.ink}"/>`;
 
-  return svgWrap(W, H, cfg.ariaLabel || 'Vector and matrix grid diagram', cfg.banner, cfg.badges, `${grid.join('')}${polySvg}${axes}${vecSvg}`);
+  return svgWrap(W, H, cfg.ariaLabel || 'Vector and matrix grid diagram', cfg.banner, cfg.badges, `${grid.join('')}${eigenSvg}${polySvg}${axes}${dotSvg}${vecSvg}`);
+}
+
+// 13. Logic Truth Table (Ch 0 implication, contrapositive, De Morgan)
+export function drawTruthTable(cfg = {}, pose = { eased: 1 }) {
+  const W = 440, H = 264;
+  const u = clamp01(pose?.eased ?? 1);
+  const cols = cfg.cols || ['P', 'Q', 'P → Q'];
+  const rows = cfg.rows || [];
+  const x0 = 26, y0 = 66, tw = W - 52;
+  const colW = tw / Math.max(1, cols.length);
+  const rowH = Math.min(36, Math.floor(172 / Math.max(1, rows.length + 1)));
+
+  const headSvg = cols.map((c, ci) => {
+    const x = x0 + ci * colW;
+    const isLast = ci === cols.length - 1;
+    const fill = isLast ? B_COL.stays : B_COL.paper;
+    return `<rect x="${x.toFixed(1)}" y="${y0}" width="${colW.toFixed(1)}" height="${rowH}" fill="${fill}" fill-opacity="${isLast ? '0.24' : '1'}" stroke="${B_COL.faint}" stroke-width="1.2"/>` +
+      `<text x="${(x + colW / 2).toFixed(1)}" y="${(y0 + rowH / 2 + 4.5).toFixed(1)}" text-anchor="middle" font-family="ui-monospace, monospace" font-size="12" font-weight="700" fill="${B_COL.ink}">${esc(c)}</text>`;
+  }).join('');
+
+  const bodySvg = rows.map((r, ri) => {
+    const cells = Array.isArray(r) ? r : (r.cells || []);
+    const highlight = !Array.isArray(r) && Boolean(r.highlight);
+    const role = !Array.isArray(r) ? r.role : null;
+    const ry = y0 + (ri + 1) * rowH;
+    const opacity = ri === rows.length - 1 ? (0.35 + 0.65 * u).toFixed(2) : '1';
+    const rowFill = highlight ? roleColor(role, B_COL.proven) : B_COL.surf;
+    return `<g opacity="${opacity}">` + cells.map((val, ci) => {
+      const x = x0 + ci * colW;
+      const isFalse = String(val).toUpperCase() === 'F';
+      const txtCol = highlight && ci === cells.length - 1 ? roleColor(role, B_COL.proven) : (isFalse ? B_COL.moves : B_COL.ink);
+      return `<rect x="${x.toFixed(1)}" y="${ry}" width="${colW.toFixed(1)}" height="${rowH}" fill="${rowFill}" fill-opacity="${highlight ? '0.14' : '1'}" stroke="${highlight ? rowFill : B_COL.faint}" stroke-width="${highlight ? '1.8' : '1.1'}"/>` +
+        `<text x="${(x + colW / 2).toFixed(1)}" y="${(ry + rowH / 2 + 4.5).toFixed(1)}" text-anchor="middle" font-family="Georgia, serif" font-size="13.5" font-weight="${highlight ? '700' : '600'}" fill="${txtCol}">${esc(val)}</text>`;
+    }).join('') + `</g>`;
+  }).join('');
+
+  const noteSvg = cfg.note
+    ? `<text x="${W / 2}" y="${H - 14}" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="${B_COL.given}">${esc(cfg.note)}</text>`
+    : '';
+
+  return svgWrap(W, H, cfg.ariaLabel || 'Truth table diagram', cfg.banner, cfg.badges, `${headSvg}${bodySvg}${noteSvg}`);
+}
+
+// 14. Right-Triangle & General Trigonometry (Ch 12 SOHCAHTOA, sine/cosine rules)
+export function drawRightTriangleTrig(cfg = {}, pose = { eased: 1 }) {
+  const W = 440, H = 264;
+  const u = clamp01(pose?.eased ?? 1);
+  const A = cfg.A || [76, 214];
+  const B = cfg.B || [330, 214];
+  const C = cfg.C || [330, 92];
+  const rightAt = cfg.rightAt ?? 'B';
+
+  const fillSvg = `<polygon points="${A[0]},${A[1]} ${B[0]},${B[1]} ${C[0]},${C[1]}" fill="${B_COL.given}" fill-opacity="0.08"/>`;
+  const sideSpec = [
+    { from: A, to: B, label: cfg.adjLabel, role: cfg.adjRole || 'given', dx: 0, dy: 20 },
+    { from: B, to: C, label: cfg.oppLabel, role: cfg.oppRole || 'moves', dx: 14, dy: 4, anchor: 'start' },
+    { from: A, to: C, label: cfg.hypLabel, role: cfg.hypRole || 'stays', dx: -14, dy: -10, anchor: 'end' },
+  ];
+  const sidesSvg = sideSpec.map((s, idx) => {
+    const col = roleColor(s.role, B_COL.ink);
+    const p = idx === 2 ? (0.4 + 0.6 * u) : 1;
+    const tx = lerp(s.from[0], s.to[0], p), ty = lerp(s.from[1], s.to[1], p);
+    const mx = (s.from[0] + s.to[0]) / 2 + s.dx, my = (s.from[1] + s.to[1]) / 2 + s.dy;
+    return `<line x1="${s.from[0]}" y1="${s.from[1]}" x2="${tx.toFixed(1)}" y2="${ty.toFixed(1)}" stroke="${col}" stroke-width="3" stroke-linecap="round"/>` +
+      (s.label ? `<text x="${mx.toFixed(1)}" y="${my.toFixed(1)}" text-anchor="${s.anchor || 'middle'}" font-family="Georgia, serif" font-size="13.5" font-weight="700" fill="${s.role === 'stays' ? B_COL.staysText : col}" style="${HALO}">${esc(s.label)}</text>` : '');
+  }).join('');
+
+  let sqSvg = '';
+  if (rightAt === 'B') {
+    sqSvg = `<polyline points="${B[0] - 16},${B[1]} ${B[0] - 16},${B[1] - 16} ${B[0]},${B[1] - 16}" fill="none" stroke="${B_COL.ink}" stroke-width="1.8"/>`;
+  }
+  const angRad = Math.atan2(A[1] - C[1], C[0] - A[0]);
+  const r = 34;
+  const ax = A[0] + r, ay = A[1];
+  const bx = A[0] + r * Math.cos(angRad), by = A[1] - r * Math.sin(angRad);
+  const arcSvg = cfg.angleLabel
+    ? `<path d="M ${ax.toFixed(1)} ${ay.toFixed(1)} A ${r} ${r} 0 0 0 ${bx.toFixed(1)} ${by.toFixed(1)}" fill="none" stroke="${B_COL.moves}" stroke-width="2.2"/>` +
+      `<text x="${(A[0] + r + 14).toFixed(1)}" y="${(A[1] - 10).toFixed(1)}" font-family="ui-monospace, monospace" font-size="12" font-weight="700" fill="${B_COL.moves}" style="${HALO}">${esc(cfg.angleLabel)}</text>`
+    : '';
+  const ratioSvg = cfg.ratioText
+    ? `<rect x="26" y="64" width="164" height="30" rx="8" fill="${B_COL.surf}" stroke="${B_COL.proven}" stroke-width="1.6"/>` +
+      `<text x="108" y="83" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11.5" font-weight="700" fill="${B_COL.proven}">${esc(cfg.ratioText)}</text>`
+    : '';
+
+  return svgWrap(W, H, cfg.ariaLabel || 'Trigonometry triangle diagram', cfg.banner, cfg.badges, `${fillSvg}${sqSvg}${arcSvg}${sidesSvg}${ratioSvg}`);
+}
+
+// 15. Galton Pegboard & Bell Curve / Sample Wobble (Ch 15.4 & Ch 13.4)
+export function drawPegboardBell(cfg = {}, pose = { eased: 1 }) {
+  const W = 440, H = 264;
+  const u = clamp01(pose?.eased ?? 1);
+  const counts = cfg.counts || [1, 6, 15, 20, 15, 6, 1];
+  const labels = cfg.labels || counts.map((_, i) => String(i));
+  const maxC = Math.max(1, ...counts);
+  const rows = Math.min(6, Math.max(0, Number(cfg.pegRows ?? 4)));
+  const x0 = 42, x1 = W - 42, barBaseY = 232, barMaxH = rows > 0 ? 86 : 136;
+
+  // Pegs
+  let pegSvg = '';
+  if (rows > 0) {
+    for (let r = 0; r < rows; r++) {
+      const py = 74 + r * 17;
+      for (let c = 0; c <= r; c++) {
+        const px = W / 2 + (c - r / 2) * 26;
+        pegSvg += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="3.2" fill="${B_COL.given}" opacity="0.72"/>`;
+      }
+    }
+  }
+
+  // Bars + bell curve overlay
+  const stepW = (x1 - x0) / Math.max(1, counts.length);
+  const barW = Math.max(14, stepW - 8);
+  const curvePts = [];
+  const barsSvg = counts.map((val, idx) => {
+    const cx = x0 + (idx + 0.5) * stepW;
+    const h = (val / maxC) * barMaxH * (0.2 + 0.8 * u);
+    const y = barBaseY - h;
+    curvePts.push([cx, y]);
+    const isHi = cfg.highlightIndex === idx;
+    const col = isHi ? B_COL.moves : B_COL.given;
+    return `<rect x="${(cx - barW / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${col}" fill-opacity="${isHi ? '0.28' : '0.16'}" stroke="${col}" stroke-width="${isHi ? '2.2' : '1.4'}"/>` +
+      `<text x="${cx.toFixed(1)}" y="${(y - 5).toFixed(1)}" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700" fill="${col}">${esc(val)}</text>` +
+      `<text x="${cx.toFixed(1)}" y="${barBaseY + 15}" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" fill="${B_COL.muted}">${esc(labels[idx] ?? idx)}</text>`;
+  }).join('');
+
+  const curveSvg = cfg.showCurve !== false && curvePts.length >= 3
+    ? `<polyline points="${curvePts.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ')}" fill="none" stroke="${B_COL.proven}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`
+    : '';
+  const baseLine = `<line x1="${x0 - 8}" y1="${barBaseY}" x2="${x1 + 8}" y2="${barBaseY}" stroke="${B_COL.ink}" stroke-width="1.5"/>`;
+
+  return svgWrap(W, H, cfg.ariaLabel || 'Pegboard and bell distribution diagram', cfg.banner, cfg.badges, `${pegSvg}${baseLine}${barsSvg}${curveSvg}`);
+}
+
+// 16. Compass Construction, Loci & Solids Net (Ch 9)
+export function drawCompassLocus(cfg = {}, pose = { eased: 1 }) {
+  const W = 440, H = 264;
+  const u = clamp01(pose?.eased ?? 1);
+  const arcsSvg = (cfg.arcs || []).map(a => {
+    const col = roleColor(a.role, B_COL.given);
+    const r = a.r ?? 60;
+    const dash = a.dashed !== false ? 'stroke-dasharray="5 3"' : '';
+    return `<circle cx="${a.cx}" cy="${a.cy}" r="${(r * (a.animate ? u : 1)).toFixed(1)}" fill="${a.fill ? col : 'none'}" fill-opacity="0.08" stroke="${col}" stroke-width="1.8" ${dash}/>`;
+  }).join('');
+
+  const segsSvg = (cfg.segments || []).map(s => {
+    const col = roleColor(s.role, B_COL.ink);
+    const p = s.animate ? u : 1;
+    const tx = lerp(s.x1, s.x2, p), ty = lerp(s.y1, s.y2, p);
+    return `<line x1="${s.x1}" y1="${s.y1}" x2="${tx.toFixed(1)}" y2="${ty.toFixed(1)}" stroke="${col}" stroke-width="${s.width ?? 2.4}" ${s.dashed ? 'stroke-dasharray="5 3"' : ''} stroke-linecap="round"/>` +
+      (s.label ? `<text x="${((s.x1 + s.x2) / 2 + (s.dx ?? 0)).toFixed(1)}" y="${((s.y1 + s.y2) / 2 + (s.dy ?? -8)).toFixed(1)}" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="${col}" style="${HALO}">${esc(s.label)}</text>` : '');
+  }).join('');
+
+  const ptsSvg = (cfg.points || []).map(p => {
+    const col = roleColor(p.role, B_COL.ink);
+    return `<circle cx="${p.x}" cy="${p.y}" r="${p.r ?? 4.5}" fill="${col}"/>` +
+      (p.label ? `<text x="${(p.x + (p.dx ?? 9)).toFixed(1)}" y="${(p.y + (p.dy ?? -7)).toFixed(1)}" font-family="Georgia, serif" font-size="13" font-weight="700" fill="${col}" style="${HALO}">${esc(p.label)}</text>` : '');
+  }).join('');
+
+  return svgWrap(W, H, cfg.ariaLabel || 'Compass and locus diagram', cfg.banner, cfg.badges, `${arcsSvg}${segsSvg}${ptsSvg}`);
+}
+
+// 17. Coordinate Transformation Grid (Ch 11 translation, reflection, rotation, enlargement)
+export function drawTransformGrid(cfg = {}, pose = { eased: 1 }) {
+  const W = 440, H = 264;
+  const u = clamp01(pose?.eased ?? 1);
+  const ox = cfg.ox ?? 220, oy = cfg.oy ?? 156, scale = cfg.scale ?? 22;
+  const pt = (x, y) => [ox + x * scale, oy - y * scale];
+
+  const grid = [];
+  for (let gx = -8; gx <= 8; gx++) {
+    const [x] = pt(gx, 0);
+    if (x >= 26 && x <= W - 26) grid.push(`<line x1="${x}" y1="62" x2="${x}" y2="246" stroke="${B_COL.faint}" stroke-width="1"/>`);
+  }
+  for (let gy = -4; gy <= 4; gy++) {
+    const [, y] = pt(0, gy);
+    if (y >= 62 && y <= 246) grid.push(`<line x1="26" y1="${y}" x2="${W - 26}" y2="${y}" stroke="${B_COL.faint}" stroke-width="1"/>`);
+  }
+  const axes = `<line x1="26" y1="${oy}" x2="${W - 26}" y2="${oy}" stroke="${B_COL.ink}" stroke-width="1.5"/>` +
+    `<line x1="${ox}" y1="62" x2="${ox}" y2="246" stroke="${B_COL.ink}" stroke-width="1.5"/>`;
+
+  let mirrorSvg = '';
+  if (cfg.mirrorLine) {
+    const [a, b] = cfg.mirrorLine;
+    const [x1, y1] = pt(a[0], a[1]), [x2, y2] = pt(b[0], b[1]);
+    mirrorSvg = `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${B_COL.staysText}" stroke-width="2.2" stroke-dasharray="6 3"/>` +
+      (cfg.mirrorLabel ? `<text x="${(x2 - 8).toFixed(1)}" y="${(y2 - 6).toFixed(1)}" text-anchor="end" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700" fill="${B_COL.staysText}" style="${HALO}">${esc(cfg.mirrorLabel)}</text>` : '');
+  }
+
+  const drawPoly = (coords, role, label, dashed = false) => {
+    if (!coords?.length) return '';
+    const pts = coords.map(([x, y]) => pt(x, y));
+    const col = roleColor(role, B_COL.given);
+    const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length;
+    const cy = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+    return `<polygon points="${pts.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ')}" fill="${col}" fill-opacity="0.16" stroke="${col}" stroke-width="2.2" ${dashed ? 'stroke-dasharray="4 3"' : ''}/>` +
+      (label ? `<text x="${cx.toFixed(1)}" y="${(cy + 4).toFixed(1)}" text-anchor="middle" font-family="Georgia, serif" font-size="12.5" font-weight="700" fill="${col}" style="${HALO}">${esc(label)}</text>` : '');
+  };
+
+  const objSvg = drawPoly(cfg.object, 'given', cfg.objectLabel || 'A');
+  const animImage = (cfg.object && cfg.image && cfg.object.length === cfg.image.length)
+    ? cfg.object.map((p, i) => [lerp(p[0], cfg.image[i][0], u), lerp(p[1], cfg.image[i][1], u)])
+    : cfg.image;
+  const imgSvg = drawPoly(animImage, cfg.imageRole || 'moves', cfg.imageLabel || "A'");
+
+  let centreSvg = '';
+  if (cfg.centre) {
+    const [cx, cy] = pt(cfg.centre[0], cfg.centre[1]);
+    centreSvg = `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4.5" fill="${B_COL.proven}"/>` +
+      `<text x="${(cx + 8).toFixed(1)}" y="${(cy - 6).toFixed(1)}" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700" fill="${B_COL.proven}" style="${HALO}">${esc(cfg.centreLabel || 'Centre')}</text>`;
+  }
+
+  return svgWrap(W, H, cfg.ariaLabel || 'Geometric transformation grid', cfg.banner, cfg.badges, `${grid.join('')}${axes}${mirrorSvg}${objSvg}${imgSvg}${centreSvg}`);
+}
+
+// 18. Box Plot, Stem-and-Leaf & Moving Average Strip (Ch 14)
+export function drawBoxStemPlot(cfg = {}, pose = { eased: 1 }) {
+  const W = 440, H = 264;
+  const u = clamp01(pose?.eased ?? 1);
+  if (cfg.mode === 'stem') {
+    const rows = cfg.rows || [];
+    const xLine = 112;
+    let body = `<line x1="${xLine}" y1="68" x2="${xLine}" y2="236" stroke="${B_COL.ink}" stroke-width="2"/>` +
+      `<text x="${xLine - 16}" y="80" text-anchor="end" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700" fill="${B_COL.muted}">STEM</text>` +
+      `<text x="${xLine + 16}" y="80" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700" fill="${B_COL.muted}">LEAVES</text>`;
+    rows.forEach((r, idx) => {
+      const y = 108 + idx * 30;
+      const leaves = Array.isArray(r.leaves) ? r.leaves.join('   ') : String(r.leaves || '');
+      const col = r.highlight ? B_COL.moves : B_COL.ink;
+      body += `<text x="${xLine - 16}" y="${y}" text-anchor="end" font-family="ui-monospace, monospace" font-size="14" font-weight="700" fill="${B_COL.given}">${esc(r.stem)}</text>` +
+        `<text x="${xLine + 16}" y="${y}" font-family="ui-monospace, monospace" font-size="14" font-weight="700" fill="${col}" opacity="${(0.35 + 0.65 * u).toFixed(2)}">${esc(leaves)}</text>`;
+    });
+    if (cfg.keyLabel) {
+      body += `<text x="26" y="248" font-family="ui-monospace, monospace" font-size="11" font-weight="600" fill="${B_COL.proven}">${esc(cfg.keyLabel)}</text>`;
+    }
+    return svgWrap(W, H, cfg.ariaLabel || 'Stem and leaf diagram', cfg.banner, cfg.badges, body);
+  }
+
+  // Box-and-whisker IQR plot
+  const minV = cfg.min ?? 0, maxV = cfg.max ?? 100;
+  const xOf = v => 38 + ((v - minV) / Math.max(1e-6, maxV - minV)) * (W - 76);
+  const cy = 148, bh = 54;
+  const lo = xOf(cfg.low ?? 10), q1 = xOf(cfg.q1 ?? 30), med = xOf(cfg.median ?? 50), q3 = xOf(cfg.q3 ?? 70), hi = xOf(cfg.high ?? 90);
+  const axis = `<line x1="34" y1="212" x2="${W - 34}" y2="212" stroke="${B_COL.ink}" stroke-width="1.5"/>` +
+    [cfg.low, cfg.q1, cfg.median, cfg.q3, cfg.high].filter(v => v !== undefined).map(v =>
+      `<line x1="${xOf(v).toFixed(1)}" y1="207" x2="${xOf(v).toFixed(1)}" y2="217" stroke="${B_COL.ink}" stroke-width="1.4"/>` +
+      `<text x="${xOf(v).toFixed(1)}" y="232" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" fill="${B_COL.muted}">${esc(fmtNum(v))}</text>`
+    ).join('');
+  const boxW = Math.max(6, (q3 - q1) * (0.25 + 0.75 * u));
+  const whiskers = `<line x1="${lo.toFixed(1)}" y1="${cy}" x2="${q1.toFixed(1)}" y2="${cy}" stroke="${B_COL.given}" stroke-width="2.2"/>` +
+    `<line x1="${q3.toFixed(1)}" y1="${cy}" x2="${hi.toFixed(1)}" y2="${cy}" stroke="${B_COL.given}" stroke-width="2.2"/>` +
+    `<line x1="${lo.toFixed(1)}" y1="${cy - 14}" x2="${lo.toFixed(1)}" y2="${cy + 14}" stroke="${B_COL.given}" stroke-width="2.2"/>` +
+    `<line x1="${hi.toFixed(1)}" y1="${cy - 14}" x2="${hi.toFixed(1)}" y2="${cy + 14}" stroke="${B_COL.given}" stroke-width="2.2"/>`;
+  const box = `<rect x="${q1.toFixed(1)}" y="${cy - bh / 2}" width="${boxW.toFixed(1)}" height="${bh}" rx="5" fill="${B_COL.proven}" fill-opacity="0.18" stroke="${B_COL.proven}" stroke-width="2.4"/>` +
+    `<line x1="${med.toFixed(1)}" y1="${cy - bh / 2}" x2="${med.toFixed(1)}" y2="${cy + bh / 2}" stroke="${B_COL.moves}" stroke-width="2.8"/>`;
+  const iqrLbl = cfg.iqrLabel
+    ? `<text x="${((q1 + q3) / 2).toFixed(1)}" y="${cy - bh / 2 - 12}" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11.5" font-weight="700" fill="${B_COL.proven}" style="${HALO}">${esc(cfg.iqrLabel)}</text>`
+    : '';
+  return svgWrap(W, H, cfg.ariaLabel || 'Box plot diagram', cfg.banner, cfg.badges, `${axis}${whiskers}${box}${iqrLbl}`);
 }
 
 export const BOARD_DIAGRAM_PRIMITIVES = Object.freeze({
@@ -635,4 +920,10 @@ export const BOARD_DIAGRAM_PRIMITIVES = Object.freeze({
   shapeGeometry: drawShapeGeometry,
   probTree: drawProbTree,
   vectorMatrix: drawVectorMatrix,
+  truthTable: drawTruthTable,
+  rightTriangleTrig: drawRightTriangleTrig,
+  pegboardBell: drawPegboardBell,
+  compassLocus: drawCompassLocus,
+  transformGrid: drawTransformGrid,
+  boxStemPlot: drawBoxStemPlot,
 });

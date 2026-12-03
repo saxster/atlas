@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 
 export const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 export const EXAMPLES = path.join(ROOT, 'examples');
-export const STANDALONE_SHOWCASES = ['examples/ink-ui', 'examples/maths/boards', 'examples/maths/ch01-board'];
+export const STANDALONE_SHOWCASES = ['examples/ink-ui', 'examples/maths/boards', 'examples/maths/ch01-board', 'examples/physics/boards', 'examples/chemistry/boards', 'examples/biology/boards', 'examples/critical-thinking/boards'];
 export const key = c => c.replace(/\/$/, '').startsWith('examples/') ? c.replace(/\/$/, '') : `examples/${c.replace(/\/$/, '')}`;
 
 export async function subjects() {

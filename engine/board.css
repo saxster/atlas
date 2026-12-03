@@ -2,7 +2,8 @@
    Honors KymMaths / Atlas tokens (--paper, --sheet, --ink, --muted, --faint, --proton, --electron, --neutron, --green),
    single filled primary button per card, >=44px touch targets, hover-gated states, and prefers-reduced-motion. */
 
-:root {
+:root,
+:root[data-theme="light"] {
   --paper: #f6f4ec;
   --sheet: #fbfaf5;
   --surface: #fbfaf5;
@@ -10,10 +11,15 @@
   --muted: #5d6c66;
   --faint: rgba(29, 36, 34, 0.16);
   --proton: #c83e37;
+  --moves: #c83e37;
   --electron: #1d5b8c;
+  --given: #1d5b8c;
   --neutron: #8a6200;
+  --stays: #8a6200;
   --stays-fill: #e5ad16;
   --green: #1e7a50;
+  --proven: #1e7a50;
+  --ab-font-scale: 1;
 }
 
 :root[data-theme="dark"] {
@@ -24,10 +30,14 @@
   --muted: #a6a39a;
   --faint: rgba(241, 239, 232, 0.16);
   --proton: #ff7a70;
+  --moves: #ff7a70;
   --electron: #78b7f7;
+  --given: #78b7f7;
   --neutron: #f3c44d;
+  --stays: #f3c44d;
   --stays-fill: #f3c44d;
   --green: #52d193;
+  --proven: #52d193;
 }
 
 .ab-board {
@@ -475,6 +485,11 @@
   font-size: 0.95em;
 }
 
+.ab-eq-arrow .ab-xarrow-sym {
+  font-size: 1.05em;
+  letter-spacing: -0.02em;
+}
+
 .ab-rad {
   border-top: 1.5px solid currentColor;
   padding: 0 3px;
@@ -484,6 +499,12 @@
 .ab-sub {
   font-size: 0.72em;
   line-height: 0;
+}
+
+.ab-charge {
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  margin-left: 1px;
 }
 
 /* Live synced caption strip */
@@ -1143,7 +1164,202 @@
   .ab-line,
   .ab-play-btn,
   .ab-ctl-btn,
-  .ab-mode-btn {
+  .ab-mode-btn,
+  .ab-predict-choice {
     transition: none;
   }
+}
+
+/* Head action cluster (New numbers + mode switch) */
+.ab-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ab-variant-btn {
+  min-height: 44px;
+  padding: 0 12px;
+  font: 600 calc(13px * var(--ab-font-scale, 1))/1 var(--ab-sans);
+  border-radius: 999px;
+  border: 1px solid var(--ab-faint);
+  background: var(--ab-paper);
+  color: var(--ab-ink);
+  white-space: nowrap;
+}
+
+/* Dynamic Type scaling on reading & math typography */
+.ab-title {
+  font-size: calc(22px * var(--ab-font-scale, 1));
+}
+
+.ab-prompt {
+  font-size: calc(16px * var(--ab-font-scale, 1));
+}
+
+.ab-caption-text {
+  font-size: calc(15px * var(--ab-font-scale, 1));
+}
+
+.ab-math-line {
+  font-size: calc(19px * var(--ab-font-scale, 1));
+}
+
+.ab-line-label {
+  font-size: calc(12.5px * var(--ab-font-scale, 1));
+}
+
+.ab-line-reason {
+  font-size: calc(13.5px * var(--ab-font-scale, 1));
+}
+
+/* iPad WKWebView gesture coexistence: vertical page scroll on cards, isolated horizontal drag on scrubber */
+.ab-diagram-card,
+.ab-steps-card {
+  touch-action: pan-y;
+}
+
+.ab-scrub-wrap,
+.ab-scrub {
+  touch-action: none;
+}
+
+/* Predict-Then-Play active retrieval gate */
+.ab-predict-slot {
+  margin-top: 12px;
+}
+
+.ab-predict-card {
+  background: var(--ab-paper);
+  border: 1px solid var(--ab-faint);
+  border-left: 3px solid var(--ab-stays-fill);
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ab-predict-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ab-predict-prompt {
+  margin: 0;
+  font: 600 calc(16px * var(--ab-font-scale, 1))/1.38 var(--ab-serif);
+  color: var(--ab-ink);
+}
+
+.ab-predict-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ab-predict-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1.5px solid var(--ab-faint);
+  background: var(--ab-surface);
+  color: var(--ab-ink);
+  font: 500 calc(14px * var(--ab-font-scale, 1))/1.25 var(--ab-sans);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, transform 120ms ease;
+}
+
+.ab-predict-choice.ab-role-given { border-color: color-mix(in srgb, var(--ab-given) 45%, var(--ab-faint)); }
+.ab-predict-choice.ab-role-moves { border-color: color-mix(in srgb, var(--ab-moves) 45%, var(--ab-faint)); }
+.ab-predict-choice.ab-role-stays { border-color: color-mix(in srgb, var(--ab-stays) 55%, var(--ab-faint)); }
+.ab-predict-choice.ab-role-proven { border-color: color-mix(in srgb, var(--ab-proven) 45%, var(--ab-faint)); }
+
+@media (hover: hover) and (pointer: fine) {
+  .ab-predict-choice:hover {
+    border-color: var(--ab-ink);
+    background: var(--ab-paper);
+  }
+  .ab-variant-btn:hover {
+    border-color: var(--ab-ink);
+  }
+}
+
+.ab-predict-choice:active {
+  transform: scale(0.985);
+}
+
+.ab-predict-choice.is-chosen-right,
+.ab-predict-choice.is-reveal-right {
+  border-color: var(--ab-proven);
+  background: color-mix(in srgb, var(--ab-proven) 12%, var(--ab-surface));
+}
+
+.ab-predict-choice.is-chosen-wrong {
+  border-color: var(--ab-stays);
+  background: color-mix(in srgb, var(--ab-stays-fill) 16%, var(--ab-surface));
+}
+
+.ab-predict-key {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--ab-paper);
+  border: 1px solid var(--ab-faint);
+  font: 600 11px/1 var(--ab-mono);
+  color: var(--ab-muted);
+  flex: 0 0 auto;
+}
+
+.ab-predict-feedback {
+  margin: 0;
+  font: 500 calc(14px * var(--ab-font-scale, 1))/1.42 var(--ab-sans);
+  color: var(--ab-ink);
+}
+
+.ab-predict-feedback.is-right {
+  color: var(--ab-proven);
+}
+
+.ab-predict-feedback.is-nudge {
+  color: var(--ab-stays);
+}
+
+.ab-predict-skip {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--ab-muted);
+  font: 500 12.5px/1 var(--ab-sans);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.ab-text-predict {
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--ab-paper);
+  border: 1px solid var(--ab-faint);
+}
+
+.ab-text-predict summary {
+  cursor: pointer;
+  font: 600 13px/1.3 var(--ab-sans);
+  color: var(--ab-given);
+}
+
+.ab-line.is-predict .ab-line-num,
+.ab-step-pill.is-predict {
+  border-color: var(--ab-stays-fill);
 }

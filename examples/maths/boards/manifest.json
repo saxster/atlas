@@ -1,14 +1,38 @@
 {
-  "version": 1,
+  "version": 2,
   "boards": [
+    {
+      "id": "ch00-sets",
+      "chapter": 0,
+      "sectionCode": "0.1",
+      "kind": "example",
+      "title": "Find the even numbers from 1 to 10",
+      "volumeModule": "./chapters/ch00.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch00-intersect-union",
+      "chapter": 0,
+      "sectionCode": "0.2",
+      "kind": "example",
+      "title": "Find A ∩ B and A ∪ B for {1, 2, 3, 4} and {3, 4, 5}",
+      "volumeModule": "./chapters/ch00.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
     {
       "id": "ch00-venn-count",
       "chapter": 0,
       "sectionCode": "0.3",
       "kind": "example",
       "title": "Count students playing cricket or football",
-      "volumeModule": "./vol1.js",
-      "schoolTopicCodes": []
+      "volumeModule": "./chapters/ch00.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
     },
     {
       "id": "ch00-venn-trap",
@@ -16,8 +40,58 @@
       "sectionCode": "0.3",
       "kind": "mistake",
       "title": "Why 18 + 15 = 33 breaks",
-      "volumeModule": "./vol1.js",
-      "schoolTopicCodes": []
+      "volumeModule": "./chapters/ch00.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": true,
+      "misconceptionIds": [
+        "venn-double-count"
+      ],
+      "ctaLabel": "See why adding both circles breaks"
+    },
+    {
+      "id": "ch00-subsets",
+      "chapter": 0,
+      "sectionCode": "0.4",
+      "kind": "example",
+      "title": "Count the subsets of {red, blue}",
+      "volumeModule": "./chapters/ch00.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch00-implication",
+      "chapter": 0,
+      "sectionCode": "0.5",
+      "kind": "example",
+      "title": "Test: if a multiple of 4, then even",
+      "volumeModule": "./chapters/ch00.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": true
+    },
+    {
+      "id": "ch00-contrapositive",
+      "chapter": 0,
+      "sectionCode": "0.6",
+      "kind": "example",
+      "title": "Write the contrapositive: if a multiple of 10, then ends in 0",
+      "volumeModule": "./chapters/ch00.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch00-demorgan",
+      "chapter": 0,
+      "sectionCode": "0.7",
+      "kind": "example",
+      "title": "Check (A ∩ B)′ = A′ ∪ B′ on {1, 2, 3, 4}",
+      "volumeModule": "./chapters/ch00.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
     },
     {
       "id": "ch01-directed",
@@ -25,8 +99,13 @@
       "sectionCode": "1.1",
       "kind": "example",
       "title": "Work out (−4) × 6 ÷ (−3)",
-      "volumeModule": "./vol1.js",
-      "schoolTopicCodes": ["1.1", "1.2"]
+      "volumeModule": "./chapters/ch01.js",
+      "schoolTopicCodes": [
+        "1.1",
+        "1.2"
+      ],
+      "variantCount": 3,
+      "hasPredictGate": true
     },
     {
       "id": "ch01-directed-trap",
@@ -34,8 +113,15 @@
       "sectionCode": "1.1",
       "kind": "mistake",
       "title": "Why −3 − 4 is −7, not +7",
-      "volumeModule": "./vol1.js",
-      "schoolTopicCodes": []
+      "volumeModule": "./chapters/ch01.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false,
+      "misconceptionIds": [
+        "sign-of-product",
+        "dropped-minus"
+      ],
+      "ctaLabel": "See why −3 − 4 is −7, not +7"
     },
     {
       "id": "ch01-primes",
@@ -43,44 +129,107 @@
       "sectionCode": "1.2",
       "kind": "example",
       "title": "Write 84 as a product of prime factors",
-      "volumeModule": "./vol1.js",
-      "schoolTopicCodes": ["1.3", "1.4"]
+      "volumeModule": "./chapters/ch01.js",
+      "schoolTopicCodes": [
+        "1.3",
+        "1.4"
+      ],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch01-hcf-lcm",
+      "chapter": 1,
+      "sectionCode": "1.3",
+      "kind": "example",
+      "title": "Two buses leave every 12 and 18 minutes",
+      "volumeModule": "./chapters/ch01.js",
+      "schoolTopicCodes": [
+        "1.4"
+      ],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch01-hcf-lcm-trap",
+      "chapter": 1,
+      "sectionCode": "1.3",
+      "kind": "mistake",
+      "title": "Why LCM(12, 18) is 36, not 216",
+      "volumeModule": "./chapters/ch01.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false,
+      "misconceptionIds": [
+        "hcf-lcm-swapped",
+        "lcm-as-product",
+        "common-factor-left"
+      ],
+      "ctaLabel": "See why HCF and LCM are opposites"
     },
     {
       "id": "ch01-powers",
       "chapter": 1,
       "sectionCode": "1.4",
       "kind": "example",
-      "title": "Work out 2³ × 2⁴ without expanding everything",
-      "volumeModule": "./vol1.js",
-      "schoolTopicCodes": []
+      "title": "Work out 2^3 × 2^4 without expanding everything",
+      "volumeModule": "./chapters/ch01.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
     },
     {
       "id": "ch01-powers-trap",
       "chapter": 1,
       "sectionCode": "1.4",
       "kind": "mistake",
-      "title": "Why 2³ × 2⁴ is 2⁷, not 2¹²",
-      "volumeModule": "./vol1.js",
-      "schoolTopicCodes": []
+      "title": "Why 2^3 × 2^4 is 2^7, not 2^12",
+      "volumeModule": "./chapters/ch01.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": true,
+      "misconceptionIds": [
+        "power-as-multiply"
+      ],
+      "ctaLabel": "See why 2³ × 2⁴ is 2⁷, not 2¹²"
     },
     {
-      "id": "ch02-divide-fractions",
-      "chapter": 2,
-      "sectionCode": "2.3",
+      "id": "ch01-surds",
+      "chapter": 1,
+      "sectionCode": "1.5",
       "kind": "example",
-      "title": "Why 2 ÷ 1/3 equals 2 × 3 = 6",
-      "volumeModule": "./vol1.js",
-      "schoolTopicCodes": []
+      "title": "Locate √50 between two whole numbers",
+      "volumeModule": "./chapters/ch01.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": true
     },
     {
-      "id": "ch02-recurring-decimal",
+      "id": "ch02-equiv-fractions",
       "chapter": 2,
-      "sectionCode": "2.6",
+      "sectionCode": "2.1",
       "kind": "example",
-      "title": "Turn 0.777… into an exact fraction",
-      "volumeModule": "./vol1.js",
-      "schoolTopicCodes": ["6.3"]
+      "title": "Write 18/24 in its simplest form",
+      "volumeModule": "./chapters/ch02.js",
+      "schoolTopicCodes": [
+        "6.1"
+      ],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch02-subtract-fractions",
+      "chapter": 2,
+      "sectionCode": "2.2",
+      "kind": "example",
+      "title": "Work out 3 1/4 − 1 2/3",
+      "volumeModule": "./chapters/ch02.js",
+      "schoolTopicCodes": [
+        "6.1",
+        "6.2"
+      ],
+      "variantCount": 3,
+      "hasPredictGate": false
     },
     {
       "id": "ch02-add-frac-trap",
@@ -88,8 +237,93 @@
       "sectionCode": "2.2",
       "kind": "mistake",
       "title": "Why 1/2 + 1/3 is not 2/5",
-      "volumeModule": "./vol1.js",
-      "schoolTopicCodes": []
+      "volumeModule": "./chapters/ch02.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": true,
+      "misconceptionIds": [
+        "added-denominators",
+        "split-mixed-number"
+      ],
+      "ctaLabel": "See why 1/2 + 1/3 breaks 2/5"
+    },
+    {
+      "id": "ch02-divide-fractions",
+      "chapter": 2,
+      "sectionCode": "2.3",
+      "kind": "example",
+      "title": "Why 2 ÷ 1/3 equals 2 × 3 = 6",
+      "volumeModule": "./chapters/ch02.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch02-decimal-divide",
+      "chapter": 2,
+      "sectionCode": "2.4",
+      "kind": "example",
+      "title": "Work out 4.5 ÷ 0.15",
+      "volumeModule": "./chapters/ch02.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch02-sig-figs",
+      "chapter": 2,
+      "sectionCode": "2.5",
+      "kind": "example",
+      "title": "Round 0.3064 to 3 significant figures",
+      "volumeModule": "./chapters/ch02.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch02-rounding-trap",
+      "chapter": 2,
+      "sectionCode": "2.5",
+      "kind": "mistake",
+      "title": "Why 0.0487 to 2 s.f. is 0.049, not 0.05",
+      "volumeModule": "./chapters/ch02.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false,
+      "misconceptionIds": [
+        "decimal-places-not-sf",
+        "truncated",
+        "place-value-shift"
+      ],
+      "ctaLabel": "See why 2 s.f. is not 2 d.p."
+    },
+    {
+      "id": "ch02-recurring-decimal",
+      "chapter": 2,
+      "sectionCode": "2.6",
+      "kind": "example",
+      "title": "Turn 0.777… into an exact fraction",
+      "volumeModule": "./chapters/ch02.js",
+      "schoolTopicCodes": [
+        "6.3"
+      ],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch02-recurring-trap",
+      "chapter": 2,
+      "sectionCode": "2.6",
+      "kind": "mistake",
+      "title": "Why 0.777… is 7/9, not 7/10",
+      "volumeModule": "./chapters/ch02.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false,
+      "misconceptionIds": [
+        "recurring-as-terminating"
+      ],
+      "ctaLabel": "See why 0.777… is 7/9, not 7/10"
     },
     {
       "id": "ch03-ratio-bar",
@@ -97,17 +331,89 @@
       "sectionCode": "3.1",
       "kind": "example",
       "title": "Share ₹240 in the ratio 3 : 5",
-      "volumeModule": "./vol1.js",
-      "schoolTopicCodes": ["12.3"]
+      "volumeModule": "./chapters/ch03.js",
+      "schoolTopicCodes": [
+        "12.3"
+      ],
+      "variantCount": 3,
+      "hasPredictGate": false
     },
     {
-      "id": "ch03-compound",
+      "id": "ch03-ratio-parts-trap",
       "chapter": 3,
-      "sectionCode": "3.6",
+      "sectionCode": "3.1",
+      "kind": "mistake",
+      "title": "Ratio 3 : 5 with ₹60 difference: divide by 2, not 8",
+      "volumeModule": "./chapters/ch03.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false,
+      "misconceptionIds": [
+        "wrong-units-for-difference",
+        "unmatched-middle",
+        "stopped-early"
+      ],
+      "ctaLabel": "See why extra parts match the difference"
+    },
+    {
+      "id": "ch03-unitary",
+      "chapter": 3,
+      "sectionCode": "3.2",
       "kind": "example",
-      "title": "Grow ₹1000 by 10% for 2 years",
-      "volumeModule": "./vol1.js",
-      "schoolTopicCodes": ["9.3"]
+      "title": "5 notebooks cost ₹180. What do 8 cost?",
+      "volumeModule": "./chapters/ch03.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch03-inverse-prop",
+      "chapter": 3,
+      "sectionCode": "3.3",
+      "kind": "example",
+      "title": "Fixed supply: 12 students for 10 days → 15 students",
+      "volumeModule": "./chapters/ch03.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": true
+    },
+    {
+      "id": "ch03-inverse-prop-trap",
+      "chapter": 3,
+      "sectionCode": "3.3",
+      "kind": "mistake",
+      "title": "Why 8 workers take 3 hours, not 12",
+      "volumeModule": "./chapters/ch03.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false,
+      "misconceptionIds": [
+        "direct-for-inverse",
+        "multiplied-instead-of-divided"
+      ],
+      "ctaLabel": "See why more workers take less time"
+    },
+    {
+      "id": "ch03-multiplier",
+      "chapter": 3,
+      "sectionCode": "3.4",
+      "kind": "example",
+      "title": "A ₹15,000 phone rises by 8%",
+      "volumeModule": "./chapters/ch03.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch03-reverse-pct",
+      "chapter": 3,
+      "sectionCode": "3.5",
+      "kind": "example",
+      "title": "After a 12% rise, the rent is ₹5,600. Find the old price",
+      "volumeModule": "./chapters/ch03.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
     },
     {
       "id": "ch03-reverse-pct-trap",
@@ -115,8 +421,98 @@
       "sectionCode": "3.5",
       "kind": "mistake",
       "title": "Why +10% then −10% does not return to ₹100",
-      "volumeModule": "./vol1.js",
-      "schoolTopicCodes": []
+      "volumeModule": "./chapters/ch03.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": true,
+      "misconceptionIds": [
+        "percentages-cancel",
+        "percent-of-wrong-amount"
+      ],
+      "ctaLabel": "See why +10% then −10% ≠ ₹100"
+    },
+    {
+      "id": "ch03-compound",
+      "chapter": 3,
+      "sectionCode": "3.6",
+      "kind": "example",
+      "title": "Grow ₹1000 by 10% for 2 years",
+      "volumeModule": "./chapters/ch03.js",
+      "schoolTopicCodes": [
+        "9.3"
+      ],
+      "variantCount": 3,
+      "hasPredictGate": true
+    },
+    {
+      "id": "ch03-compound-trap",
+      "chapter": 3,
+      "sectionCode": "3.6",
+      "kind": "mistake",
+      "title": "Why 10% compound for 2 years is ₹1210, not ₹1200",
+      "volumeModule": "./chapters/ch03.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false,
+      "misconceptionIds": [
+        "simple-not-compound"
+      ],
+      "ctaLabel": "See why year 2 grows on the new total"
+    },
+    {
+      "id": "ch04-letters",
+      "chapter": 4,
+      "sectionCode": "4.1",
+      "kind": "example",
+      "title": "Write a cost rule for ₹12 pens and ₹30 notebooks",
+      "volumeModule": "./chapters/ch04.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch04-substitute",
+      "chapter": 4,
+      "sectionCode": "4.2",
+      "kind": "example",
+      "title": "Find 3x² − 2y when x = −2 and y = 5",
+      "volumeModule": "./chapters/ch04.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": true
+    },
+    {
+      "id": "ch04-like-terms",
+      "chapter": 4,
+      "sectionCode": "4.3",
+      "kind": "example",
+      "title": "Simplify 5a + 3b − 2a + b",
+      "volumeModule": "./chapters/ch04.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch04-single-bracket",
+      "chapter": 4,
+      "sectionCode": "4.4",
+      "kind": "example",
+      "title": "Expand and simplify 3(2x + 5) − 2(x − 4)",
+      "volumeModule": "./chapters/ch04.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch04-factorise",
+      "chapter": 4,
+      "sectionCode": "4.5",
+      "kind": "example",
+      "title": "Factorise 20p²q + 8pq",
+      "volumeModule": "./chapters/ch04.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
     },
     {
       "id": "ch04-two-brackets",
@@ -124,8 +520,12 @@
       "sectionCode": "4.6",
       "kind": "example",
       "title": "Expand (x + 3)(x + 5) as four rooms",
-      "volumeModule": "./vol2.js",
-      "schoolTopicCodes": ["2.2"]
+      "volumeModule": "./chapters/ch04.js",
+      "schoolTopicCodes": [
+        "2.2"
+      ],
+      "variantCount": 3,
+      "hasPredictGate": false
     },
     {
       "id": "ch04-diff-squares",
@@ -133,8 +533,25 @@
       "sectionCode": "4.7",
       "kind": "example",
       "title": "Factorise a² − b² by slicing a square",
-      "volumeModule": "./vol2.js",
-      "schoolTopicCodes": []
+      "volumeModule": "./chapters/ch04.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch04-bracket-trap",
+      "chapter": 4,
+      "sectionCode": "4.4",
+      "kind": "mistake",
+      "title": "Why 3(x + 4) is 3x + 12, not 3x + 4",
+      "volumeModule": "./chapters/ch04.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false,
+      "misconceptionIds": [
+        "expand-first-term-only"
+      ],
+      "ctaLabel": "See why every term inside gets multiplied"
     },
     {
       "id": "ch04-square-trap",
@@ -142,8 +559,25 @@
       "sectionCode": "4.6",
       "kind": "mistake",
       "title": "Why (x + 3)² is not x² + 9",
-      "volumeModule": "./vol2.js",
-      "schoolTopicCodes": []
+      "volumeModule": "./chapters/ch04.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": true,
+      "misconceptionIds": [
+        "square-of-difference"
+      ],
+      "ctaLabel": "See why (x + 3)² is not x² + 9"
+    },
+    {
+      "id": "ch05-think-number",
+      "chapter": 5,
+      "sectionCode": "5.1",
+      "kind": "example",
+      "title": "Work backwards to solve n ÷ 4 − 2 = 3",
+      "volumeModule": "./chapters/ch05.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
     },
     {
       "id": "ch05-balance",
@@ -151,8 +585,45 @@
       "sectionCode": "5.2",
       "kind": "example",
       "title": "Solve 3x + 4 = 19 on a balance",
-      "volumeModule": "./vol2.js",
-      "schoolTopicCodes": ["7.3"]
+      "volumeModule": "./chapters/ch05.js",
+      "schoolTopicCodes": [
+        "7.3"
+      ],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch05-brackets-eq",
+      "chapter": 5,
+      "sectionCode": "5.3",
+      "kind": "example",
+      "title": "Solve 4(2x − 1) = 3(x + 7)",
+      "volumeModule": "./chapters/ch05.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch05-formula-rule",
+      "chapter": 5,
+      "sectionCode": "5.4",
+      "kind": "example",
+      "title": "Use P = 2(L + w) for a 7 cm by 4 cm rectangle",
+      "volumeModule": "./chapters/ch05.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch05-change-subject",
+      "chapter": 5,
+      "sectionCode": "5.5",
+      "kind": "example",
+      "title": "Make t the subject of v = u + at (check at u = 2, a = 3)",
+      "volumeModule": "./chapters/ch05.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
     },
     {
       "id": "ch05-inequality-ex",
@@ -160,8 +631,25 @@
       "sectionCode": "5.6",
       "kind": "example",
       "title": "Solve −2x + 1 < 7 on the number line",
-      "volumeModule": "./vol2.js",
-      "schoolTopicCodes": []
+      "volumeModule": "./chapters/ch05.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch05-rearrange-sign-trap",
+      "chapter": 5,
+      "sectionCode": "5.2",
+      "kind": "mistake",
+      "title": "Why x + 7 = 12 gives x = 5, not 19",
+      "volumeModule": "./chapters/ch05.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false,
+      "misconceptionIds": [
+        "rearranged-sign"
+      ],
+      "ctaLabel": "See why moving across does the opposite"
     },
     {
       "id": "ch05-inequality-flip",
@@ -169,8 +657,36 @@
       "sectionCode": "5.6",
       "kind": "mistake",
       "title": "Why −2x < 6 flips to x > −3",
-      "volumeModule": "./vol2.js",
-      "schoolTopicCodes": []
+      "volumeModule": "./chapters/ch05.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": true,
+      "misconceptionIds": [
+        "inequality-not-flipped"
+      ],
+      "ctaLabel": "See why −2x < 6 flips to x > −3"
+    },
+    {
+      "id": "ch06-term-to-term",
+      "chapter": 6,
+      "sectionCode": "6.1",
+      "kind": "example",
+      "title": "Build sequences by multiplying by 2 or subtracting 6",
+      "volumeModule": "./chapters/ch06.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch06-equal-steps",
+      "chapter": 6,
+      "sectionCode": "6.2",
+      "kind": "example",
+      "title": "Find the common difference and next term of 7, 4, 1, −2, −5",
+      "volumeModule": "./chapters/ch06.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
     },
     {
       "id": "ch06-nth-term",
@@ -178,8 +694,34 @@
       "sectionCode": "6.3",
       "kind": "example",
       "title": "Find the nth term of 5, 9, 13, 17…",
-      "volumeModule": "./vol2.js",
-      "schoolTopicCodes": ["11.2"]
+      "volumeModule": "./chapters/ch06.js",
+      "schoolTopicCodes": [
+        "11.2"
+      ],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch06-in-list",
+      "chapter": 6,
+      "sectionCode": "6.4",
+      "kind": "example",
+      "title": "Is 99 a term of 7n − 6?",
+      "volumeModule": "./chapters/ch06.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": true
+    },
+    {
+      "id": "ch06-quadratic-seq",
+      "chapter": 6,
+      "sectionCode": "6.5",
+      "kind": "example",
+      "title": "Find the nth term of 2, 6, 12, 20, 30",
+      "volumeModule": "./chapters/ch06.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
     },
     {
       "id": "ch06-gauss-staircase",
@@ -187,8 +729,10 @@
       "sectionCode": "6.6",
       "kind": "example",
       "title": "Add 1 + 2 + … + 10 in one glance",
-      "volumeModule": "./vol2.js",
-      "schoolTopicCodes": []
+      "volumeModule": "./chapters/ch06.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
     },
     {
       "id": "ch06-step-trap",
@@ -196,8 +740,47 @@
       "sectionCode": "6.3",
       "kind": "mistake",
       "title": "Why the nth term is 4n + 1, not n + 4",
-      "volumeModule": "./vol2.js",
-      "schoolTopicCodes": []
+      "volumeModule": "./chapters/ch06.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": true,
+      "misconceptionIds": [
+        "off-by-one"
+      ],
+      "ctaLabel": "See why nth term is 4n + 1, not n + 4"
+    },
+    {
+      "id": "ch07-function-machine",
+      "chapter": 7,
+      "sectionCode": "7.1",
+      "kind": "example",
+      "title": "Run f(x) = 5x − 4 forwards and backwards",
+      "volumeModule": "./chapters/ch07.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch07-coords-grid",
+      "chapter": 7,
+      "sectionCode": "7.2",
+      "kind": "example",
+      "title": "Plot (3, −2) and (−4, 1) from the origin",
+      "volumeModule": "./chapters/ch07.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch07-how-steep",
+      "chapter": 7,
+      "sectionCode": "7.3",
+      "kind": "example",
+      "title": "Find the gradient between (−2, 1) and (4, 13)",
+      "volumeModule": "./chapters/ch07.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
     },
     {
       "id": "ch07-gradient",
@@ -205,8 +788,23 @@
       "sectionCode": "7.4",
       "kind": "example",
       "title": "Read y = 2x + 3 from its graph",
-      "volumeModule": "./vol2.js",
-      "schoolTopicCodes": ["14.2"]
+      "volumeModule": "./chapters/ch07.js",
+      "schoolTopicCodes": [
+        "14.2"
+      ],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch07-parallel-lines",
+      "chapter": 7,
+      "sectionCode": "7.5",
+      "kind": "example",
+      "title": "Find the line parallel to y = 3x − 1 through (2, 11)",
+      "volumeModule": "./chapters/ch07.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
     },
     {
       "id": "ch07-travel-graph",
@@ -214,8 +812,43 @@
       "sectionCode": "7.6",
       "kind": "example",
       "title": "Read speed from a Mumbai train journey graph",
-      "volumeModule": "./vol2.js",
-      "schoolTopicCodes": []
+      "volumeModule": "./chapters/ch07.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch07-inverse-fn-trap",
+      "chapter": 7,
+      "sectionCode": "7.1",
+      "kind": "mistake",
+      "title": "Why the inverse of 2x + 6 is (x − 6) ÷ 2",
+      "volumeModule": "./chapters/ch07.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false,
+      "misconceptionIds": [
+        "inverse-wrong-order",
+        "inverse-as-reciprocal"
+      ],
+      "ctaLabel": "See why you undo the last step first"
+    },
+    {
+      "id": "ch07-coords-perp-trap",
+      "chapter": 7,
+      "sectionCode": "7.2",
+      "kind": "mistake",
+      "title": "Keep (3, 1) in x-then-y order and flip slopes to −1/2",
+      "volumeModule": "./chapters/ch07.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false,
+      "misconceptionIds": [
+        "swapped-coordinates",
+        "half-difference",
+        "perpendicular-gradient"
+      ],
+      "ctaLabel": "See why x comes first and gradients flip"
     },
     {
       "id": "ch07-slope-trap",
@@ -223,8 +856,51 @@
       "sectionCode": "7.3",
       "kind": "mistake",
       "title": "Why slope is rise ÷ run, never run ÷ rise",
-      "volumeModule": "./vol2.js",
-      "schoolTopicCodes": []
+      "volumeModule": "./chapters/ch07.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": true,
+      "misconceptionIds": [
+        "divided-wrong-way-round"
+      ],
+      "ctaLabel": "See why slope is rise ÷ run"
+    },
+    {
+      "id": "ch08-crossing-lines",
+      "chapter": 8,
+      "sectionCode": "8.1",
+      "kind": "example",
+      "title": "Find all angles where two lines cross at 38°",
+      "volumeModule": "./chapters/ch08.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch08-transversal",
+      "chapter": 8,
+      "sectionCode": "8.2",
+      "kind": "example",
+      "title": "Match corresponding (F) angles at 112°",
+      "volumeModule": "./chapters/ch08.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch08-parallel-trap",
+      "chapter": 8,
+      "sectionCode": "8.2",
+      "kind": "mistake",
+      "title": "Never assume lines are parallel or co-interior angles are equal",
+      "volumeModule": "./chapters/ch08.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false,
+      "misconceptionIds": [
+        "co-interior-as-equal"
+      ],
+      "ctaLabel": "See why co-interior angles add to 180°"
     },
     {
       "id": "ch08-parallel-angles",
@@ -232,17 +908,34 @@
       "sectionCode": "8.3",
       "kind": "example",
       "title": "Find alternate (Z) and co-interior (C) angles",
-      "volumeModule": "./vol3.js",
-      "schoolTopicCodes": ["8.1"]
+      "volumeModule": "./chapters/ch08.js",
+      "schoolTopicCodes": [
+        "8.1"
+      ],
+      "variantCount": 3,
+      "hasPredictGate": true
     },
     {
-      "id": "ch08-parallel-trap",
+      "id": "ch08-triangle-sum",
       "chapter": 8,
-      "sectionCode": "8.2",
-      "kind": "mistake",
-      "title": "Never assume lines are parallel without arrow marks",
-      "volumeModule": "./vol3.js",
-      "schoolTopicCodes": []
+      "sectionCode": "8.4",
+      "kind": "example",
+      "title": "Find the third angle of a 47° and 68° triangle",
+      "volumeModule": "./chapters/ch08.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch08-exterior-angle",
+      "chapter": 8,
+      "sectionCode": "8.5",
+      "kind": "example",
+      "title": "Find the exterior angle from 35° and 85°",
+      "volumeModule": "./chapters/ch08.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
     },
     {
       "id": "ch08-polygon-turns",
@@ -250,17 +943,104 @@
       "sectionCode": "8.6",
       "kind": "example",
       "title": "Find each corner angle of a regular pentagon",
-      "volumeModule": "./vol3.js",
-      "schoolTopicCodes": []
+      "volumeModule": "./chapters/ch08.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch08-polygon-angle-trap",
+      "chapter": 8,
+      "sectionCode": "8.6",
+      "kind": "mistake",
+      "title": "Why 360° ÷ 5 is the outside turn, not the inside corner",
+      "volumeModule": "./chapters/ch08.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false,
+      "misconceptionIds": [
+        "interior-for-exterior"
+      ],
+      "ctaLabel": "See why 360° ÷ n gives the outside turn"
+    },
+    {
+      "id": "ch08-midpoint",
+      "chapter": 8,
+      "sectionCode": "8.7",
+      "kind": "example",
+      "title": "Find the midpoint of (−3, 4) and (5, −2)",
+      "volumeModule": "./chapters/ch08.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch09-circle-locus",
+      "chapter": 9,
+      "sectionCode": "9.1",
+      "kind": "example",
+      "title": "Draw the locus of points 2 cm from point O",
+      "volumeModule": "./chapters/ch09.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch09-perp-bisector",
+      "chapter": 9,
+      "sectionCode": "9.2",
+      "kind": "example",
+      "title": "Construct the perpendicular bisector of AB (8 cm)",
+      "volumeModule": "./chapters/ch09.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch09-angle-bisector",
+      "chapter": 9,
+      "sectionCode": "9.3",
+      "kind": "example",
+      "title": "Bisect a 130° angle into two 65° halves",
+      "volumeModule": "./chapters/ch09.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch09-congruent-tri",
+      "chapter": 9,
+      "sectionCode": "9.4",
+      "kind": "example",
+      "title": "Prove two triangles match by SAS (6 cm, 40°, 9 cm)",
+      "volumeModule": "./chapters/ch09.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch09-quad-diagonals",
+      "chapter": 9,
+      "sectionCode": "9.5",
+      "kind": "example",
+      "title": "Find the fourth angle of a kite (110°, 110°, 50°)",
+      "volumeModule": "./chapters/ch09.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
     },
     {
       "id": "ch09-bearings",
       "chapter": 9,
       "sectionCode": "9.6",
       "kind": "example",
-      "title": "Find the back-bearing from B to A",
-      "volumeModule": "./vol3.js",
-      "schoolTopicCodes": ["3.3"]
+      "title": "Find the back-bearing from B to A (065°)",
+      "volumeModule": "./chapters/ch09.js",
+      "schoolTopicCodes": [
+        "3.3"
+      ],
+      "variantCount": 3,
+      "hasPredictGate": true
     },
     {
       "id": "ch09-bearing-trap",
@@ -268,8 +1048,87 @@
       "sectionCode": "9.6",
       "kind": "mistake",
       "title": "Always measure bearings clockwise from North",
-      "volumeModule": "./vol3.js",
-      "schoolTopicCodes": []
+      "volumeModule": "./chapters/ch09.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false,
+      "misconceptionIds": [
+        "back-bearing"
+      ],
+      "ctaLabel": "See why bearings turn clockwise from North"
+    },
+    {
+      "id": "ch09-solid-views",
+      "chapter": 9,
+      "sectionCode": "9.7",
+      "kind": "example",
+      "title": "Draw plan, front, and side views of a 5×3×2 cuboid",
+      "volumeModule": "./chapters/ch09.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch09-euler-polyhedra",
+      "chapter": 9,
+      "sectionCode": "9.8",
+      "kind": "example",
+      "title": "Count corners, edges, and faces with V − E + F = 2",
+      "volumeModule": "./chapters/ch09.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": true
+    },
+    {
+      "id": "ch10-radius-diameter",
+      "chapter": 10,
+      "sectionCode": "10.1",
+      "kind": "example",
+      "title": "Switch between radius and diameter (24 mm coin)",
+      "volumeModule": "./chapters/ch10.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch10-circumference",
+      "chapter": 10,
+      "sectionCode": "10.2",
+      "kind": "example",
+      "title": "Find the circumference of a 20 cm plate",
+      "volumeModule": "./chapters/ch10.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch10-slanted-area",
+      "chapter": 10,
+      "sectionCode": "10.3",
+      "kind": "example",
+      "title": "Find the area of a trapezium (5 cm and 9 cm, height 4 cm)",
+      "volumeModule": "./chapters/ch10.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch10-shape-measure-trap",
+      "chapter": 10,
+      "sectionCode": "10.3",
+      "kind": "mistake",
+      "title": "Use ½ × base × straight height, never slant edge or unhalved box",
+      "volumeModule": "./chapters/ch10.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false,
+      "misconceptionIds": [
+        "forgot-half",
+        "height-slant-mixed",
+        "missing-edges",
+        "unit-slip"
+      ],
+      "ctaLabel": "See why area needs ½ × base × straight height"
     },
     {
       "id": "ch10-circle-area",
@@ -277,8 +1136,10 @@
       "sectionCode": "10.4",
       "kind": "example",
       "title": "Find the area of a circle of radius 5 cm",
-      "volumeModule": "./vol3.js",
-      "schoolTopicCodes": []
+      "volumeModule": "./chapters/ch10.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
     },
     {
       "id": "ch10-diameter-trap",
@@ -286,8 +1147,25 @@
       "sectionCode": "10.4",
       "kind": "mistake",
       "title": "Why using diameter instead of radius is 4× too big",
-      "volumeModule": "./vol3.js",
-      "schoolTopicCodes": []
+      "volumeModule": "./chapters/ch10.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": true,
+      "misconceptionIds": [
+        "radius-diameter-mixed"
+      ],
+      "ctaLabel": "See why using diameter is 4× too big"
+    },
+    {
+      "id": "ch10-sector-arc",
+      "chapter": 10,
+      "sectionCode": "10.5",
+      "kind": "example",
+      "title": "Find area and arc length of a 90° sector (r = 10 cm)",
+      "volumeModule": "./chapters/ch10.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
     },
     {
       "id": "ch10-prism-volume",
@@ -295,44 +1173,167 @@
       "sectionCode": "10.6",
       "kind": "example",
       "title": "Find the volume of a trapezium prism",
-      "volumeModule": "./vol3.js",
-      "schoolTopicCodes": ["5.2"]
+      "volumeModule": "./chapters/ch10.js",
+      "schoolTopicCodes": [
+        "5.2"
+      ],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch10-surface-area",
+      "chapter": 10,
+      "sectionCode": "10.7",
+      "kind": "example",
+      "title": "Find the surface area of a 3 cm cube from its net",
+      "volumeModule": "./chapters/ch10.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch10-cavalieri",
+      "chapter": 10,
+      "sectionCode": "10.8",
+      "kind": "example",
+      "title": "Find cylinder volume (r = 4 cm, h = 10 cm) upright or leaning",
+      "volumeModule": "./chapters/ch10.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch11-translation",
+      "chapter": 11,
+      "sectionCode": "11.1",
+      "kind": "example",
+      "title": "Translate a triangle 4 right and 1 up",
+      "volumeModule": "./chapters/ch11.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch11-column-vector",
+      "chapter": 11,
+      "sectionCode": "11.2",
+      "kind": "example",
+      "title": "Slide (1, 2) by column vector (3, 4)",
+      "volumeModule": "./chapters/ch11.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch11-reflection",
+      "chapter": 11,
+      "sectionCode": "11.3",
+      "kind": "example",
+      "title": "Reflect (4, 1) across the x-axis",
+      "volumeModule": "./chapters/ch11.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch11-rotation",
+      "chapter": 11,
+      "sectionCode": "11.4",
+      "kind": "example",
+      "title": "Rotate (4, 1) by 90° anticlockwise about (0, 0)",
+      "volumeModule": "./chapters/ch11.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch11-symmetry",
+      "chapter": 11,
+      "sectionCode": "11.5",
+      "kind": "example",
+      "title": "Count mirror lines and turn order of a rectangle",
+      "volumeModule": "./chapters/ch11.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch11-enlarge-centre",
+      "chapter": 11,
+      "sectionCode": "11.6",
+      "kind": "example",
+      "title": "Enlarge P(3, 3) by scale factor 2 about (0, 0)",
+      "volumeModule": "./chapters/ch11.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch11-transform-trap",
+      "chapter": 11,
+      "sectionCode": "11.6",
+      "kind": "mistake",
+      "title": "Never ignore the centre C(1, 1) when enlarging",
+      "volumeModule": "./chapters/ch11.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false,
+      "misconceptionIds": [
+        "centre-ignored",
+        "wrong-mirror-line",
+        "wrong-turn-direction"
+      ],
+      "ctaLabel": "See why the centre and mirror stay fixed"
+    },
+    {
+      "id": "ch11-similar-shapes",
+      "chapter": 11,
+      "sectionCode": "11.7",
+      "kind": "example",
+      "title": "Test if 4, 6, 8 cm and 6, 9, 12 cm triangles are similar",
+      "volumeModule": "./chapters/ch11.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
     },
     {
       "id": "ch11-enlargement-area",
       "chapter": 11,
       "sectionCode": "11.8",
       "kind": "example",
-      "title": "Double every side (k = 2): what happens to area?",
-      "volumeModule": "./vol3.js",
-      "schoolTopicCodes": ["13.5"]
+      "title": "Scale every side by k = 2: what happens to area?",
+      "volumeModule": "./chapters/ch11.js",
+      "schoolTopicCodes": [
+        "13.5"
+      ],
+      "variantCount": 3,
+      "hasPredictGate": true
     },
     {
       "id": "ch11-area-trap",
       "chapter": 11,
       "sectionCode": "11.8",
       "kind": "mistake",
-      "title": "Why doubling lengths does not double area by 2",
-      "volumeModule": "./vol3.js",
-      "schoolTopicCodes": []
+      "title": "Why scaling lengths by 2 does not scale area by 2",
+      "volumeModule": "./chapters/ch11.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false,
+      "misconceptionIds": [
+        "area-by-length-factor"
+      ],
+      "ctaLabel": "See why doubling sides multiplies area by 4"
     },
     {
-      "id": "ch12-pythagoras",
+      "id": "ch12-hypotenuse",
       "chapter": 12,
-      "sectionCode": "12.2",
+      "sectionCode": "12.1",
       "kind": "example",
-      "title": "Find the longest side of a 3–4 right triangle",
-      "volumeModule": "./vol3.js",
-      "schoolTopicCodes": []
-    },
-    {
-      "id": "ch12-unit-circle",
-      "chapter": 12,
-      "sectionCode": "12.5",
-      "kind": "example",
-      "title": "Read sin 30° and cos 30° on the unit circle",
-      "volumeModule": "./vol3.js",
-      "schoolTopicCodes": []
+      "title": "Spot the hypotenuse of a 6–8–10 right triangle",
+      "volumeModule": "./chapters/ch12.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
     },
     {
       "id": "ch12-short-side-trap",
@@ -340,17 +1341,103 @@
       "sectionCode": "12.1",
       "kind": "mistake",
       "title": "Finding a shorter side? Subtract, never add",
-      "volumeModule": "./vol3.js",
-      "schoolTopicCodes": []
+      "volumeModule": "./chapters/ch12.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": true,
+      "misconceptionIds": [
+        "added-sides",
+        "forgot-square-root"
+      ],
+      "ctaLabel": "See why a shorter side subtracts"
     },
     {
-      "id": "ch13-stratified",
-      "chapter": 13,
-      "sectionCode": "13.2",
+      "id": "ch12-pythagoras",
+      "chapter": 12,
+      "sectionCode": "12.2",
       "kind": "example",
-      "title": "Pick a fair stratified sample of 40 students",
-      "volumeModule": "./vol4.js",
-      "schoolTopicCodes": ["4.2"]
+      "title": "Find the longest side of a 3–4 right triangle",
+      "volumeModule": "./chapters/ch12.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch12-trig-ramp",
+      "chapter": 12,
+      "sectionCode": "12.3",
+      "kind": "example",
+      "title": "Measure ramp steepness: tan θ = 2 ÷ 5",
+      "volumeModule": "./chapters/ch12.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": true
+    },
+    {
+      "id": "ch12-trig-ladder",
+      "chapter": 12,
+      "sectionCode": "12.4",
+      "kind": "example",
+      "title": "Find wall height of a 6 m ladder at 30°",
+      "volumeModule": "./chapters/ch12.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch12-unit-circle",
+      "chapter": 12,
+      "sectionCode": "12.5",
+      "kind": "example",
+      "title": "Read sin 30° and cos 30° on the unit circle",
+      "volumeModule": "./chapters/ch12.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch12-radians",
+      "chapter": 12,
+      "sectionCode": "12.6",
+      "kind": "example",
+      "title": "Convert 90° into radians (π ÷ 2)",
+      "volumeModule": "./chapters/ch12.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch12-sine-rule",
+      "chapter": 12,
+      "sectionCode": "12.7",
+      "kind": "example",
+      "title": "Find side b using the sine rule (a = 6, sin A = 0.5)",
+      "volumeModule": "./chapters/ch12.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch12-cosine-rule",
+      "chapter": 12,
+      "sectionCode": "12.8",
+      "kind": "example",
+      "title": "Use the cosine rule on sides 3 cm and 5 cm at 60°",
+      "volumeModule": "./chapters/ch12.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch13-random-sample",
+      "chapter": 13,
+      "sectionCode": "13.1",
+      "kind": "example",
+      "title": "Draw a random sample of 30 from 600 students",
+      "volumeModule": "./chapters/ch13.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
     },
     {
       "id": "ch13-bias-trap",
@@ -358,8 +1445,27 @@
       "sectionCode": "13.1",
       "kind": "mistake",
       "title": "Why a bigger biased sample still misleads you",
-      "volumeModule": "./vol4.js",
-      "schoolTopicCodes": []
+      "volumeModule": "./chapters/ch13.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false,
+      "misconceptionIds": [
+        "equal-split"
+      ],
+      "ctaLabel": "See why a bigger biased sample still misleads"
+    },
+    {
+      "id": "ch13-stratified",
+      "chapter": 13,
+      "sectionCode": "13.2",
+      "kind": "example",
+      "title": "Pick a fair stratified sample of 40 students",
+      "volumeModule": "./chapters/ch13.js",
+      "schoolTopicCodes": [
+        "4.2"
+      ],
+      "variantCount": 3,
+      "hasPredictGate": false
     },
     {
       "id": "ch13-survivorship",
@@ -367,8 +1473,58 @@
       "sectionCode": "13.3",
       "kind": "example",
       "title": "Why the missing planes hold the real clue",
-      "volumeModule": "./vol4.js",
-      "schoolTopicCodes": []
+      "volumeModule": "./chapters/ch13.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": true
+    },
+    {
+      "id": "ch13-root-n-wobble",
+      "chapter": 13,
+      "sectionCode": "13.4",
+      "kind": "example",
+      "title": "Why 4× the sample halves the standard error",
+      "volumeModule": "./chapters/ch13.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": true
+    },
+    {
+      "id": "ch14-moving-avg",
+      "chapter": 14,
+      "sectionCode": "14.1",
+      "kind": "example",
+      "title": "Smooth daily sales with a 3-day moving average",
+      "volumeModule": "./chapters/ch14.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch14-stem-iqr",
+      "chapter": 14,
+      "sectionCode": "14.2",
+      "kind": "example",
+      "title": "Find median and IQR from a stem-and-leaf list",
+      "volumeModule": "./chapters/ch14.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch14-iqr-trap",
+      "chapter": 14,
+      "sectionCode": "14.2",
+      "kind": "mistake",
+      "title": "Why IQR is Q3 − Q1, never max − min",
+      "volumeModule": "./chapters/ch14.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false,
+      "misconceptionIds": [
+        "range-for-iqr"
+      ],
+      "ctaLabel": "See why IQR uses the middle half, not max − min"
     },
     {
       "id": "ch14-histogram-area",
@@ -376,17 +1532,12 @@
       "sectionCode": "14.3",
       "kind": "example",
       "title": "Read counts from an unequal-width histogram",
-      "volumeModule": "./vol4.js",
-      "schoolTopicCodes": ["10.3"]
-    },
-    {
-      "id": "ch14-mean-sd",
-      "chapter": 14,
-      "sectionCode": "14.4",
-      "kind": "example",
-      "title": "Measure spread around the mean of 2, 4, 6, 8",
-      "volumeModule": "./vol4.js",
-      "schoolTopicCodes": []
+      "volumeModule": "./chapters/ch14.js",
+      "schoolTopicCodes": [
+        "10.3"
+      ],
+      "variantCount": 3,
+      "hasPredictGate": false
     },
     {
       "id": "ch14-hist-trap",
@@ -394,8 +1545,53 @@
       "sectionCode": "14.3",
       "kind": "mistake",
       "title": "Why the tallest bar does not always have the most items",
-      "volumeModule": "./vol4.js",
-      "schoolTopicCodes": []
+      "volumeModule": "./chapters/ch14.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": true,
+      "misconceptionIds": [
+        "density-as-frequency",
+        "boundary-for-width"
+      ],
+      "ctaLabel": "See why the tallest bar can hold fewer items"
+    },
+    {
+      "id": "ch14-mean-sd",
+      "chapter": 14,
+      "sectionCode": "14.4",
+      "kind": "example",
+      "title": "Measure spread around the mean of 2, 4, 6, 8",
+      "volumeModule": "./chapters/ch14.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch15-dice-grid",
+      "chapter": 15,
+      "sectionCode": "15.1",
+      "kind": "example",
+      "title": "Find P(sum = 9) on the 36-square dice grid",
+      "volumeModule": "./chapters/ch15.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch15-outcomes-trap",
+      "chapter": 15,
+      "sectionCode": "15.1",
+      "kind": "mistake",
+      "title": "Why sum 7 beats sum 12 (6 ways to 1)",
+      "volumeModule": "./chapters/ch15.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false,
+      "misconceptionIds": [
+        "unequal-outcomes",
+        "order-mixed"
+      ],
+      "ctaLabel": "See why 7 beats 12 six ways to one"
     },
     {
       "id": "ch15-prob-tree",
@@ -403,8 +1599,10 @@
       "sectionCode": "15.2",
       "kind": "example",
       "title": "Two red marbles in a row without putting back",
-      "volumeModule": "./vol4.js",
-      "schoolTopicCodes": []
+      "volumeModule": "./chapters/ch15.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": true
     },
     {
       "id": "ch15-replace-trap",
@@ -412,8 +1610,14 @@
       "sectionCode": "15.2",
       "kind": "mistake",
       "title": "Do not keep 3/5 when the marble stays out",
-      "volumeModule": "./vol4.js",
-      "schoolTopicCodes": []
+      "volumeModule": "./chapters/ch15.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false,
+      "misconceptionIds": [
+        "with-replacement"
+      ],
+      "ctaLabel": "See why the denominator drops when a marble stays out"
     },
     {
       "id": "ch15-combos-perms",
@@ -421,17 +1625,43 @@
       "sectionCode": "15.3",
       "kind": "example",
       "title": "Pick 2 players from 4: when does order matter?",
-      "volumeModule": "./vol4.js",
-      "schoolTopicCodes": []
+      "volumeModule": "./chapters/ch15.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
     },
     {
-      "id": "ch16-bayes-square",
-      "chapter": 16,
-      "sectionCode": "16.3",
+      "id": "ch15-pegboard",
+      "chapter": 15,
+      "sectionCode": "15.4",
       "kind": "example",
-      "title": "Why a 95% test on a rare condition is right ~16% of the time",
-      "volumeModule": "./vol4.js",
-      "schoolTopicCodes": ["15.4"]
+      "title": "Drop balls through 6 rows of pegs to slot 3",
+      "volumeModule": "./chapters/ch15.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": true
+    },
+    {
+      "id": "ch16-conditional-table",
+      "chapter": 16,
+      "sectionCode": "16.1",
+      "kind": "example",
+      "title": "Shrink the denominator for P(Tabla | Chess)",
+      "volumeModule": "./chapters/ch16.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch16-false-alarms",
+      "chapter": 16,
+      "sectionCode": "16.2",
+      "kind": "example",
+      "title": "Count false alarms among 500 healthy people",
+      "volumeModule": "./chapters/ch16.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
     },
     {
       "id": "ch16-baserate-trap",
@@ -439,8 +1669,28 @@
       "sectionCode": "16.2",
       "kind": "mistake",
       "title": "Why \"95% accurate\" does not mean 95% chance you have it",
-      "volumeModule": "./vol4.js",
-      "schoolTopicCodes": []
+      "volumeModule": "./chapters/ch16.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false,
+      "misconceptionIds": [
+        "conditional-reversed",
+        "wrong-total"
+      ],
+      "ctaLabel": "See why 95% accurate is not 95% chance"
+    },
+    {
+      "id": "ch16-bayes-square",
+      "chapter": 16,
+      "sectionCode": "16.3",
+      "kind": "example",
+      "title": "Why a 95% test on a rare condition is right ~16% of the time",
+      "volumeModule": "./chapters/ch16.js",
+      "schoolTopicCodes": [
+        "15.4"
+      ],
+      "variantCount": 3,
+      "hasPredictGate": true
     },
     {
       "id": "ch17-secant-slope",
@@ -448,8 +1698,21 @@
       "sectionCode": "17.1",
       "kind": "example",
       "title": "Find the slope of y = x² right at x = 3",
-      "volumeModule": "./vol5.js",
-      "schoolTopicCodes": []
+      "volumeModule": "./chapters/ch17.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": true
+    },
+    {
+      "id": "ch17-instant-speed",
+      "chapter": 17,
+      "sectionCode": "17.2",
+      "kind": "example",
+      "title": "Find a falling stone’s instant speed for y = 5t²",
+      "volumeModule": "./chapters/ch17.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
     },
     {
       "id": "ch17-zero-trap",
@@ -457,8 +1720,32 @@
       "sectionCode": "17.2",
       "kind": "mistake",
       "title": "Why you cancel Δx before letting Δx reach 0",
-      "volumeModule": "./vol5.js",
-      "schoolTopicCodes": []
+      "volumeModule": "./chapters/ch17.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch17-power-rule",
+      "chapter": 17,
+      "sectionCode": "17.3",
+      "kind": "example",
+      "title": "Differentiate x^4 and 3x² + 5x − 7 with the power rule",
+      "volumeModule": "./chapters/ch17.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch17-turning-point",
+      "chapter": 17,
+      "sectionCode": "17.4",
+      "kind": "example",
+      "title": "Find the peak of h(t) = 20t − 5t²",
+      "volumeModule": "./chapters/ch17.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": true
     },
     {
       "id": "ch18-riemann-area",
@@ -466,8 +1753,21 @@
       "sectionCode": "18.1",
       "kind": "example",
       "title": "Find the area under y = t from 0 to 4",
-      "volumeModule": "./vol5.js",
-      "schoolTopicCodes": []
+      "volumeModule": "./chapters/ch18.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch18-definite-integral",
+      "chapter": 18,
+      "sectionCode": "18.2",
+      "kind": "example",
+      "title": "Find the definite integral of y = 2x from 0 to 3",
+      "volumeModule": "./chapters/ch18.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
     },
     {
       "id": "ch18-signed-area-trap",
@@ -475,8 +1775,21 @@
       "sectionCode": "18.2",
       "kind": "mistake",
       "title": "Area below the x-axis counts negative in an integral",
-      "volumeModule": "./vol5.js",
-      "schoolTopicCodes": []
+      "volumeModule": "./chapters/ch18.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": true
+    },
+    {
+      "id": "ch18-ftc-bridge",
+      "chapter": 18,
+      "sectionCode": "18.3",
+      "kind": "example",
+      "title": "Find ∫ from 0 to 2 of 3x² using F(b) − F(a)",
+      "volumeModule": "./chapters/ch18.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": true
     },
     {
       "id": "ch19-tip-to-tail",
@@ -484,8 +1797,12 @@
       "sectionCode": "19.1",
       "kind": "example",
       "title": "Add vectors (3, 1) and (1, 2) nose to tail",
-      "volumeModule": "./vol5.js",
-      "schoolTopicCodes": ["16.2"]
+      "volumeModule": "./chapters/ch19.js",
+      "schoolTopicCodes": [
+        "16.2"
+      ],
+      "variantCount": 3,
+      "hasPredictGate": false
     },
     {
       "id": "ch19-sub-trap",
@@ -493,17 +1810,69 @@
       "sectionCode": "19.1",
       "kind": "mistake",
       "title": "Watch the arrow direction for a − b",
-      "volumeModule": "./vol5.js",
-      "schoolTopicCodes": []
+      "volumeModule": "./chapters/ch19.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": true,
+      "misconceptionIds": [
+        "vector-combined-wrongly"
+      ],
+      "ctaLabel": "See why a − b points from b to a"
     },
     {
-      "id": "ch20-matrix-det",
-      "chapter": 20,
-      "sectionCode": "20.3",
+      "id": "ch19-magnitude-scale",
+      "chapter": 19,
+      "sectionCode": "19.2",
       "kind": "example",
-      "title": "How matrix [[2, 1], [0, 3]] stretches area by 6",
-      "volumeModule": "./vol5.js",
-      "schoolTopicCodes": []
+      "title": "Find |a| and 2a − 3b for a = (3, 4), b = (2, −1)",
+      "volumeModule": "./chapters/ch19.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch19-collinear",
+      "chapter": 19,
+      "sectionCode": "19.3",
+      "kind": "example",
+      "title": "Show A, B, C are collinear from AB = (2, 3) and BC = (6, 9)",
+      "volumeModule": "./chapters/ch19.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch19-dot-product",
+      "chapter": 19,
+      "sectionCode": "19.4",
+      "kind": "example",
+      "title": "Test the angle between u = (2, 5) and v = (4, −1)",
+      "volumeModule": "./chapters/ch19.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": true
+    },
+    {
+      "id": "ch20-basis-columns",
+      "chapter": 20,
+      "sectionCode": "20.1",
+      "kind": "example",
+      "title": "Stretch the grid with matrix [[2, 0], [0, 3]] on (4, 5)",
+      "volumeModule": "./chapters/ch20.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch20-compose-matrices",
+      "chapter": 20,
+      "sectionCode": "20.2",
+      "kind": "example",
+      "title": "Multiply A = [[1, 2], [0, 1]] by B = [[2, 0], [1, 3]]",
+      "volumeModule": "./chapters/ch20.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
     },
     {
       "id": "ch20-order-trap",
@@ -511,8 +1880,32 @@
       "sectionCode": "20.2",
       "kind": "mistake",
       "title": "Why matrix order matters: Rotate then Flip ≠ Flip then Rotate",
-      "volumeModule": "./vol5.js",
-      "schoolTopicCodes": []
+      "volumeModule": "./chapters/ch20.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": true
+    },
+    {
+      "id": "ch20-matrix-det",
+      "chapter": 20,
+      "sectionCode": "20.3",
+      "kind": "example",
+      "title": "How matrix [[2, 1], [0, 3]] stretches area by 6",
+      "volumeModule": "./chapters/ch20.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": false
+    },
+    {
+      "id": "ch20-eigenvalues",
+      "chapter": 20,
+      "sectionCode": "20.4",
+      "kind": "example",
+      "title": "Find the eigenvalue of [[2, 1], [1, 2]] along v = (1, −1)",
+      "volumeModule": "./chapters/ch20.js",
+      "schoolTopicCodes": [],
+      "variantCount": 3,
+      "hasPredictGate": true
     }
   ]
 }

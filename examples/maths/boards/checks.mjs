@@ -1,9 +1,9 @@
-// Independent verification for all 57 Byrne worked-example & misconception micro-boards (Ch 0–Ch 20).
-// Checks: (1) independent math recomputation for all 21 chapters, (2) manifest + OUP topic coverage,
-// (3) deterministic SVG rendering at t=0/mid/end with zero NaN/undefined/float artifacts,
-// (4) zero raw LaTeX leaks, (5) CONTENT_BRIEF.md prose rules (<= 25 words, zero banned jargon/hedges/hype !).
+// Independent verification for all 155 Byrne worked-example & misconception micro-boards (Ch 0–Ch 20).
+// Checks: (1) independent math recomputation for all 21 chapters, (2) manifest + OUP + 118-section + 55-misconception coverage,
+// (3) deterministic SVG rendering across all 3 parameterized number sets (465 variants) at t=0/mid/end with zero NaN/undefined/float artifacts,
+// (4) predict-gate schema validity, (5) zero raw LaTeX leaks, (6) CONTENT_BRIEF.md prose rules (<= 25 words, zero banned jargon/hedges/hype !).
 
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { checks, near } from '@saxster/atlas/checks.js';
 import {
   buildBoardTimeline,
@@ -14,7 +14,7 @@ import {
 } from '@saxster/atlas/board.js';
 import * as M from './model.js';
 
-const C = checks('maths/boards (all 21 chapters, 57 boards)');
+const C = checks('maths/boards (all 21 chapters, 155 boards x 3 variants)');
 
 // 1. Independent mathematical verification for Ch 0 – Ch 20
 {
@@ -117,7 +117,7 @@ const C = checks('maths/boards (all 21 chapters, 57 boards)');
     m20.detA === 6 && m20.RthenF[0] === -1 && m20.RthenF[1] === -2 && m20.FthenR[0] === 1 && m20.FthenR[1] === 2);
 }
 
-// 2. Load manifest & all volume modules
+// 2. Load manifest & all chapter/volume modules
 const manifestUrl = new URL('./manifest.json', import.meta.url);
 const manifest = JSON.parse(readFileSync(manifestUrl, 'utf8'));
 const moduleCache = new Map();
@@ -125,7 +125,8 @@ const moduleCache = new Map();
 async function loadSpec(entry) {
   if (!moduleCache.has(entry.volumeModule)) {
     const m = await import(new URL(entry.volumeModule, import.meta.url));
-    moduleCache.set(entry.volumeModule, m.BOARDS || m.default || []);
+    const list = m.BOARDS || Object.values(m).find(v => Array.isArray(v)) || [];
+    moduleCache.set(entry.volumeModule, list);
   }
   return moduleCache.get(entry.volumeModule).find(b => b.id === entry.id) || null;
 }
@@ -143,9 +144,14 @@ for (const entry of manifest.boards) {
   else specs.push({ entry, spec });
 }
 
-C.check('Manifest loads all 57 unique board specs across vol1.js–vol5.js',
-  manifest.boards.length === 57 && dupes.length === 0 && missingSpecs.length === 0,
-  `count=${manifest.boards.length}, dupes=${dupes.join(',')}, missing=${missingSpecs.join(',')}`);
+const exampleCount = manifest.boards.filter(b => b.kind === 'example').length;
+const mistakeCount = manifest.boards.filter(b => b.kind === 'mistake').length;
+const predictGateCount = manifest.boards.filter(b => b.hasPredictGate).length;
+
+C.check('Manifest v2 loads all 155 unique board specs (118 examples + 37 mistakes) across chapters/ch00.js–ch20.js',
+  manifest.version === 2 && manifest.boards.length === 155 && exampleCount === 118 && mistakeCount === 37
+  && predictGateCount >= 30 && dupes.length === 0 && missingSpecs.length === 0,
+  `count=${manifest.boards.length}, ex=${exampleCount}, mis=${mistakeCount}, pg=${predictGateCount}, dupes=${dupes.join(',')}, missing=${missingSpecs.join(',')}`);
 
 // Chapter coverage: every chapter 0..20 has >= 1 example AND >= 1 mistake board
 const missingExampleCh = [];
@@ -165,7 +171,32 @@ C.check('All 16 OUP school topic codes resolve to a dedicated worked-example boa
   missingOup.length === 0,
   `missingOup=[${missingOup.join(',')}]`);
 
-// 3. Deterministic timeline + SVG diagram rendering + zero LaTeX/float leaks + CONTENT_BRIEF prose check
+// Optional sibling seed-pack cross-check: 100% of 118 sections + 100% of 55 misconception IDs
+const seedPackUrl = new URL('../../../../../kym_maths/KymMaths/KymMaths/Resources/ContentPacks/kymmaths-seed-pack.json', import.meta.url);
+if (existsSync(seedPackUrl)) {
+  const pack = JSON.parse(readFileSync(seedPackUrl, 'utf8'));
+  const exSet = new Set(manifest.boards.filter(b => b.kind === 'example').map(b => `${b.chapter}:${b.sectionCode}`));
+  const unboardedSections = [];
+  for (const ch of pack.chapters) {
+    for (const s of ch.sections || []) {
+      const code = String(s.heading || '').split(/\s+/)[0];
+      if (!exSet.has(`${ch.number}:${code}`)) unboardedSections.push(`${ch.number}:${code}`);
+    }
+  }
+  C.check('All 118 Patterned World sections in kymmaths-seed-pack.json resolve a dedicated .example board',
+    unboardedSections.length === 0,
+    `unboarded=[${unboardedSections.slice(0, 8).join(',')}]`);
+
+  const mappedMisconceptions = new Set(
+    manifest.boards.filter(b => b.kind === 'mistake').flatMap(b => b.misconceptionIds || [])
+  );
+  const missingMisconceptions = (pack.misconceptions || []).map(m => m.id).filter(id => !mappedMisconceptions.has(id));
+  C.check('All 55 AnswerKey misconception IDs in kymmaths-seed-pack.json map to a .mistake micro-board',
+    missingMisconceptions.length === 0,
+    `missing=[${missingMisconceptions.slice(0, 8).join(',')}]`);
+}
+
+// 3. Deterministic timeline + SVG diagram rendering across all 3 variants + zero LaTeX/float leaks + CONTENT_BRIEF prose check
 const BANNED_WORDS = [
   'invariant', 'lockstep', 'horizon', 'symbolic', 'anatomy', 'duality',
   'renormalise', 'renormalize', 'heuristic', 'mensuration', 'kinematics', 'bayesian',
@@ -179,6 +210,8 @@ const floatArtifacts = [];
 const bannedHits = [];
 const hypeExclamations = [];
 const longSentences = [];
+const predictErrors = [];
+const variantErrors = [];
 
 function checkProse(boardId, field, raw) {
   const plain = stripByrneMarkup(raw);
@@ -203,65 +236,105 @@ function checkProse(boardId, field, raw) {
   }
 }
 
+let totalVariantsChecked = 0;
+
 for (const { entry, spec } of specs) {
-  const tl = buildBoardTimeline(spec.steps);
-  if (tl.count < 2 || tl.totalDuration <= 0) {
-    svgFailures.push(`${entry.id}: invalid timeline`);
-    continue;
+  const vCount = (typeof spec.makeVariant === 'function' && Number(spec.variantCount) > 1) ? Number(spec.variantCount) : 1;
+  if (vCount !== 3) {
+    variantErrors.push(`${entry.id}: variantCount=${vCount}`);
   }
-  for (const frac of [0, 0.45, 1]) {
-    const t = frac * tl.totalDuration;
-    const p1 = boardPoseAt(tl, t);
-    const p2 = boardPoseAt(tl, t);
-    const svg1 = spec.renderDiagram(p1, spec);
-    const svg2 = spec.renderDiagram(p2, spec);
-    if (
-      typeof svg1 !== 'string'
-      || !svg1.startsWith('<svg')
-      || !svg1.endsWith('</svg>')
-      || svg1 !== svg2
-      || /\bNaN\b|\bundefined\b/.test(svg1)
-    ) {
-      svgFailures.push(`${entry.id}@${frac}`);
+  const variantSignatures = new Set();
+
+  for (let v = 0; v < vCount; v++) {
+    totalVariantsChecked++;
+    const vSpec = typeof spec.makeVariant === 'function' ? spec.makeVariant(v) : spec;
+    const tag = `${entry.id}[v${v}]`;
+    const tl = buildBoardTimeline(vSpec.steps);
+    if (tl.count < 2 || tl.totalDuration <= 0) {
+      svgFailures.push(`${tag}: invalid timeline`);
+      continue;
     }
-    const visibleSvgText = svg1.replace(/<[^>]+>/g, ' ');
-    if (/\d+\.\d{5,}/.test(visibleSvgText)) {
-      floatArtifacts.push(`${entry.id}@${frac}.svg`);
+    variantSignatures.add(vSpec.steps.map(s => s.math || s.caption).join('|'));
+
+    for (const frac of [0, 0.45, 1]) {
+      const t = frac * tl.totalDuration;
+      const p1 = boardPoseAt(tl, t);
+      const p2 = boardPoseAt(tl, t);
+      const svg1 = vSpec.renderDiagram(p1, vSpec);
+      const svg2 = vSpec.renderDiagram(p2, vSpec);
+      if (
+        typeof svg1 !== 'string'
+        || !svg1.startsWith('<svg')
+        || !svg1.endsWith('</svg>')
+        || svg1 !== svg2
+        || /\bNaN\b|\bundefined\b/.test(svg1)
+      ) {
+        svgFailures.push(`${tag}@${frac}`);
+      }
+      const visibleSvgText = svg1.replace(/<[^>]+>/g, ' ');
+      if (/\d+\.\d{5,}/.test(visibleSvgText)) {
+        floatArtifacts.push(`${tag}@${frac}.svg`);
+      }
+      if (visibleSvgText.includes('!')) {
+        hypeExclamations.push(`${tag}@${frac}.svg`);
+      }
     }
-    if (visibleSvgText.includes('!')) {
-      hypeExclamations.push(`${entry.id}@${frac}.svg`);
+
+    const txtHtml = renderBoardTextSolutionHTML(vSpec, tl);
+    if (!txtHtml.includes('ab-text-list') || txtHtml.includes('\\')) {
+      latexLeaks.push(`${tag}.textSolution`);
+    }
+    if (/\d+\.\d{5,}/.test(txtHtml.replace(/<[^>]+>/g, ' '))) {
+      floatArtifacts.push(`${tag}.textSolution`);
+    }
+
+    checkProse(tag, 'title', vSpec.title);
+    if (vSpec.prompt) checkProse(tag, 'prompt', vSpec.prompt);
+    if (vSpec.sayBack) checkProse(tag, 'sayBack', vSpec.sayBack);
+
+    for (const step of vSpec.steps) {
+      const mathHtml = renderByrneMathHTML(step.math);
+      const capPlain = stripByrneMarkup(step.caption);
+      const mathPlain = stripByrneMarkup(step.math);
+      if (mathHtml.includes('\\') || capPlain.includes('\\') || mathPlain.includes('\\')) {
+        latexLeaks.push(`${tag}.${step.id}: ${step.math}`);
+      }
+      if (String(step.math || '').replace(/!=/g, '').includes('!')) {
+        hypeExclamations.push(`${tag}.${step.id}.math`);
+      }
+      checkProse(tag, `${step.id}.label`, step.label);
+      checkProse(tag, `${step.id}.caption`, step.caption);
+      checkProse(tag, `${step.id}.reason`, step.reason);
+
+      if (step.kind === 'predict-gate') {
+        const choices = step.predict?.choices || [];
+        const rightCount = choices.filter(c => c.isCorrect).length;
+        if (!step.predict?.prompt || choices.length < 2 || choices.length > 3 || rightCount !== 1) {
+          predictErrors.push(`${tag}.${step.id}: choices=${choices.length}, right=${rightCount}`);
+        }
+        if (step.predict?.prompt) checkProse(tag, `${step.id}.predict.prompt`, step.predict.prompt);
+        for (const c of choices) {
+          checkProse(tag, `${step.id}.choice.${c.id}.label`, c.label);
+          checkProse(tag, `${step.id}.choice.${c.id}.feedback`, c.feedback);
+        }
+      }
     }
   }
 
-  const txtHtml = renderBoardTextSolutionHTML(spec, tl);
-  if (!txtHtml.includes('ab-text-list') || txtHtml.includes('\\')) {
-    latexLeaks.push(`${entry.id}.textSolution`);
-  }
-  if (/\d+\.\d{5,}/.test(txtHtml.replace(/<[^>]+>/g, ' '))) {
-    floatArtifacts.push(`${entry.id}.textSolution`);
-  }
-
-  checkProse(entry.id, 'title', spec.title);
-  if (spec.prompt) checkProse(entry.id, 'prompt', spec.prompt);
-  if (spec.sayBack) checkProse(entry.id, 'sayBack', spec.sayBack);
-
-  for (const step of spec.steps) {
-    const mathHtml = renderByrneMathHTML(step.math);
-    const capPlain = stripByrneMarkup(step.caption);
-    const mathPlain = stripByrneMarkup(step.math);
-    if (mathHtml.includes('\\') || capPlain.includes('\\') || mathPlain.includes('\\')) {
-      latexLeaks.push(`${entry.id}.${step.id}: ${step.math}`);
-    }
-    if (step.math.replace(/!=/g, '').includes('!')) {
-      hypeExclamations.push(`${entry.id}.${step.id}.math`);
-    }
-    checkProse(entry.id, `${step.id}.label`, step.label);
-    checkProse(entry.id, `${step.id}.caption`, step.caption);
-    checkProse(entry.id, `${step.id}.reason`, step.reason);
+  if (variantSignatures.size < vCount) {
+    variantErrors.push(`${entry.id}: duplicate variants (${variantSignatures.size}/${vCount})`);
   }
 }
 
-C.check('All 57 boards render deterministic, NaN-free <svg> diagrams at t=0, mid, and end',
+C.check(`All 155 boards provide 3 distinct parameterized number sets (${totalVariantsChecked} total variants verified)`,
+  variantErrors.length === 0 && totalVariantsChecked === 465,
+  variantErrors.slice(0, 6).join('; '));
+
+C.check('All predict-gate checkpoints have 2–3 choices with exactly 1 correct answer',
+  predictErrors.length === 0,
+  predictErrors.slice(0, 6).join('; '));
+
+C.check('All 465 board variants render deterministic, NaN-free <svg> diagrams at t=0, mid, and end',
   svgFailures.length === 0,
   svgFailures.slice(0, 5).join('; '));
 
@@ -273,7 +346,7 @@ C.check('Zero IEEE-754 floating-point artifacts (>= 5 decimal places) appear in 
   floatArtifacts.length === 0,
   floatArtifacts.slice(0, 5).join('; '));
 
-C.check('CONTENT_BRIEF.md prose lint: zero banned jargon or condescending hedges across all 57 boards',
+C.check('CONTENT_BRIEF.md prose lint: zero banned jargon or condescending hedges across all 465 board variants',
   bannedHits.length === 0,
   bannedHits.slice(0, 5).join('; '));
 
@@ -281,7 +354,7 @@ C.check('CONTENT_BRIEF.md voice lint: zero hype exclamation marks in prose, prom
   hypeExclamations.length === 0,
   hypeExclamations.slice(0, 5).join('; '));
 
-C.check('CONTENT_BRIEF.md sentence cap: every title, prompt, caption, reason, and say-back <= 25 words',
+C.check('CONTENT_BRIEF.md sentence cap: every title, prompt, caption, reason, predict choice, and say-back <= 25 words',
   longSentences.length === 0,
   longSentences.slice(0, 5).join('; '));
 

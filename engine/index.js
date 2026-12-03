@@ -58,5 +58,6 @@ export { computeOpticalBox, analyzeGridContainer, DEFAULT_GRIDLINE_CONTAINERS, m
 export { buildSlideMeta, mountPresentMode } from './present.js';
 export { buildTakesSpec, mountTakesBoard } from './takes.js';
 export { OUTCOME_STATES, DEFAULT_PASSIVE_EVENTS, stampEvidence, computeOutcome, validateManipulativeSymbolBridge, defineLessonMoments } from './moments.js';
-export { BOARD_SPEEDS, renderByrneMathHTML, stripByrneMarkup, formatBoardTime, buildBoardTimeline, boardPoseAt, stepStartTime, stepSettledTime, renderBoardTextSolutionHTML, mountBoard } from './board.js';
-export { B_COL, roleColor, fmtNum, drawNumberLine, drawFactorTree, drawVenn, drawBarModel, drawAreaBox, drawBalanceScale, drawStaircase, drawCoordGraph, drawAngleDiagram, drawShapeGeometry, drawProbTree, drawVectorMatrix, BOARD_DIAGRAM_PRIMITIVES } from './board_diagrams.js';
+export { BOARD_SPEEDS, BOARD_SUBJECT_PRESETS, renderByrneMathHTML, stripByrneMarkup, formatBoardTime, buildBoardTimeline, boardPoseAt, stepStartTime, stepSettledTime, renderBoardTextSolutionHTML, mountBoard } from './board.js';
+export { B_COL, roleColor, fmtNum, esc, HALO, svgWrap, drawNumberLine, drawFactorTree, drawVenn, drawBarModel, drawAreaBox, drawBalanceScale, drawStaircase, drawCoordGraph, drawAngleDiagram, drawShapeGeometry, drawProbTree, drawVectorMatrix, drawTruthTable, drawRightTriangleTrig, drawPegboardBell, drawCompassLocus, drawTransformGrid, drawBoxStemPlot, BOARD_DIAGRAM_PRIMITIVES } from './board_diagrams.js';
+export { AtlasBoardElement, defineAtlasBoardElement } from './board_element.js';
