@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Worked Example Board</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../../../engine/board.css">
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    color: var(--ink);
+    overflow-x: hidden;
+    -webkit-text-size-adjust: 100%;
+  }
+  #board-host {
+    width: 100%;
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "@saxster/atlas/": "../../../engine/"
+  }
+}
+</script>
+</head>
+<body>
+  <div id="board-host"></div>
+  <script type="module">
+    import { mountBoard } from '@saxster/atlas/board.js';
+
+    const Q = new URLSearchParams(location.search);
+    if (Q.get('theme') === 'dark') {
+      document.documentElement.setAttribute('data-theme', 'dark');
+    }
+
+    const post = payload => {
+      try {
+        window.webkit?.messageHandlers?.kymmathsBridge?.postMessage(payload);
+      } catch (_) {}
+    };
+
+    const host = document.getElementById('board-host');
+    const reportHeight = () => {
+      const h = Math.ceil(host.getBoundingClientRect().height || document.documentElement.scrollHeight);
+      if (h > 0) post({ type: 'contentHeight', height: h });
+    };
+
+    const manifest = await fetch('./manifest.json').then(r => r.json());
+    const wanted = Q.get('board') || manifest.boards[0]?.id;
+    const entry = manifest.boards.find(b => b.id === wanted) || manifest.boards[0];
+    const mod = await import(entry.volumeModule);
+    const list = mod.BOARDS || mod.CH01_BOARDS || mod.default || [];
+    const spec = list.find(b => b.id === entry.id) || list[0];
+
+    const ctrl = mountBoard(host, spec, {
+      variant: Q.get('variant') || (entry.kind === 'mistake' ? 'micro' : 'full'),
+      initialMode: Q.get('mode') === 'text' ? 'text' : 'board',
+      initialTime: Q.has('t') ? Number(Q.get('t')) : 0,
+      renderOnly: Q.has('render'),
+      onAssisted: ({ source, boardId }) => {
+        post({ type: 'boardAssisted', boardId: boardId || entry.id, source });
+      },
+      onStepChange: (stepIndex, step, pose) => {
+        post({
+          type: 'boardStep',
+          boardId: entry.id,
+          stepIndex,
+          label: step?.label || '',
+          plainCaption: pose?.plainCaption || '',
+        });
+        requestAnimationFrame(reportHeight);
+      },
+    });
+
+    window.setBoardTheme = isDark => {
+      document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+    };
+    window.DURATION = ctrl.timeline.totalDuration;
+    window.seek = t => {
+      const pose = ctrl.seek(t);
+      requestAnimationFrame(reportHeight);
+      return pose;
+    };
+
+    if (typeof ResizeObserver === 'function') {
+      new ResizeObserver(reportHeight).observe(host);
+    }
+    requestAnimationFrame(reportHeight);
+  </script>
+</body>
+</html>

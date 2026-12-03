@@ -36,6 +36,8 @@ export const DEFAULT_PURE_LEAVES = Object.freeze([
   'engine/sprite-strip.js',
   'engine/spine-machine.js',
   'engine/spine-presets.js',
+  'engine/board.js',
+  'engine/board_diagrams.js',
 ]);
 
 const STATIC_SPEC_RE = /^\s*(?:import|export)\s+(?:[^'"]*?\sfrom\s+)?['"]([^'"]+)['"]/gm;

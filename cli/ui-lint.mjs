@@ -9,6 +9,7 @@ export const DEFAULT_UI_LINT_PATHS = Object.freeze([
   'engine/workbench.css',
   'engine/shelf.css',
   'engine/comic.css',
+  'engine/board.css',
   'engine/labels.css',
   'engine/search.js',
   'engine/theme.js',

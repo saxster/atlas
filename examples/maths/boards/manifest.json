@@ -1,0 +1,518 @@
+{
+  "version": 1,
+  "boards": [
+    {
+      "id": "ch00-venn-count",
+      "chapter": 0,
+      "sectionCode": "0.3",
+      "kind": "example",
+      "title": "Count students playing cricket or football",
+      "volumeModule": "./vol1.js",
+      "schoolTopicCodes": []
+    },
+    {
+      "id": "ch00-venn-trap",
+      "chapter": 0,
+      "sectionCode": "0.3",
+      "kind": "mistake",
+      "title": "Why 18 + 15 = 33 breaks",
+      "volumeModule": "./vol1.js",
+      "schoolTopicCodes": []
+    },
+    {
+      "id": "ch01-directed",
+      "chapter": 1,
+      "sectionCode": "1.1",
+      "kind": "example",
+      "title": "Work out (−4) × 6 ÷ (−3)",
+      "volumeModule": "./vol1.js",
+      "schoolTopicCodes": ["1.1", "1.2"]
+    },
+    {
+      "id": "ch01-directed-trap",
+      "chapter": 1,
+      "sectionCode": "1.1",
+      "kind": "mistake",
+      "title": "Why −3 − 4 is −7, not +7",
+      "volumeModule": "./vol1.js",
+      "schoolTopicCodes": []
+    },
+    {
+      "id": "ch01-primes",
+      "chapter": 1,
+      "sectionCode": "1.2",
+      "kind": "example",
+      "title": "Write 84 as a product of prime factors",
+      "volumeModule": "./vol1.js",
+      "schoolTopicCodes": ["1.3", "1.4"]
+    },
+    {
+      "id": "ch01-powers",
+      "chapter": 1,
+      "sectionCode": "1.4",
+      "kind": "example",
+      "title": "Work out 2³ × 2⁴ without expanding everything",
+      "volumeModule": "./vol1.js",
+      "schoolTopicCodes": []
+    },
+    {
+      "id": "ch01-powers-trap",
+      "chapter": 1,
+      "sectionCode": "1.4",
+      "kind": "mistake",
+      "title": "Why 2³ × 2⁴ is 2⁷, not 2¹²",
+      "volumeModule": "./vol1.js",
+      "schoolTopicCodes": []
+    },
+    {
+      "id": "ch02-divide-fractions",
+      "chapter": 2,
+      "sectionCode": "2.3",
+      "kind": "example",
+      "title": "Why 2 ÷ 1/3 equals 2 × 3 = 6",
+      "volumeModule": "./vol1.js",
+      "schoolTopicCodes": []
+    },
+    {
+      "id": "ch02-recurring-decimal",
+      "chapter": 2,
+      "sectionCode": "2.6",
+      "kind": "example",
+      "title": "Turn 0.777… into an exact fraction",
+      "volumeModule": "./vol1.js",
+      "schoolTopicCodes": ["6.3"]
+    },
+    {
+      "id": "ch02-add-frac-trap",
+      "chapter": 2,
+      "sectionCode": "2.2",
+      "kind": "mistake",
+      "title": "Why 1/2 + 1/3 is not 2/5",
+      "volumeModule": "./vol1.js",
+      "schoolTopicCodes": []
+    },
+    {
+      "id": "ch03-ratio-bar",
+      "chapter": 3,
+      "sectionCode": "3.1",
+      "kind": "example",
+      "title": "Share ₹240 in the ratio 3 : 5",
+      "volumeModule": "./vol1.js",
+      "schoolTopicCodes": ["12.3"]
+    },
+    {
+      "id": "ch03-compound",
+      "chapter": 3,
+      "sectionCode": "3.6",
+      "kind": "example",
+      "title": "Grow ₹1000 by 10% for 2 years",
+      "volumeModule": "./vol1.js",
+      "schoolTopicCodes": ["9.3"]
+    },
+    {
+      "id": "ch03-reverse-pct-trap",
+      "chapter": 3,
+      "sectionCode": "3.5",
+      "kind": "mistake",
+      "title": "Why +10% then −10% does not return to ₹100",
+      "volumeModule": "./vol1.js",
+      "schoolTopicCodes": []
+    },
+    {
+      "id": "ch04-two-brackets",
+      "chapter": 4,
+      "sectionCode": "4.6",
+      "kind": "example",
+      "title": "Expand (x + 3)(x + 5) as four rooms",
+      "volumeModule": "./vol2.js",
+      "schoolTopicCodes": ["2.2"]
+    },
+    {
+      "id": "ch04-diff-squares",
+      "chapter": 4,
+      "sectionCode": "4.7",
+      "kind": "example",
+      "title": "Factorise a² − b² by slicing a square",
+      "volumeModule": "./vol2.js",
+      "schoolTopicCodes": []
+    },
+    {
+      "id": "ch04-square-trap",
+      "chapter": 4,
+      "sectionCode": "4.6",
+      "kind": "mistake",
+      "title": "Why (x + 3)² is not x² + 9",
+      "volumeModule": "./vol2.js",
+      "schoolTopicCodes": []
+    },
+    {
+      "id": "ch05-balance",
+      "chapter": 5,
+      "sectionCode": "5.2",
+      "kind": "example",
+      "title": "Solve 3x + 4 = 19 on a balance",
+      "volumeModule": "./vol2.js",
+      "schoolTopicCodes": ["7.3"]
+    },
+    {
+      "id": "ch05-inequality-ex",
+      "chapter": 5,
+      "sectionCode": "5.6",
+      "kind": "example",
+      "title": "Solve −2x + 1 < 7 on the number line",
+      "volumeModule": "./vol2.js",
+      "schoolTopicCodes": []
+    },
+    {
+      "id": "ch05-inequality-flip",
+      "chapter": 5,
+      "sectionCode": "5.6",
+      "kind": "mistake",
+      "title": "Why −2x < 6 flips to x > −3",
+      "volumeModule": "./vol2.js",
+      "schoolTopicCodes": []
+    },
+    {
+      "id": "ch06-nth-term",
+      "chapter": 6,
+      "sectionCode": "6.3",
+      "kind": "example",
+      "title": "Find the nth term of 5, 9, 13, 17…",
+      "volumeModule": "./vol2.js",
+      "schoolTopicCodes": ["11.2"]
+    },
+    {
+      "id": "ch06-gauss-staircase",
+      "chapter": 6,
+      "sectionCode": "6.6",
+      "kind": "example",
+      "title": "Add 1 + 2 + … + 10 in one glance",
+      "volumeModule": "./vol2.js",
+      "schoolTopicCodes": []
+    },
+    {
+      "id": "ch06-step-trap",
+      "chapter": 6,
+      "sectionCode": "6.3",
+      "kind": "mistake",
+      "title": "Why the nth term is 4n + 1, not n + 4",
+      "volumeModule": "./vol2.js",
+      "schoolTopicCodes": []
+    },
+    {
+      "id": "ch07-gradient",
+      "chapter": 7,
+      "sectionCode": "7.4",
+      "kind": "example",
+      "title": "Read y = 2x + 3 from its graph",
+      "volumeModule": "./vol2.js",
+      "schoolTopicCodes": ["14.2"]
+    },
+    {
+      "id": "ch07-travel-graph",
+      "chapter": 7,
+      "sectionCode": "7.6",
+      "kind": "example",
+      "title": "Read speed from a Mumbai train journey graph",
+      "volumeModule": "./vol2.js",
+      "schoolTopicCodes": []
+    },
+    {
+      "id": "ch07-slope-trap",
+      "chapter": 7,
+      "sectionCode": "7.3",
+      "kind": "mistake",
+      "title": "Why slope is rise ÷ run, never run ÷ rise",
+      "volumeModule": "./vol2.js",
+      "schoolTopicCodes": []
+    },
+    {
+      "id": "ch08-parallel-angles",
+      "chapter": 8,
+      "sectionCode": "8.3",
+      "kind": "example",
+      "title": "Find alternate (Z) and co-interior (C) angles",
+      "volumeModule": "./vol3.js",
+      "schoolTopicCodes": ["8.1"]
+    },
+    {
+      "id": "ch08-parallel-trap",
+      "chapter": 8,
+      "sectionCode": "8.2",
+      "kind": "mistake",
+      "title": "Never assume lines are parallel without arrow marks",
+      "volumeModule": "./vol3.js",
+      "schoolTopicCodes": []
+    },
+    {
+      "id": "ch08-polygon-turns",
+      "chapter": 8,
+      "sectionCode": "8.6",
+      "kind": "example",
+      "title": "Find each corner angle of a regular pentagon",
+      "volumeModule": "./vol3.js",
+      "schoolTopicCodes": []
+    },
+    {
+      "id": "ch09-bearings",
+      "chapter": 9,
+      "sectionCode": "9.6",
+      "kind": "example",
+      "title": "Find the back-bearing from B to A",
+      "volumeModule": "./vol3.js",
+      "schoolTopicCodes": ["3.3"]
+    },
+    {
+      "id": "ch09-bearing-trap",
+      "chapter": 9,
+      "sectionCode": "9.6",
+      "kind": "mistake",
+      "title": "Always measure bearings clockwise from North",
+      "volumeModule": "./vol3.js",
+      "schoolTopicCodes": []
+    },
+    {
+      "id": "ch10-circle-area",
+      "chapter": 10,
+      "sectionCode": "10.4",
+      "kind": "example",
+      "title": "Find the area of a circle of radius 5 cm",
+      "volumeModule": "./vol3.js",
+      "schoolTopicCodes": []
+    },
+    {
+      "id": "ch10-diameter-trap",
+      "chapter": 10,
+      "sectionCode": "10.4",
+      "kind": "mistake",
+      "title": "Why using diameter instead of radius is 4× too big",
+      "volumeModule": "./vol3.js",
+      "schoolTopicCodes": []
+    },
+    {
+      "id": "ch10-prism-volume",
+      "chapter": 10,
+      "sectionCode": "10.6",
+      "kind": "example",
+      "title": "Find the volume of a trapezium prism",
+      "volumeModule": "./vol3.js",
+      "schoolTopicCodes": ["5.2"]
+    },
+    {
+      "id": "ch11-enlargement-area",
+      "chapter": 11,
+      "sectionCode": "11.8",
+      "kind": "example",
+      "title": "Double every side (k = 2): what happens to area?",
+      "volumeModule": "./vol3.js",
+      "schoolTopicCodes": ["13.5"]
+    },
+    {
+      "id": "ch11-area-trap",
+      "chapter": 11,
+      "sectionCode": "11.8",
+      "kind": "mistake",
+      "title": "Why doubling lengths does not double area by 2",
+      "volumeModule": "./vol3.js",
+      "schoolTopicCodes": []
+    },
+    {
+      "id": "ch12-pythagoras",
+      "chapter": 12,
+      "sectionCode": "12.2",
+      "kind": "example",
+      "title": "Find the longest side of a 3–4 right triangle",
+      "volumeModule": "./vol3.js",
+      "schoolTopicCodes": []
+    },
+    {
+      "id": "ch12-unit-circle",
+      "chapter": 12,
+      "sectionCode": "12.5",
+      "kind": "example",
+      "title": "Read sin 30° and cos 30° on the unit circle",
+      "volumeModule": "./vol3.js",
+      "schoolTopicCodes": []
+    },
+    {
+      "id": "ch12-short-side-trap",
+      "chapter": 12,
+      "sectionCode": "12.1",
+      "kind": "mistake",
+      "title": "Finding a shorter side? Subtract, never add",
+      "volumeModule": "./vol3.js",
+      "schoolTopicCodes": []
+    },
+    {
+      "id": "ch13-stratified",
+      "chapter": 13,
+      "sectionCode": "13.2",
+      "kind": "example",
+      "title": "Pick a fair stratified sample of 40 students",
+      "volumeModule": "./vol4.js",
+      "schoolTopicCodes": ["4.2"]
+    },
+    {
+      "id": "ch13-bias-trap",
+      "chapter": 13,
+      "sectionCode": "13.1",
+      "kind": "mistake",
+      "title": "Why a bigger biased sample still misleads you",
+      "volumeModule": "./vol4.js",
+      "schoolTopicCodes": []
+    },
+    {
+      "id": "ch13-survivorship",
+      "chapter": 13,
+      "sectionCode": "13.3",
+      "kind": "example",
+      "title": "Why the missing planes hold the real clue",
+      "volumeModule": "./vol4.js",
+      "schoolTopicCodes": []
+    },
+    {
+      "id": "ch14-histogram-area",
+      "chapter": 14,
+      "sectionCode": "14.3",
+      "kind": "example",
+      "title": "Read counts from an unequal-width histogram",
+      "volumeModule": "./vol4.js",
+      "schoolTopicCodes": ["10.3"]
+    },
+    {
+      "id": "ch14-mean-sd",
+      "chapter": 14,
+      "sectionCode": "14.4",
+      "kind": "example",
+      "title": "Measure spread around the mean of 2, 4, 6, 8",
+      "volumeModule": "./vol4.js",
+      "schoolTopicCodes": []
+    },
+    {
+      "id": "ch14-hist-trap",
+      "chapter": 14,
+      "sectionCode": "14.3",
+      "kind": "mistake",
+      "title": "Why the tallest bar does not always have the most items",
+      "volumeModule": "./vol4.js",
+      "schoolTopicCodes": []
+    },
+    {
+      "id": "ch15-prob-tree",
+      "chapter": 15,
+      "sectionCode": "15.2",
+      "kind": "example",
+      "title": "Two red marbles in a row without putting back",
+      "volumeModule": "./vol4.js",
+      "schoolTopicCodes": []
+    },
+    {
+      "id": "ch15-replace-trap",
+      "chapter": 15,
+      "sectionCode": "15.2",
+      "kind": "mistake",
+      "title": "Do not keep 3/5 when the marble stays out",
+      "volumeModule": "./vol4.js",
+      "schoolTopicCodes": []
+    },
+    {
+      "id": "ch15-combos-perms",
+      "chapter": 15,
+      "sectionCode": "15.3",
+      "kind": "example",
+      "title": "Pick 2 players from 4: when does order matter?",
+      "volumeModule": "./vol4.js",
+      "schoolTopicCodes": []
+    },
+    {
+      "id": "ch16-bayes-square",
+      "chapter": 16,
+      "sectionCode": "16.3",
+      "kind": "example",
+      "title": "Why a 95% test on a rare condition is right ~16% of the time",
+      "volumeModule": "./vol4.js",
+      "schoolTopicCodes": ["15.4"]
+    },
+    {
+      "id": "ch16-baserate-trap",
+      "chapter": 16,
+      "sectionCode": "16.2",
+      "kind": "mistake",
+      "title": "Why \"95% accurate\" does not mean 95% chance you have it",
+      "volumeModule": "./vol4.js",
+      "schoolTopicCodes": []
+    },
+    {
+      "id": "ch17-secant-slope",
+      "chapter": 17,
+      "sectionCode": "17.1",
+      "kind": "example",
+      "title": "Find the slope of y = x² right at x = 3",
+      "volumeModule": "./vol5.js",
+      "schoolTopicCodes": []
+    },
+    {
+      "id": "ch17-zero-trap",
+      "chapter": 17,
+      "sectionCode": "17.2",
+      "kind": "mistake",
+      "title": "Why you cancel Δx before letting Δx reach 0",
+      "volumeModule": "./vol5.js",
+      "schoolTopicCodes": []
+    },
+    {
+      "id": "ch18-riemann-area",
+      "chapter": 18,
+      "sectionCode": "18.1",
+      "kind": "example",
+      "title": "Find the area under y = t from 0 to 4",
+      "volumeModule": "./vol5.js",
+      "schoolTopicCodes": []
+    },
+    {
+      "id": "ch18-signed-area-trap",
+      "chapter": 18,
+      "sectionCode": "18.2",
+      "kind": "mistake",
+      "title": "Area below the x-axis counts negative in an integral",
+      "volumeModule": "./vol5.js",
+      "schoolTopicCodes": []
+    },
+    {
+      "id": "ch19-tip-to-tail",
+      "chapter": 19,
+      "sectionCode": "19.1",
+      "kind": "example",
+      "title": "Add vectors (3, 1) and (1, 2) nose to tail",
+      "volumeModule": "./vol5.js",
+      "schoolTopicCodes": ["16.2"]
+    },
+    {
+      "id": "ch19-sub-trap",
+      "chapter": 19,
+      "sectionCode": "19.1",
+      "kind": "mistake",
+      "title": "Watch the arrow direction for a − b",
+      "volumeModule": "./vol5.js",
+      "schoolTopicCodes": []
+    },
+    {
+      "id": "ch20-matrix-det",
+      "chapter": 20,
+      "sectionCode": "20.3",
+      "kind": "example",
+      "title": "How matrix [[2, 1], [0, 3]] stretches area by 6",
+      "volumeModule": "./vol5.js",
+      "schoolTopicCodes": []
+    },
+    {
+      "id": "ch20-order-trap",
+      "chapter": 20,
+      "sectionCode": "20.2",
+      "kind": "mistake",
+      "title": "Why matrix order matters: Rotate then Flip ≠ Flip then Rotate",
+      "volumeModule": "./vol5.js",
+      "schoolTopicCodes": []
+    }
+  ]
+}

@@ -3172,4 +3172,89 @@ C.check('samples: n + 1 points, both ends', samples(0, 1, 4, x => x * x).length 
   sMeshMat.dispose();
   surfProcs.forEach(t => t.dispose());
 }
+{ // Scrubbable Byrne Mathematical Board (engine/board.js)
+  const {
+    BOARD_SPEEDS, renderByrneMathHTML, formatBoardTime, buildBoardTimeline,
+    boardPoseAt, stepStartTime, stepSettledTime, renderBoardTextSolutionHTML,
+  } = await import('./board.js');
+
+  const mathHtml = renderByrneMathHTML('\\frac{{given:24}}{{given:3}} + \\sqrt{{moves:x^2}} -> {proven:+8} <script>');
+  const mathOk = mathHtml.includes('class="ab-frac"')
+    && mathHtml.includes('class="ab-sqrt"')
+    && mathHtml.includes('data-byrne="given"')
+    && mathHtml.includes('data-byrne="moves"')
+    && mathHtml.includes('data-byrne="proven"')
+    && mathHtml.includes('<sup class="ab-sup">2</sup>')
+    && mathHtml.includes('→')
+    && !mathHtml.includes('<script>') && mathHtml.includes('&lt;script&gt;');
+
+  const tl = buildBoardTimeline([
+    { id: 's1', label: 'Sizes', math: '{given:4 × 6} = {given:24}', reason: 'Multiply sizes', duration: 2.0, pause: 1.0 },
+    { id: 's2', label: 'Signs', math: '{moves:(−1) × (−1)} = {proven:+1}', reason: 'Two about-turns', duration: 3.0, pause: 0.5 },
+    { id: 's3', label: 'Trap', kind: 'mistake', math: '−3 − 4 = −7', reason: 'Walk left', duration: 2.0, pause: 0.5 },
+  ]);
+
+  // Property check: monotonic progress, bounded stepIndex, order-independent seek(t)
+  let monoOk = tl.count === 3 && near(tl.totalDuration, 9.0, 1e-9);
+  let prevProg = -1;
+  for (let i = 0; i <= 36; i++) {
+    const t = (i / 36) * tl.totalDuration;
+    const p1 = boardPoseAt(tl, t);
+    const p2 = boardPoseAt(tl, t);
+    if (p1.progress < prevProg - 1e-12 || p1.stepIndex !== p2.stepIndex || !near(p1.eased, p2.eased, 1e-12)) monoOk = false;
+    prevProg = p1.progress;
+  }
+  const pNeg = boardPoseAt(tl, -5);
+  const pOver = boardPoseAt(tl, 999);
+  const pStep1Settled = boardPoseAt(tl, stepSettledTime(tl, 0));
+  const pStep2Start = boardPoseAt(tl, stepStartTime(tl, 1));
+  const txtHtml = renderBoardTextSolutionHTML({
+    steps: tl.beats,
+    sayBack: 'Two {moves:about-turns} face forward.',
+  }, tl);
+
+  C.check('engine/board.js: Byrne math typesetter, timeline monotonicity, seek determinism, and Text Solution renderer work cleanly',
+    BOARD_SPEEDS.includes(1)
+    && formatBoardTime(0) === '0:00' && formatBoardTime(75) === '1:15'
+    && mathOk && monoOk
+    && pNeg.t === 0 && pNeg.stepIndex === 0
+    && near(pOver.t, tl.totalDuration, 1e-9) && pOver.isComplete && pOver.stepIndex === 2
+    && near(pStep1Settled.stepProgress, 1, 1e-9) && pStep1Settled.stepIndex === 0
+    && pStep2Start.stepIndex === 1 && near(pStep2Start.stepProgress, 0, 1e-9)
+    && txtHtml.includes('class="ab-text-list"') && txtHtml.includes('Watch out') && txtHtml.includes('Say it back'));
+
+  const { stripByrneMarkup } = await import('./board.js');
+  const { BOARD_DIAGRAM_PRIMITIVES } = await import('./board_diagrams.js');
+  const plainSpoken = stripByrneMarkup('Divide \\frac{{given:24}}{{given:3}} to get {proven:8} and \\sqrt{{moves:9}}.');
+  const extMathHtml = renderByrneMathHTML('P(\\text{sick} \\mid \\text{test}+) = 16\\%,  5 \\xrightarrow{{moves:+4}} 9,  10 \\not< 6');
+  const extSpoken = stripByrneMarkup('P(\\text{sick} \\mid \\text{test}+) = 16\\%, x^2 -> 9 != 8');
+  const extOk = !extMathHtml.includes('\\') && extMathHtml.includes('ab-xarrow') && extMathHtml.includes('≮')
+    && extSpoken === 'P(sick given test+) = 16%, x squared gives 9 does not equal 8';
+  const venn1 = BOARD_DIAGRAM_PRIMITIVES.venn({ labelA: 'Cricket', labelB: 'Football', onlyA: '12', both: '6', onlyB: '9', highlight: 'both' }, { eased: 1 });
+  const venn2 = BOARD_DIAGRAM_PRIMITIVES.venn({ labelA: '12', labelB: '20', onlyA: '3', both: '2, 2', onlyB: '5', highlight: 'both' }, { eased: 1 });
+  const vennClip1 = /id="(ab-v-clip-[a-z0-9]+)"/.exec(venn1)?.[1];
+  const vennClip2 = /id="(ab-v-clip-[a-z0-9]+)"/.exec(venn2)?.[1];
+  const vennUnique = Boolean(vennClip1 && vennClip2 && vennClip1 !== vennClip2);
+  const diagConfigs = {
+    numberLine: { min: -6, max: 6, ticks: [-6, 0, 6], arrow: { len: 4, deg: 180, showArcs: true } },
+    factorTree: { nodes: [{ id: 'a', x: 200, y: 60, label: '12' }, { id: 'b', x: 140, y: 120, label: '2', prime: true }], edges: [{ from: 'a', to: 'b' }] },
+    venn: { labelA: 'A', labelB: 'B', onlyA: '4', both: '2', onlyB: '5', highlight: 'both' },
+    barModel: { bars: [{ label: '3:5', segments: [{ weight: 3, label: '3', role: 'given' }, { weight: 5, label: '5', role: 'moves' }] }] },
+    areaBox: { cols: [{ label: 'x' }, { label: '+3' }], rows: [{ label: 'x' }, { label: '+5' }], cells: [{ label: 'x²' }, { label: '3x' }, { label: '5x' }, { label: '15' }] },
+    balanceScale: { leftItems: [{ label: 'x' }], rightItems: [{ label: '5' }], tilt: 0 },
+    staircase: { bars: [{ value: 2, bottomLabel: '1' }, { value: 4, bottomLabel: '2' }], maxVal: 6 },
+    coordGraph: { xMin: 0, xMax: 4, yMin: 0, yMax: 8, curves: [{ points: [[0, 0], [4, 8]] }] },
+    angleDiagram: { lines: [{ x1: 60, y1: 140, x2: 380, y2: 140 }], arcs: [{ cx: 220, cy: 140, r: 28, startDeg: 0, endDeg: 60, label: '60°' }] },
+    shapeGeometry: { polygons: [{ points: [[120, 200], [260, 200], [260, 110]] }] },
+    probTree: { nodes: [{ id: 'r', x: 70, y: 140, label: '100' }, { id: 'a', x: 220, y: 100, label: '40' }], edges: [{ from: 'r', to: 'a', label: '0.4' }] },
+    vectorMatrix: { parallelogram: { i: [2, 0.5], j: [0.5, 2] }, vectors: [{ to: [2, 1], label: 'a' }] },
+  };
+  const all12Valid = Object.keys(BOARD_DIAGRAM_PRIMITIVES).length === 12
+    && Object.entries(BOARD_DIAGRAM_PRIMITIVES).every(([k, fn]) => {
+      const svg = fn(diagConfigs[k], { eased: 0.75 });
+      return typeof svg === 'string' && svg.startsWith('<svg') && svg.endsWith('</svg>');
+    });
+  C.check('engine/board_diagrams.js & stripByrneMarkup: all 12 pure Byrne SVG primitives and voice markup stripping work cleanly',
+    plainSpoken === 'Divide 24 over 3 to get 8 and square root of 9.' && extOk && vennUnique && all12Valid);
+}
 C.report();
